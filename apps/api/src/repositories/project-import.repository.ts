@@ -8,9 +8,11 @@ import {
   permissionTags,
   projectApps,
   projectAppTags,
+  projectGroups,
   projectPermissions,
   projectResources,
   projectRolePermissions,
+  projectRoles,
   projectTags,
   projectUserApiKeys,
   projectUserGroups,
@@ -27,7 +29,7 @@ import {
   users,
   userTags,
 } from '@grantjs/database';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import {
   type CdmExistingApiKeyFingerprint,
@@ -40,6 +42,17 @@ import { Transaction } from '@/lib/transaction-manager.lib';
 export type ResolvedCdmPermission = {
   id: string;
   resourceId: string | null;
+};
+
+/** The kinds of row a merge matches by importer key (and the three it can adopt). */
+export type CdmMatchKind = 'role' | 'group' | 'tag' | 'resource' | 'permission';
+
+/** One live row of a project's, as the matcher reads it: the whole base-table row. */
+export type CdmKeyedRow = {
+  id: string;
+  externalKey: string;
+  createdAt: Date;
+  row: Record<string, unknown>;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -167,6 +180,114 @@ export class ProjectImportRepository {
         )
       )
       .then((rows) => rows.map((r) => r.id));
+  }
+
+  /**
+   * Each kind's table, its project link table, and the link's owner column. A row of the
+   * project is one with a live link row to it: an orphan row that carries this project's
+   * import marker but is no longer linked is not a row of the project.
+   */
+  private matchSpec(kind: CdmMatchKind) {
+    switch (kind) {
+      case 'role':
+        return { table: roles, link: projectRoles, owner: projectRoles.roleId };
+      case 'group':
+        return { table: groups, link: projectGroups, owner: projectGroups.groupId };
+      case 'tag':
+        return { table: tags, link: projectTags, owner: projectTags.tagId };
+      case 'resource':
+        return { table: resources, link: projectResources, owner: projectResources.resourceId };
+      case 'permission':
+        return {
+          table: permissions,
+          link: projectPermissions,
+          owner: projectPermissions.permissionId,
+        };
+    }
+  }
+
+  /**
+   * The project's live rows of `kind` that carry this project's import marker for one of
+   * `keys` (`metadata.cdmImport`: this project, this kind, this external key), oldest first
+   * (`created_at`, then id), in one query. Whole rows, so the caller can tell whether an update
+   * would change anything.
+   */
+  public async listCdmKeyedRows(
+    kind: CdmMatchKind,
+    projectId: string,
+    keys: readonly string[],
+    transaction?: Transaction
+  ): Promise<CdmKeyedRow[]> {
+    if (keys.length === 0) return [];
+    const db = transaction ?? this.db;
+    const { table, link, owner } = this.matchSpec(kind);
+    const rows = await db
+      .select({ row: table })
+      .from(table)
+      .innerJoin(
+        link,
+        and(eq(owner, table.id), eq(link.projectId, projectId), isNull(link.deletedAt))
+      )
+      .where(
+        and(
+          isNull(table.deletedAt),
+          sql`${table.metadata}->'cdmImport'->>'projectId' = ${projectId}`,
+          sql`${table.metadata}->'cdmImport'->>'kind' = ${kind}`,
+          sql`${table.metadata}->'cdmImport'->>'externalKey' IN (${sql.join(
+            keys.map((k) => sql`${k}`),
+            sql`, `
+          )})`
+        )
+      )
+      .orderBy(asc(table.createdAt), asc(table.id));
+    const seen = new Set<string>();
+    const out: CdmKeyedRow[] = [];
+    for (const { row } of rows) {
+      const r = row as Record<string, unknown> & { id: string; createdAt: Date };
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      const marker = (r.metadata as Record<string, unknown> | null)?.cdmImport as
+        { externalKey?: string } | undefined;
+      out.push({
+        id: r.id,
+        externalKey: marker?.externalKey ?? '',
+        createdAt: r.createdAt,
+        row: r,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * The project's live rows of `kind` with no `cdmImport` marker at all: rows made outside CDM
+   * (in the UI, through the API), which an export names by a generated key. Only rows linked to
+   * this project, whole rows, oldest first. A row marked for another project is left out.
+   */
+  public async listUnmarkedProjectRows(
+    kind: CdmMatchKind,
+    projectId: string,
+    transaction?: Transaction
+  ): Promise<Array<Record<string, unknown> & { id: string }>> {
+    const db = transaction ?? this.db;
+    const { table, link, owner } = this.matchSpec(kind);
+    const rows = await db
+      .select({ row: table })
+      .from(table)
+      .innerJoin(
+        link,
+        and(eq(owner, table.id), eq(link.projectId, projectId), isNull(link.deletedAt))
+      )
+      .where(and(isNull(table.deletedAt), sql`${table.metadata}->'cdmImport' IS NULL`))
+      .orderBy(asc(table.createdAt), asc(table.id));
+    const seen = new Set<string>();
+    const out: Array<Record<string, unknown> & { id: string }> = [];
+    for (const { row } of rows) {
+      const r = row as Record<string, unknown> & { id: string };
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push(r);
+    }
+    return out;
   }
 
   /**
@@ -310,7 +431,8 @@ export class ProjectImportRepository {
   }
 
   /**
-   * CDM project-user API keys for replace classify: pivot metadata + public client id.
+   * CDM project-user API keys for replace classify and merge match: pivot metadata + public
+   * client id, oldest first.
    * Does not return secrets, hashes, or log fingerprints.
    */
   public async listCdmProjectUserApiKeysForReplace(
@@ -336,7 +458,9 @@ export class ProjectImportRepository {
           sql`${projectUserApiKeys.metadata}->'cdmImport'->>'projectId' = ${projectId}`,
           sql`${projectUserApiKeys.metadata}->'cdmImport'->>'kind' = 'projectUserApiKey'`
         )
-      );
+      )
+      // Oldest first, so a merge that finds several keys for one key matches the oldest.
+      .orderBy(asc(projectUserApiKeys.createdAt), asc(projectUserApiKeys.apiKeyId));
     return rows.map((row) => ({
       apiKeyId: row.apiKeyId,
       userId: row.userId,

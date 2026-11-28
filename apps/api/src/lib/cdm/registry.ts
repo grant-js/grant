@@ -36,6 +36,7 @@ import type { ProjectExportRepository } from '@/repositories/project-export.repo
 import type { ProjectImportRepository } from '@/repositories/project-import.repository';
 
 import { CdmEntityBuilder } from './cdm-entity-builder';
+import { CdmMergeSupport } from './cdm-merge-links.lib';
 import { PermissionCdmEntity } from './entities/permission.cdm-entity';
 import { ProjectUserApiKeyCdmEntity } from './entities/project-user-api-key.cdm-entity';
 import { ResourceCdmEntity } from './entities/resource.cdm-entity';
@@ -104,6 +105,18 @@ export function createDefaultCdmRegistry(deps: CdmEntityRegistryDeps): CdmEntity
     deps.projectUserGroups
   );
 
+  const merge = new CdmMergeSupport({
+    importRepo: deps.importRepo,
+    roles: deps.roles,
+    groups: deps.groups,
+    roleGroups: deps.roleGroups,
+    rolePermissions: deps.rolePermissions,
+    groupPermissions: deps.groupPermissions,
+    projectRolePermissions: deps.projectRolePermissions,
+    projectPermissions: deps.projectPermissions,
+    projectResources: deps.projectResources,
+  });
+
   const entities: ICdmEntityHandler[] = [
     new ResourceCdmEntity(deps.importRepo, deps.exportRepo, deps.resources, deps.projectResources),
     new PermissionCdmEntity(
@@ -120,7 +133,8 @@ export function createDefaultCdmRegistry(deps: CdmEntityRegistryDeps): CdmEntity
       builder,
       deps.roleTags,
       deps.groupTags,
-      deps.roleGroups
+      deps.roleGroups,
+      merge
     ),
     new UserProvisionCdmEntity(
       deps.exportRepo,
@@ -137,7 +151,8 @@ export function createDefaultCdmRegistry(deps: CdmEntityRegistryDeps): CdmEntity
       deps.projectUsers,
       deps.userRoles,
       deps.userTags,
-      deps.groupTags
+      deps.groupTags,
+      merge
     ),
     new ProjectUserApiKeyCdmEntity(
       deps.importRepo,

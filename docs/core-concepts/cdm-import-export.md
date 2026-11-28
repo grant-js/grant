@@ -51,7 +51,7 @@ sequenceDiagram
 ```
 
 - **`mode`** in the file sets **merge** (default) or **replace**; replace requires **`confirmDestructive`**.
-- Only **CDM-managed** rows are updated; other project data is untouched.
+- Only **CDM-managed** rows are updated, plus the rows made outside CDM that the file names by their generated key ([adopted](#adoption)); other project data is untouched.
 - **Domain events:** entity-level events (`role.created`, `user.role_assigned`, …) are **suppressed** for the duration of `importProjectCdm` (including replace teardown) so imports do not flood webhooks or in-app notifications. When the async job finishes, Grant emits a single summary event — `project_sync.completed` or `project_sync.failed` — with job/project ids, operation (`import` \| `export`), and import counters or a short error message. See [Events, Webhooks & Notifications](/core-concepts/events-webhooks-notifications#cdm-import-suppression).
 
 ### Export
@@ -196,6 +196,60 @@ An export uses one key per entity everywhere it names it, so every reference res
 1. `permissionKey` → permission in the same document
 2. `permissionId` → existing Grant UUID (legacy; new exports omit this)
 3. `(resourceSlug, action [, condition])` → global catalog
+
+## Merge, replace and rows made outside CDM {#merge-semantics}
+
+A document names its roles, groups, tags, custom resources, custom permissions and project-user API keys by key (see [external keys](#identity-contract-opaque-external-keys)). An import first looks each key up **in the importing project**, in one batched query per kind, and a key that names a row of the project is that row, not a new one. Re-importing an export into the project it came from therefore creates nothing.
+
+### What counts as a match {#key-match}
+
+1. The project's live row of that kind that carries **this project's** import marker for the key (`metadata.cdmImport`: this project, this kind, this `externalKey`), and is still linked to the project. A marker for another project never matches.
+2. For **roles, groups and tags** only: otherwise a live row of the project with **no `cdmImport` marker at all** whose generated key (`cdm-role-…`, built from the kind and the Grant id, see [external keys](#identity-contract-opaque-external-keys)) is the key. See [adoption](#adoption).
+
+Resources and permissions made outside CDM are exported as catalog snapshot rows and bind by id, as before; they are never adopted.
+
+### What a merge does with a match {#merge-update}
+
+A merge (the default) **updates the row in place**: name, description, colour, actions, condition, slug, `metadata` / `cdmSource` and `searchable`, the tag pivots (the primary flag moves to the tag the document marks primary), and it adds the links the document lists and the row lacks (a role's groups and direct permissions, a group's permissions, a role's, group's, resource's and permission's tags). The writes go through the same services the UI uses. A row whose name, description and metadata already say what the document says is not written and not counted, so a second merge of the same document changes nothing.
+
+**A merge is additive: it never removes a link.** A role the document no longer links to a group, a tag it no longer lists, a permission it no longer gives a group: all stay. To make a project match the document, use **replace**.
+
+A key that names nothing is created, as before. The document's `metadata` replaces the row's `cdmSource` on update, so a key the document dropped goes away from `cdmSource`; keys set on the row outside CDM are kept.
+
+### `mode.onConflict` {#on-conflict}
+
+`mode.onConflict` decides what a **merge** does with a key that names a row of the project:
+
+| Value              | Merge                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `update` (default) | Rewrite the matched row as above. Omitted or `null` means `update`.                                                                                    |
+| `skip`             | Leave the matched row, and the tag pivots that would have been written to it, as they are. Its key still resolves in the file.                         |
+| `fail`             | Refuse the import at the first key that names a row of the project. Nothing is written (one transaction). The message names the position, not the row. |
+
+A **replace** ignores it: it rebuilds every row the document names. It applies to roles, groups, tags, custom resources, custom permissions and API keys matched by `externalKey`. Users are matched by [their own rules](#grant-user-id).
+
+### Adoption: replace and rows made outside CDM {#adoption}
+
+A role, group or tag made in the UI or through the API has no import marker. An export still names it, by a generated key. Replace removes only marked rows, so before adoption a replace of that export **copied** each such row once.
+
+Now the row is **adopted**: a row of the importing project with no `cdmImport` marker whose generated key is a key of the document is matched, updated and **marked** with the key (in merge and replace alike), instead of being created again. A replace of a project's own export therefore ends with exactly one row per key.
+
+- Adoption looks only at rows linked to the importing project. A row of another project is never matched, never marked, never changed: importing project A's export into project B creates new rows in B and leaves A's alone.
+- A row with any `cdmImport` marker, for any project or kind, is never adopted.
+- Teardown is unchanged: a replace removes only marked rows. An unmarked row the document does not name is **left as it is**.
+- An adopted row is additive in replace too: it keeps links the document does not list, since it was not torn down. Rows the import created are rebuilt, so replace still makes them match the document.
+
+### Rows that share a key {#duplicate-keys}
+
+A project merged before this change can hold several rows with one key. A merge matches the **oldest live row** (`created_at`, then id), leaves the others as they are and deletes nothing, and adds one warning per kind such as `roles: 3 duplicate row(s) for 2 key(s) in this project; each key matched its oldest row and nothing was deleted`. The warning carries the kind and the counts, never a key, a name or an id.
+
+### Project-user API keys on a merge {#merge-api-keys}
+
+A key with a `clientSecret` whose `externalKey` names a CDM key of the project is that key: it is **kept** when it holds that secret and **rotated** when it does not (the [replace rule](#replace-api-key-identity)), never created again and never deleted. The importer's `cdmSource` metadata on the project link is rewritten when it differs (`projectUserApiKeysUpdated`). The key's name, description and expiry are not rewritten: no import path updates them. A key with no match is created. A key without a secret is handled as [before](#api-keys-without-secret).
+
+### Counters {#merge-counters}
+
+The import result adds `rolesUpdated`, `groupsUpdated`, `tagsUpdated`, `resourcesUpdated`, `permissionsUpdated` and `projectUserApiKeysUpdated`: the rows matched by key (or adopted) and actually rewritten. The existing `…Created` counters count only the rows that were created, and the `…Linked` counters only links that were added.
 
 ## Provisioned users
 
@@ -383,12 +437,12 @@ Schema version written into the export (`version`, currently **`1`**). Must matc
 
 | Value     | On import                                                                                                                                                                                                 |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `merge`   | Apply alongside existing CDM-managed rows (default)                                                                                                                                                       |
+| `merge`   | Apply alongside existing rows: a key that names a row of the project [updates it in place](#merge-semantics), a new key creates one; never removes a link (default)                                       |
 | `replace` | Remove CDM-managed rows, then apply; requires [confirm destructive](#export-confirm-destructive). Project-user API keys [keep or rotate by fingerprint](#replace-api-key-identity) instead of delete-all. |
 
 #### On conflict {#export-on-conflict}
 
-Maps to `mode.onConflict` when set: `fail`, `skip`, or `update`. **Importer default** omits the field (typically `fail` for merge).
+Maps to `mode.onConflict` when set: `fail`, `skip`, or `update`. It decides what a **merge** does with a key that names a row of the project: [update it, leave it, or refuse the import](#on-conflict). **Importer default** omits the field, which means `update`. A replace ignores it.
 
 #### Confirm destructive {#export-confirm-destructive}
 
@@ -407,7 +461,7 @@ On **replace**, CDM-managed project-user API keys are matched by importer `exter
 | Key without `externalKey`                  | Tear down and recreate (no keep/rotate)                                  |
 | Document key without `clientSecret`        | See [keys without a secret](#api-keys-without-secret)                    |
 
-The HMAC key is `CDM_API_KEY_FINGERPRINT_HMAC_SECRET`, resolved like other credentials (not a Lambda environment literal). Rotating or leaving it empty makes every fingerprint miss, so the next replace re-hashes. Importers cannot supply a fingerprint or a pre-computed hash. Export, snapshots, job payloads, warnings, audit values, and logs omit the fingerprint. Merge still creates new key rows. Replace fails closed if the same `externalKey` already exists on more than one CDM key (for example after repeated merges) instead of rebinding a secret to the first row. `SyncProjectResult` reports `projectUserApiKeysCreated` / `Unchanged` / `Rotated` / `Deleted` / `SkippedNoSecret`.
+The HMAC key is `CDM_API_KEY_FINGERPRINT_HMAC_SECRET`, resolved like other credentials (not a Lambda environment literal). Rotating or leaving it empty makes every fingerprint miss, so the next replace re-hashes. Importers cannot supply a fingerprint or a pre-computed hash. Export, snapshots, job payloads, warnings, audit values, and logs omit the fingerprint. On merge, a key with a secret whose `externalKey` names a CDM key of the project is [kept or rotated](#merge-api-keys) by the same rule, not created again. Replace fails closed if the same `externalKey` already exists on more than one CDM key (for example after repeated merges) instead of rebinding a secret to the first row. `SyncProjectResult` reports `projectUserApiKeysCreated` / `Unchanged` / `Rotated` / `Deleted` / `SkippedNoSecret`.
 
 #### Keys without a secret {#api-keys-without-secret}
 
@@ -453,7 +507,7 @@ Before an **import**, the worker exports the full project CDM **inside the same 
 | `GET …/snapshot`   | Full JSON bytes (not inlined in GraphQL)              |
 
 ::: tip
-There is no one-click “rollback” in the UI yet. Download the snapshot and start a new import to replay. Future secret-bearing CDM fields (e.g. BYOK) would need secrets re-supplied on replay.
+There is no one-click “rollback” in the UI yet. Download the snapshot and start a new import to replay. A replay as **merge** now updates the rows in place (no second copy of each); a replay as **replace** [adopts](#adoption) the rows made outside CDM instead of copying them. Future secret-bearing CDM fields (e.g. BYOK) would need secrets re-supplied on replay.
 :::
 
 ## REST API

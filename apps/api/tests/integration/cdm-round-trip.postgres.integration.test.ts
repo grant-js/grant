@@ -24,6 +24,7 @@
 import { GrantAuth } from '@grantjs/core';
 import {
   apiKeys,
+  groupPermissions,
   groups,
   permissions,
   projectGroups,
@@ -31,17 +32,19 @@ import {
   projectResources,
   projectRoles,
   projects,
+  projectTags,
   projectUserApiKeys,
   projectUsers,
   resources,
   roleGroups,
   roles,
+  roleTags,
   schema,
   tags,
   userAuthenticationMethods,
   users,
 } from '@grantjs/database';
-import { CdmFindBy, type Scope, Tenant } from '@grantjs/schema';
+import { CdmFindBy, CdmOnConflict, type Scope, Tenant } from '@grantjs/schema';
 import { and, eq, inArray, isNull, like, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -49,6 +52,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CdmDocumentInput } from '@/lib/cdm/cdm-document.schemas';
 import { parseCdmDocument, validateSyncInput } from '@/lib/cdm/cdm-document.schemas';
+import { buildExternalKey } from '@/lib/cdm/identity.lib';
 import { scopeToRlsContext, setRlsContext } from '@/lib/rls';
 import { createRepositories } from '@/repositories';
 import { createServices } from '@/services';
@@ -594,8 +598,502 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     });
   });
 
+  describe('E3: merge by key, adoption, duplicates', () => {
+    const K = FULL_COVERAGE_KEYS;
+
+    /** Live rows the project owns, by kind, and the links between them: what a merge must not grow. */
+    async function rowCounts(projectId: string) {
+      const count = async (query: Promise<{ n: number }[]>) => (await query)[0].n;
+      const n = sql<number>`count(*)::int`;
+      return {
+        roles: await count(
+          db
+            .select({ n })
+            .from(projectRoles)
+            .innerJoin(roles, eq(roles.id, projectRoles.roleId))
+            .where(
+              and(
+                eq(projectRoles.projectId, projectId),
+                isNull(projectRoles.deletedAt),
+                isNull(roles.deletedAt)
+              )
+            )
+        ),
+        groups: await count(
+          db
+            .select({ n })
+            .from(projectGroups)
+            .innerJoin(groups, eq(groups.id, projectGroups.groupId))
+            .where(
+              and(
+                eq(projectGroups.projectId, projectId),
+                isNull(projectGroups.deletedAt),
+                isNull(groups.deletedAt)
+              )
+            )
+        ),
+        tags: await count(
+          db
+            .select({ n })
+            .from(projectTags)
+            .innerJoin(tags, eq(tags.id, projectTags.tagId))
+            .where(
+              and(
+                eq(projectTags.projectId, projectId),
+                isNull(projectTags.deletedAt),
+                isNull(tags.deletedAt)
+              )
+            )
+        ),
+        resources: await count(
+          db
+            .select({ n })
+            .from(projectResources)
+            .innerJoin(resources, eq(resources.id, projectResources.resourceId))
+            .where(
+              and(
+                eq(projectResources.projectId, projectId),
+                isNull(projectResources.deletedAt),
+                isNull(resources.deletedAt)
+              )
+            )
+        ),
+        permissions: await count(
+          db
+            .select({ n })
+            .from(projectPermissions)
+            .innerJoin(permissions, eq(permissions.id, projectPermissions.permissionId))
+            .where(
+              and(
+                eq(projectPermissions.projectId, projectId),
+                isNull(projectPermissions.deletedAt),
+                isNull(permissions.deletedAt)
+              )
+            )
+        ),
+        roleGroups: await count(
+          db
+            .select({ n })
+            .from(roleGroups)
+            .innerJoin(projectRoles, eq(projectRoles.roleId, roleGroups.roleId))
+            .where(
+              and(
+                eq(projectRoles.projectId, projectId),
+                isNull(projectRoles.deletedAt),
+                isNull(roleGroups.deletedAt)
+              )
+            )
+        ),
+        roleTags: await count(
+          db
+            .select({ n })
+            .from(roleTags)
+            .innerJoin(projectRoles, eq(projectRoles.roleId, roleTags.roleId))
+            .where(
+              and(
+                eq(projectRoles.projectId, projectId),
+                isNull(projectRoles.deletedAt),
+                isNull(roleTags.deletedAt)
+              )
+            )
+        ),
+        groupPermissions: await count(
+          db
+            .select({ n })
+            .from(groupPermissions)
+            .innerJoin(projectGroups, eq(projectGroups.groupId, groupPermissions.groupId))
+            .where(
+              and(
+                eq(projectGroups.projectId, projectId),
+                isNull(projectGroups.deletedAt),
+                isNull(groupPermissions.deletedAt)
+              )
+            )
+        ),
+        projectUsers: await count(
+          db
+            .select({ n })
+            .from(projectUsers)
+            .where(and(eq(projectUsers.projectId, projectId), isNull(projectUsers.deletedAt)))
+        ),
+        apiKeys: await count(
+          db
+            .select({ n })
+            .from(projectUserApiKeys)
+            .where(
+              and(eq(projectUserApiKeys.projectId, projectId), isNull(projectUserApiKeys.deletedAt))
+            )
+        ),
+      };
+    }
+
+    const asMerge = (exported: unknown, onConflict?: CdmOnConflict): CdmDocumentInput => ({
+      ...asReplaceImport(exported),
+      mode: onConflict ? { ...mergeMode, onConflict } : mergeMode,
+    });
+    /** A first merge writes the exported Grant ids into each row's cdmSource; later ones are no-ops. */
+    const settle = async (projectId: string) => {
+      await importInto(projectId, asMerge(await exportOf(projectId)));
+      return exportOf(projectId);
+    };
+    const updatedCounters = (r: Awaited<ReturnType<typeof importInto>>) => [
+      r.rolesUpdated,
+      r.groupsUpdated,
+      r.tagsUpdated,
+      r.resourcesUpdated,
+      r.permissionsUpdated,
+      r.projectUserApiKeysUpdated,
+    ];
+
+    it('merges an export into its own project, twice: no row appears, the export stays identical', async () => {
+      const projectId = await seedProject('merge-twice');
+      const own = await exportOf(projectId);
+      const before = await rowCounts(projectId);
+
+      const first = await importInto(projectId, asMerge(own));
+      const afterFirst = await rowCounts(projectId);
+      const exportAfterFirst = await exportOf(projectId);
+      const second = await importInto(projectId, asMerge(exportAfterFirst));
+      const afterSecond = await rowCounts(projectId);
+      const exportAfterSecond = await exportOf(projectId);
+
+      expect(afterFirst).toEqual(before);
+      expect(afterSecond).toEqual(before);
+      for (const r of [first, second]) {
+        expect([r.rolesCreated, r.groupsCreated, r.tagsCreated, r.resourcesCreated]).toEqual([
+          0, 0, 0, 0,
+        ]);
+        expect([r.permissionsCreated, r.projectUserApiKeysCreated, r.usersCreated]).toEqual([
+          0, 0, 0,
+        ]);
+        expect([r.roleGroupsLinked, r.roleTagsLinked, r.groupTagsLinked, r.userTagsLinked]).toEqual(
+          [0, 0, 0, 0]
+        );
+      }
+      // Nothing is rewritten the second time: every row already says what the document says.
+      expect(updatedCounters(second)).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(normaliseCdmExport(exportAfterSecond)).toEqual(normaliseCdmExport(exportAfterFirst));
+      expect(normaliseCdmExport(exportAfterFirst)).toEqual(normaliseCdmExport(own));
+      // (The bare user's "skipped" notice is the user step's own and is not about keys.)
+      expect(second.warnings.filter((w) => !w.startsWith('userAssignments:'))).toEqual([]);
+    });
+
+    it('adopts the rows made outside CDM on a merge: marked, not copied', async () => {
+      const projectId = await seedProject('merge-adopt');
+      const own = await exportOf(projectId);
+      const uiRole = await db
+        .select({ id: roles.id, metadata: roles.metadata })
+        .from(roles)
+        .where(like(roles.name, `Ui role merge-adopt ${tag}`));
+      expect(uiRole).toHaveLength(1);
+      expect(uiRole[0].metadata).not.toHaveProperty('cdmImport');
+
+      const result = await importInto(projectId, asMerge(own));
+      // The role and its two groups were matched by their generated keys, and marked.
+      expect(result.rolesUpdated).toBeGreaterThanOrEqual(1);
+      expect(result.groupsUpdated).toBeGreaterThanOrEqual(2);
+      const [marked] = await db
+        .select({ id: roles.id, metadata: roles.metadata })
+        .from(roles)
+        .where(eq(roles.id, uiRole[0].id));
+      expect(marked.metadata).toMatchObject({
+        cdmImport: {
+          projectId,
+          kind: 'role',
+          externalKey: buildExternalKey('role', uiRole[0].id),
+        },
+      });
+    });
+
+    it('updates a matched row in place when the document changed its name, condition or tag', async () => {
+      const projectId = await seedProject('merge-edit');
+      const own = await settle(projectId);
+      const ids = async () => ({
+        roles: (
+          await db
+            .select({ id: roles.id })
+            .from(roles)
+            .where(like(roles.name, `%Editor%${tag}`))
+        )
+          .map((r) => r.id)
+          .sort(),
+        tags: (
+          await db
+            .select({ id: tags.id })
+            .from(tags)
+            .where(like(tags.name, `Alpha%${tag}`))
+        )
+          .map((r) => r.id)
+          .sort(),
+      });
+      const idsBefore = await ids();
+      const before = await rowCounts(projectId);
+
+      const doc = asMerge(own);
+      const editor = doc.roles.find((r) => r.key === K.roles.editor)!;
+      editor.name = `Editor edited ${tag}`;
+      editor.description = 'Edits more documents';
+      const alpha = doc.tags!.find((t) => t.key === K.tags.alpha)!;
+      alpha.name = `Alpha edited ${tag}`;
+      alpha.color = 'orange';
+      const write = doc.permissions!.find((p) => p.key === 'perm-docs-write')!;
+      write.condition = { StringEquals: { 'metadata.department': 'engineering' } };
+      const support = doc.groups!.find((g) => g.key === K.groups.support)!;
+      support.name = `Support edited ${tag}`;
+      editor.primaryTag = K.tags.alpha;
+
+      const result = await importInto(projectId, doc);
+      expect(result.rolesUpdated).toBe(1);
+      expect(result.tagsUpdated).toBe(1);
+      expect(result.permissionsUpdated).toBe(1);
+      expect(result.groupsUpdated).toBe(1);
+      expect([
+        result.rolesCreated,
+        result.groupsCreated,
+        result.tagsCreated,
+        result.permissionsCreated,
+      ]).toEqual([0, 0, 0, 0]);
+      expect(await rowCounts(projectId)).toEqual(before);
+      expect(await ids()).toEqual(idsBefore);
+
+      const after = await exportOf(projectId);
+      const role = after.roles.find((r) => r.key === K.roles.editor)!;
+      expect(role.name).toBe(`Editor edited ${tag}`);
+      expect(role.description).toBe('Edits more documents');
+      expect(role.primaryTag).toBe(K.tags.alpha);
+      expect(after.tags.find((t) => t.key === K.tags.alpha)).toMatchObject({
+        name: `Alpha edited ${tag}`,
+        color: 'orange',
+      });
+      expect(after.permissions.find((p) => p.key === 'perm-docs-write')?.condition).toEqual({
+        StringEquals: { 'metadata.department': 'engineering' },
+      });
+      expect(after.groups.find((g) => g.key === K.groups.support)?.name).toBe(
+        `Support edited ${tag}`
+      );
+    });
+
+    it('leaves the links the document dropped: a merge is additive', async () => {
+      const projectId = await seedProject('merge-additive');
+      const own = await exportOf(projectId);
+      const before = await rowCounts(projectId);
+
+      const doc = asMerge(own);
+      const editor = doc.roles.find((r) => r.key === K.roles.editor)!;
+      expect(editor.groups?.length).toBeGreaterThan(0);
+      expect(editor.tags?.length).toBeGreaterThan(1);
+      // The document no longer lists the editor's group, its tags, or its direct permissions.
+      editor.groups = [];
+      editor.tags = [];
+      editor.primaryTag = null;
+      editor.permissions = [];
+      const support = doc.groups!.find((g) => g.key === K.groups.support)!;
+      support.permissions = [];
+      support.tags = [];
+
+      await importInto(projectId, doc);
+      expect(await rowCounts(projectId)).toEqual(before);
+      const after = await exportOf(projectId);
+      expect(normaliseCdmExport(after, ['roles', 'groups'])).toEqual(
+        normaliseCdmExport(own, ['roles', 'groups'])
+      );
+    });
+
+    it('adds the link a merge document lists and the row lacks', async () => {
+      const projectId = await seedProject('merge-add-link');
+      const own = await exportOf(projectId);
+      const doc = asMerge(own);
+      const viewer = doc.roles.find((r) => r.key === K.roles.viewer)!;
+      viewer.tags = [K.tags.gamma];
+      viewer.primaryTag = K.tags.gamma;
+      const before = await rowCounts(projectId);
+
+      const result = await importInto(projectId, doc);
+      expect(result.roleTagsLinked).toBe(1);
+      expect(await rowCounts(projectId)).toEqual({ ...before, roleTags: before.roleTags + 1 });
+      const after = await exportOf(projectId);
+      expect(after.roles.find((r) => r.key === K.roles.viewer)?.tags).toEqual([K.tags.gamma]);
+    });
+
+    describe('mode.onConflict on a merge', () => {
+      it('update (the default, also when omitted) rewrites the matched rows', async () => {
+        const projectId = await seedProject('conflict-update');
+        const own = await settle(projectId);
+        for (const onConflict of [undefined, CdmOnConflict.Update]) {
+          const doc = asMerge(own, onConflict);
+          doc.roles.find((r) => r.key === K.roles.viewer)!.name =
+            `Viewer ${onConflict ?? 'omitted'} ${tag}`;
+          const result = await importInto(projectId, doc);
+          expect(result.rolesUpdated).toBe(1);
+        }
+      });
+
+      it('skip leaves every matched row as it is, and still resolves the keys', async () => {
+        const projectId = await seedProject('conflict-skip');
+        const own = await settle(projectId);
+        const doc = asMerge(own, CdmOnConflict.Skip);
+        doc.roles.find((r) => r.key === K.roles.viewer)!.name = `Viewer skipped ${tag}`;
+        doc.tags!.find((t) => t.key === K.tags.alpha)!.name = `Alpha skipped ${tag}`;
+        doc.permissions!.find((p) => p.key === 'perm-docs-write')!.name =
+          `Docs:write skipped ${tag}`;
+        const before = await rowCounts(projectId);
+
+        const result = await importInto(projectId, doc);
+        expect(updatedCounters(result)).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(await rowCounts(projectId)).toEqual(before);
+        const after = await exportOf(projectId);
+        expect(after.roles.find((r) => r.key === K.roles.viewer)?.name).toBe(`Viewer ${tag}`);
+        expect(after.tags.find((t) => t.key === K.tags.alpha)?.name).toBe(`Alpha ${tag}`);
+      });
+
+      it('fail refuses the import at the first key that names a row, and writes nothing', async () => {
+        const projectId = await seedProject('conflict-fail');
+        const own = await exportOf(projectId);
+        const before = await rowCounts(projectId);
+        await expect(importInto(projectId, asMerge(own, CdmOnConflict.Fail))).rejects.toThrow(
+          /already exists in the project and mode\.onConflict is fail/
+        );
+        expect(await rowCounts(projectId)).toEqual(before);
+      });
+
+      it('fail passes when no key names a row of the project', async () => {
+        const result = await importInto(
+          await createProject('conflict-fail-empty'),
+          asMerge(await exportOf(projectA), CdmOnConflict.Fail)
+        );
+        expect(result.rolesCreated).toBeGreaterThan(0);
+        expect(result.rolesUpdated).toBe(0);
+      });
+
+      it('a replace ignores it: it rebuilds what the document names', async () => {
+        const projectId = await seedProject('conflict-replace');
+        const own = await exportOf(projectId);
+        const result = await importInto(projectId, {
+          ...asReplaceImport(own),
+          mode: { ...replaceMode(true), onConflict: CdmOnConflict.Fail },
+        });
+        expect(result.rolesCreated).toBeGreaterThan(0);
+      });
+    });
+
+    it('matches the oldest of several rows with one key, warns with kind and count, deletes nothing', async () => {
+      const projectId = await seedProject('duplicates');
+      const own = await exportOf(projectId);
+      const [original] = await db
+        .select({ id: roles.id, metadata: roles.metadata })
+        .from(roles)
+        .innerJoin(projectRoles, eq(projectRoles.roleId, roles.id))
+        .where(
+          and(
+            eq(projectRoles.projectId, projectId),
+            sql`${roles.metadata} -> 'cdmImport' ->> 'externalKey' = ${K.roles.viewer}`
+          )
+        );
+      // What an earlier merge left: a second, later row with the same marker, linked to the project.
+      const [copy] = await db
+        .insert(roles)
+        .values({ name: `Viewer copy ${tag}`, metadata: original.metadata })
+        .returning({ id: roles.id });
+      await db.insert(projectRoles).values({ projectId, roleId: copy.id });
+      const before = await rowCounts(projectId);
+
+      const doc = asMerge(own);
+      doc.roles.find((r) => r.key === K.roles.viewer)!.name = `Viewer renamed ${tag}`;
+      const result = await importInto(projectId, doc);
+
+      const warning = result.warnings.find((w) => w.startsWith('roles:'));
+      expect(warning).toContain('1 duplicate row(s) for 1 key(s)');
+      for (const secret of [K.roles.viewer, `Viewer`, original.id, copy.id, tag]) {
+        expect(result.warnings.join('\n')).not.toContain(secret);
+      }
+      expect(await rowCounts(projectId)).toEqual(before);
+      const names = await db
+        .select({ id: roles.id, name: roles.name, deletedAt: roles.deletedAt })
+        .from(roles)
+        .where(inArray(roles.id, [original.id, copy.id]));
+      expect(names.find((r) => r.id === original.id)?.name).toBe(`Viewer renamed ${tag}`);
+      expect(names.find((r) => r.id === copy.id)?.name).toBe(`Viewer copy ${tag}`);
+      expect(names.every((r) => r.deletedAt == null)).toBe(true);
+    });
+
+    it('a replace of an export that has rows made outside CDM ends with one row per key', async () => {
+      const projectId = await seedProject('replace-once');
+      const own = await exportOf(projectId);
+      const before = await rowCounts(projectId);
+      await importInto(projectId, asReplaceImport(own));
+      const after = await exportOf(projectId);
+
+      for (const section of [after.roles, after.groups, after.tags]) {
+        const keys = section.map((r) => r.key);
+        expect(new Set(keys).size).toBe(keys.length);
+      }
+      expect(await rowCounts(projectId)).toEqual(before);
+      const uiRoles = await db
+        .select({ id: roles.id })
+        .from(roles)
+        .where(like(roles.name, `%replace-once ${tag}`));
+      expect(uiRoles).toHaveLength(1);
+      const uiGroups = await db
+        .select({ id: groups.id })
+        .from(groups)
+        .where(like(groups.name, `Ui group % replace-once ${tag}`));
+      expect(uiGroups).toHaveLength(2);
+      // The adopted role keeps both of its groups.
+      const linked = await db
+        .select({ groupId: roleGroups.groupId })
+        .from(roleGroups)
+        .where(and(eq(roleGroups.roleId, uiRoles[0].id), isNull(roleGroups.deletedAt)));
+      expect(linked).toHaveLength(2);
+    });
+
+    it('a replace tears down only marked rows: an unmarked row the document does not name stays', async () => {
+      const projectId = await seedProject('replace-keeps');
+      const own = await exportOf(projectId);
+      const added = await addRowsOutsideCdm(projectId, 'later-ui');
+
+      await importInto(projectId, asReplaceImport(own));
+
+      const [role] = await db.select().from(roles).where(eq(roles.id, added.roleId));
+      expect(role.deletedAt).toBeNull();
+      expect(role.metadata).not.toHaveProperty('cdmImport');
+      const groupRows = await db.select().from(groups).where(inArray(groups.id, added.groupIds));
+      expect(groupRows.every((g) => g.deletedAt == null)).toBe(true);
+      const [link] = await db
+        .select({ deletedAt: projectRoles.deletedAt })
+        .from(projectRoles)
+        .where(and(eq(projectRoles.projectId, projectId), eq(projectRoles.roleId, added.roleId)));
+      expect(link.deletedAt).toBeNull();
+    });
+
+    it('adopts only rows of its own project: another project keeps its role, the import creates a copy', async () => {
+      // `e1` names project A's role made outside CDM by its generated key; B never adopted it.
+      const aRoles = await db
+        .select({ id: roles.id, metadata: roles.metadata, name: roles.name })
+        .from(roles)
+        .innerJoin(projectRoles, eq(projectRoles.roleId, roles.id))
+        .where(and(eq(projectRoles.projectId, projectA), like(roles.name, `Ui role a ${tag}`)));
+      expect(aRoles).toHaveLength(1);
+      expect(aRoles[0].metadata).not.toHaveProperty('cdmImport');
+      const key = buildExternalKey('role', aRoles[0].id);
+      expect(e1.roles.some((r) => r.key === key)).toBe(true);
+      const inB = await db
+        .select({ id: roles.id })
+        .from(roles)
+        .innerJoin(projectRoles, eq(projectRoles.roleId, roles.id))
+        .where(
+          and(
+            eq(projectRoles.projectId, projectB),
+            isNull(projectRoles.deletedAt),
+            like(roles.name, `Ui role a ${tag}`)
+          )
+        );
+      expect(inB).toHaveLength(1);
+      expect(inB[0].id).not.toBe(aRoles[0].id);
+    });
+  });
+
   describe('later slices (each flips its own case from it.fails to it)', () => {
-    it.fails('[E3] merge of an export into its own project changes no counts', async () => {
+    it('[E3] merge of an export into its own project changes no counts', async () => {
       const projectC = await seedProject('merge');
       const own = await exportOf(projectC);
       const result = await importInto(projectC, {
@@ -610,27 +1108,24 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
       expect(result.projectUserApiKeysCreated).toBe(0);
     });
 
-    it.fails(
-      '[E3] replace import of an export does not copy the roles made outside CDM',
-      async () => {
-        const projectC = await seedProject('replace-copy');
-        const own = await exportOf(projectC);
-        await importInto(projectC, asReplaceImport(own));
-        const named = await db
-          .select({ roleId: projectRoles.roleId })
-          .from(projectRoles)
-          .innerJoin(roles, eq(roles.id, projectRoles.roleId))
-          .where(
-            and(
-              eq(projectRoles.projectId, projectC),
-              isNull(projectRoles.deletedAt),
-              isNull(roles.deletedAt),
-              like(roles.name, `%Ui role replace-copy ${tag}`)
-            )
-          );
-        expect(named).toHaveLength(1);
-      }
-    );
+    it('[E3] replace import of an export does not copy the roles made outside CDM', async () => {
+      const projectC = await seedProject('replace-copy');
+      const own = await exportOf(projectC);
+      await importInto(projectC, asReplaceImport(own));
+      const named = await db
+        .select({ roleId: projectRoles.roleId })
+        .from(projectRoles)
+        .innerJoin(roles, eq(roles.id, projectRoles.roleId))
+        .where(
+          and(
+            eq(projectRoles.projectId, projectC),
+            isNull(projectRoles.deletedAt),
+            isNull(roles.deletedAt),
+            like(roles.name, `%Ui role replace-copy ${tag}`)
+          )
+        );
+      expect(named).toHaveLength(1);
+    });
 
     it.fails('[E4] a foreign instance import binds catalog rows by slug', async () => {
       const foreign = JSON.parse(JSON.stringify(e1)) as CdmDocumentInput;

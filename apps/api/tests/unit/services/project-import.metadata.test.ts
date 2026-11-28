@@ -19,6 +19,8 @@ describe('ProjectImportService CDM metadata', () => {
       live: new Set(ids.map((i) => i.toLowerCase())),
       softDeleted: new Set<string>(),
     })),
+    listCdmKeyedRows: vi.fn().mockResolvedValue([]),
+    listUnmarkedProjectRows: vi.fn().mockResolvedValue([]),
     listCdmRoleIdsForProject: vi.fn().mockResolvedValue([]),
     listCdmGroupIdsForProject: vi.fn().mockResolvedValue([]),
     listCdmProjectUserApiKeyIdsForProject: vi.fn().mockResolvedValue([]),

@@ -494,6 +494,12 @@ export enum CdmModeStrategy {
   Replace = 'replace',
 }
 
+/**
+ * What a merge does with a role, group, tag, custom resource or custom permission whose key
+ * already names a row of the project. `update` (the default) rewrites the row in place, `skip`
+ * leaves it as it is, `fail` refuses the import. A replace import ignores it: it rebuilds
+ * every row the document names.
+ */
 export enum CdmOnConflict {
   Fail = 'fail',
   Skip = 'skip',
@@ -3981,6 +3987,8 @@ export type SyncProjectResult = {
   groupPermissionsLinked: Scalars['Int']['output'];
   groupTagsLinked: Scalars['Int']['output'];
   groupsCreated: Scalars['Int']['output'];
+  /** Groups matched by key and updated in place. Counted like `rolesUpdated`. */
+  groupsUpdated: Scalars['Int']['output'];
   importId?: Maybe<Scalars['String']['output']>;
   /**
    * Users whose `password` hash was stored as the importing project's credential for the
@@ -4003,6 +4011,8 @@ export type SyncProjectResult = {
    */
   passwordsUpdated: Scalars['Int']['output'];
   permissionsCreated: Scalars['Int']['output'];
+  /** Custom permissions matched by key and updated in place. Counted like `rolesUpdated`. */
+  permissionsUpdated: Scalars['Int']['output'];
   /**
    * Project memberships whose display name (this project's name for the person) was set to the
    * document's `name` because it differed from the stored one. Counted for every provisioned
@@ -4037,12 +4047,28 @@ export type SyncProjectResult = {
    * matched on replace. Creates only increment `projectUserApiKeysCreated`.
    */
   projectUserApiKeysUnchanged: Scalars['Int']['output'];
+  /**
+   * Project-user API keys matched by `externalKey` in a merge whose import metadata was
+   * rewritten. The secret, name, description and expiry are not changed by this (see
+   * `projectUserApiKeysRotated` for a secret).
+   */
+  projectUserApiKeysUpdated: Scalars['Int']['output'];
   projectUsersEnsured: Scalars['Int']['output'];
   resourcesCreated: Scalars['Int']['output'];
+  /** Custom resources matched by key and updated in place. Counted like `rolesUpdated`. */
+  resourcesUpdated: Scalars['Int']['output'];
   roleGroupsLinked: Scalars['Int']['output'];
   roleTagsLinked: Scalars['Int']['output'];
   rolesCreated: Scalars['Int']['output'];
+  /**
+   * Roles an import matched by key in a merge (or adopted from a row made outside CDM) and
+   * rewrote in place instead of creating a second one. Only a row whose name, description or
+   * metadata differed is counted and written.
+   */
+  rolesUpdated: Scalars['Int']['output'];
   tagsCreated: Scalars['Int']['output'];
+  /** Tags matched by key and updated in place. Counted like `rolesUpdated`. */
+  tagsUpdated: Scalars['Int']['output'];
   userRolesAssigned: Scalars['Int']['output'];
   userTagsLinked: Scalars['Int']['output'];
   usersCreated: Scalars['Int']['output'];

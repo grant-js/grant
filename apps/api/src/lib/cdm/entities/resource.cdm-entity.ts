@@ -24,6 +24,12 @@ import type { ProjectImportRepository } from '@/repositories/project-import.repo
 
 import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
 import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
+import {
+  buildMatchedCdmMetadata,
+  isSameJson,
+  matchCdmRowsByKey,
+  resolveCdmConflict,
+} from '../cdm-key-match.lib';
 import { mapOwnerIdToExportedTagFields } from '../pivot-tag-export.lib';
 
 const RESOURCE_INPUT_KEY = 'resources' as const;
@@ -45,6 +51,10 @@ const RESOURCE_INPUT_KEY = 'resources' as const;
  * Teardown deletes only CDM-marked resources belonging to this project plus
  * their pivot rows (`project_resources`, `resource_tags`). Grant's global
  * system catalog is never touched.
+ *
+ * Apply matches each custom resource's key against the project's CDM-marked resources first
+ * (see {@link matchCdmRowsByKey}): a match is updated in place (or skipped, or refused, per
+ * `mode.onConflict`), never created again.
  */
 export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, ResourceCdmInput> {
   public readonly handlerKind = 'resource';
@@ -96,6 +106,16 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
 
   public async apply(ctx: CdmApplyContext, input: readonly ResourceCdmInput[]): Promise<void> {
     const tx = ctx.tx as Transaction;
+    // One batched lookup for the custom resources (catalog snapshot rows bind by id below).
+    const matches = await matchCdmRowsByKey(this.importRepo, {
+      kind: 'resource',
+      projectId: ctx.projectId,
+      keys: input
+        .filter((row) => !isCdmCatalogSnapshotMetadata(row.metadata))
+        .map((row) => row.key?.trim() ?? ''),
+      result: ctx.result,
+      tx,
+    });
     for (const row of input) {
       const key = row.key?.trim() ?? '';
       if (isCdmCatalogSnapshotMetadata(row.metadata)) {
@@ -137,6 +157,46 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
         continue;
       }
 
+      const match = matches.get(key);
+      if (match) {
+        ctx.produced.resourceIds.set(key, match.id);
+        if (!resolveCdmConflict(ctx, match, `resources[${key}]`)) continue;
+        const slug = row.slug ?? slugFromName(row.name);
+        const matchedMetadata = buildMatchedCdmMetadata({
+          existing: match.row.metadata,
+          projectId: ctx.projectId,
+          kind: 'resource',
+          externalKey: key,
+          importerMetadata: row.metadata,
+        });
+        const description = row.description ?? null;
+        if (
+          match.row.name === row.name &&
+          match.row.slug === slug &&
+          (match.row.description ?? null) === description &&
+          isSameJson(match.row.actions, row.actions) &&
+          isSameJson(match.row.metadata, matchedMetadata)
+        ) {
+          continue;
+        }
+        await this.resources.updateResource(
+          {
+            id: match.id,
+            input: {
+              scope: ctx.scope,
+              name: row.name,
+              slug,
+              description,
+              actions: row.actions,
+              metadata: matchedMetadata,
+            },
+          },
+          tx
+        );
+        ctx.result.resourcesUpdated += 1;
+        continue;
+      }
+
       const metadata = mergeCdmImporterMetadata(
         buildCdmImportMetadata(ctx.projectId, 'resource', key),
         row.metadata
@@ -144,12 +204,7 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
       const resource = await this.resources.createResource(
         {
           name: row.name,
-          slug:
-            row.slug ??
-            row.name
-              .toLowerCase()
-              .trim()
-              .replace(/[^a-z0-9]+/g, '.'),
+          slug: row.slug ?? slugFromName(row.name),
           description: row.description ?? null,
           actions: row.actions,
           isActive: true,
@@ -216,4 +271,11 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
       };
     });
   }
+}
+
+function slugFromName(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '.');
 }

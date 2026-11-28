@@ -17,6 +17,12 @@ import type { ProjectImportRepository } from '@/repositories/project-import.repo
 
 import { cdmExportKey } from '../cdm-export-key.lib';
 import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
+import {
+  buildMatchedCdmMetadata,
+  isSameJson,
+  matchCdmRowsByKey,
+  resolveCdmConflict,
+} from '../cdm-key-match.lib';
 
 const TAG_INPUT_KEY = 'tags' as const;
 
@@ -33,6 +39,9 @@ const TAG_INPUT_KEY = 'tags' as const;
  * their pivot rows (`project_tags`, `role_tags`, `group_tags`, `user_tags`,
  * `project_app_tags`, `permission_tags`, `resource_tags`).
  * User-created tags are never touched.
+ *
+ * Apply matches each key against the project's tags first (see {@link matchCdmRowsByKey}): a
+ * match is updated in place (or skipped, or refused, per `mode.onConflict`), never created again.
  */
 export class TagCdmEntity implements ICdmEntityHandler<TagCdmInput, TagCdmInput> {
   public readonly handlerKind = 'tag';
@@ -79,8 +88,43 @@ export class TagCdmEntity implements ICdmEntityHandler<TagCdmInput, TagCdmInput>
 
   public async apply(ctx: CdmApplyContext, input: readonly TagCdmInput[]): Promise<void> {
     const tx = ctx.tx as Transaction;
+    // One batched lookup. A key that names a tag of the project (its own import marker, or a
+    // tag made outside CDM that an export names by its generated key) is that tag, not a new one.
+    const matches = await matchCdmRowsByKey(this.importRepo, {
+      kind: 'tag',
+      projectId: ctx.projectId,
+      keys: input.map((row) => row.key?.trim() ?? ''),
+      result: ctx.result,
+      tx,
+    });
     for (const row of input) {
       const key = row.key?.trim() ?? '';
+      const match = matches.get(key);
+      if (match) {
+        ctx.produced.tagIds.set(key, match.id);
+        if (!resolveCdmConflict(ctx, match, `tags[${key}]`)) continue;
+        const metadata = buildMatchedCdmMetadata({
+          existing: match.row.metadata,
+          projectId: ctx.projectId,
+          kind: 'tag',
+          externalKey: key,
+          importerMetadata: row.metadata,
+        });
+        if (
+          match.row.name === row.name &&
+          match.row.color === row.color &&
+          isSameJson(match.row.metadata, metadata)
+        ) {
+          continue;
+        }
+        await this.tags.updateTag(
+          match.id,
+          { scope: ctx.scope, name: row.name, color: row.color, metadata },
+          tx
+        );
+        ctx.result.tagsUpdated += 1;
+        continue;
+      }
       const tagMetadata = mergeCdmImporterMetadata(
         buildCdmImportMetadata(ctx.projectId, 'tag', key),
         row.metadata

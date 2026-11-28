@@ -63,6 +63,12 @@ function compactResultSummary(result: SyncProjectResult): Record<string, unknown
     usersKeyedFromUnknownId: result.usersKeyedFromUnknownId,
     usersRenamed: result.usersRenamed,
     projectDisplayNamesUpdated: result.projectDisplayNamesUpdated,
+    rolesUpdated: result.rolesUpdated,
+    groupsUpdated: result.groupsUpdated,
+    tagsUpdated: result.tagsUpdated,
+    resourcesUpdated: result.resourcesUpdated,
+    permissionsUpdated: result.permissionsUpdated,
+    projectUserApiKeysUpdated: result.projectUserApiKeysUpdated,
     warningsCount: Array.isArray(result.warnings) ? result.warnings.length : 0,
   };
 }

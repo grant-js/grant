@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { CdmApplyContext, CdmExportContext, CdmTeardownContext } from '@grantjs/core';
-import { CdmModeStrategy, Scope, SyncProjectResult, Tenant } from '@grantjs/schema';
+import { CdmModeStrategy, CdmOnConflict, Scope, SyncProjectResult, Tenant } from '@grantjs/schema';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CDM_IMPORT_METADATA_KEY } from '@/constants/cdm-import.constants';
@@ -61,6 +61,12 @@ function baseResult(): SyncProjectResult {
     passwordsSkippedExisting: 0,
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
+    rolesUpdated: 0,
+    groupsUpdated: 0,
+    tagsUpdated: 0,
+    resourcesUpdated: 0,
+    permissionsUpdated: 0,
+    projectUserApiKeysUpdated: 0,
     usersRenamed: 0,
     projectDisplayNamesUpdated: 0,
     tagsCreated: 0,
@@ -665,7 +671,7 @@ describe('ProjectUserApiKeyCdmEntity', () => {
     expect(result.projectUserApiKeysUnchanged).toBe(0);
   });
 
-  it('merge still creates even when an existing fingerprint would match', async () => {
+  it('merge creates a key whose externalKey names none of the project keys', async () => {
     const createApiKeysForCdmImport = vi
       .fn()
       .mockResolvedValue([{ id: '50000000-0000-4000-8000-000000000077', clientId: 'cid-1' }]);
@@ -681,10 +687,151 @@ describe('ProjectUserApiKeyCdmEntity', () => {
 
     await handler.apply(ctx, [{ userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET }]);
 
-    expect(importRepo.listCdmProjectUserApiKeysForReplace).not.toHaveBeenCalled();
+    expect(importRepo.listCdmProjectUserApiKeysForReplace).toHaveBeenCalledTimes(1);
     expect(createApiKeysForCdmImport).toHaveBeenCalledTimes(1);
     expect(result.projectUserApiKeysCreated).toBe(1);
     expect(result.projectUserApiKeysUnchanged).toBe(0);
+    expect(result.projectUserApiKeysUpdated).toBe(0);
+  });
+});
+
+describe('ProjectUserApiKeyCdmEntity: merge matches by key', () => {
+  const marker = (externalKey: string, extra: Record<string, unknown> = {}) => ({
+    [CDM_IMPORT_METADATA_KEY]: {
+      projectId,
+      kind: 'projectUserApiKey',
+      externalKey,
+      secretFingerprint: fingerprintCdmApiKeySecret(BYOK_SECRET, HMAC),
+    },
+    ...extra,
+  });
+  const existingRow = (overrides: Record<string, unknown> = {}) => ({
+    apiKeyId,
+    userId,
+    clientId: 'cid-1',
+    externalKey: 'ext-1',
+    secretFingerprint: fingerprintCdmApiKeySecret(BYOK_SECRET, HMAC),
+    clientSecretFingerprint: null,
+    metadata: marker('ext-1'),
+    ...overrides,
+  });
+  const handlerWith = (rows: unknown[]) => {
+    const created = {
+      createApiKeysForCdmImport: vi.fn(),
+      deleteApiKeysForCdmImport: vi.fn(),
+      rotateApiKeysForCdmImport: vi.fn().mockResolvedValue(undefined),
+      setMissingClientSecretFingerprintsForCdmImport: vi.fn().mockResolvedValue(undefined),
+    };
+    return {
+      ...buildHandler({
+        importRepo: { listCdmProjectUserApiKeysForReplace: vi.fn().mockResolvedValue(rows) },
+        apiKeys: created,
+      }),
+      created,
+    };
+  };
+
+  it('keeps the key whose secret it holds, creates nothing, deletes nothing', async () => {
+    const { handler, created } = handlerWith([existingRow()]);
+    const result = baseResult();
+
+    await handler.apply(applyCtx(result, CdmModeStrategy.Merge), [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET },
+    ]);
+
+    expect(created.createApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(created.deleteApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(created.rotateApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(result.projectUserApiKeysCreated).toBe(0);
+    expect(result.projectUserApiKeysUnchanged).toBe(1);
+  });
+
+  it('rotates the matched key when the document carries another secret', async () => {
+    const { handler, created } = handlerWith([
+      existingRow({
+        secretFingerprint: fingerprintCdmApiKeySecret('another-secret-'.repeat(3), HMAC),
+      }),
+    ]);
+    const result = baseResult();
+
+    await handler.apply(applyCtx(result, CdmModeStrategy.Merge), [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET },
+    ]);
+
+    expect(created.createApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(created.rotateApiKeysForCdmImport).toHaveBeenCalledTimes(1);
+    expect(result.projectUserApiKeysRotated).toBe(1);
+    expect(result.projectUserApiKeysCreated).toBe(0);
+  });
+
+  it('rewrites the import metadata of a matched key only when it differs', async () => {
+    const { handler, importRepo } = handlerWith([existingRow()]);
+    const result = baseResult();
+
+    await handler.apply(applyCtx(result, CdmModeStrategy.Merge), [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET, metadata: { purpose: 'ci' } },
+    ]);
+
+    expect(importRepo.updateCdmProjectUserApiKeyMetadata).toHaveBeenCalledWith(
+      [
+        {
+          apiKeyId,
+          projectId,
+          metadata: marker('ext-1', { cdmSource: { purpose: 'ci' } }),
+        },
+      ],
+      expect.anything()
+    );
+    expect(result.projectUserApiKeysUpdated).toBe(1);
+
+    const same = handlerWith([
+      existingRow({ metadata: marker('ext-1', { cdmSource: { purpose: 'ci' } }) }),
+    ]);
+    const unchanged = baseResult();
+    await same.handler.apply(applyCtx(unchanged, CdmModeStrategy.Merge), [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET, metadata: { purpose: 'ci' } },
+    ]);
+    expect(unchanged.projectUserApiKeysUpdated).toBe(0);
+  });
+
+  it('matches the oldest of several rows with one key and warns with the counts only', async () => {
+    const older = existingRow();
+    const newer = existingRow({ apiKeyId: '50000000-0000-4000-8000-0000000000aa' });
+    const { handler, created } = handlerWith([older, newer]);
+    const result = baseResult();
+
+    await handler.apply(applyCtx(result, CdmModeStrategy.Merge), [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET },
+    ]);
+
+    expect(result.projectUserApiKeysCreated).toBe(0);
+    expect(created.deleteApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(result.warnings).toEqual([
+      'projectUserApiKeys: 1 duplicate row(s) for 1 key(s) in this project; each key matched its oldest row and nothing was deleted',
+    ]);
+  });
+
+  it('skip leaves the matched key alone, fail refuses it', async () => {
+    const skipped = handlerWith([existingRow({ secretFingerprint: 'different' })]);
+    const skipResult = baseResult();
+    const skipCtx = {
+      ...applyCtx(skipResult, CdmModeStrategy.Merge),
+      onConflict: CdmOnConflict.Skip,
+    };
+    await skipped.handler.apply(skipCtx, [
+      { userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET, metadata: { a: 1 } },
+    ]);
+    expect(skipped.created.rotateApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(skipped.created.createApiKeysForCdmImport).not.toHaveBeenCalled();
+    expect(skipResult.projectUserApiKeysUpdated).toBe(0);
+
+    const failing = handlerWith([existingRow()]);
+    await expect(
+      failing.handler.apply(
+        { ...applyCtx(baseResult(), CdmModeStrategy.Merge), onConflict: CdmOnConflict.Fail },
+        [{ userId, externalKey: 'ext-1', clientSecret: BYOK_SECRET }]
+      )
+    ).rejects.toThrow(/mode\.onConflict is fail/);
   });
 });
 

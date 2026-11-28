@@ -8,6 +8,23 @@ import type { ResolvedCdmPermission } from '@/repositories/project-import.reposi
 
 import type { CdmEntityBuilder } from './cdm-entity-builder';
 import type { CdmPermissionRefInternal } from './cdm-internal.types';
+import { type CdmMatch, resolveCdmConflict, syncTagPivots } from './cdm-key-match.lib';
+import type { CdmMergeSupport } from './cdm-merge-links.lib';
+
+/** The document group keys matched in the project, looked up once per import (one query). */
+const groupMatchesByCtx = new WeakMap<CdmApplyContext, Promise<Map<string, CdmMatch>>>();
+
+function matchedGroups(
+  merge: CdmMergeSupport,
+  ctx: CdmApplyContext
+): Promise<Map<string, CdmMatch>> {
+  let matches = groupMatchesByCtx.get(ctx);
+  if (!matches) {
+    matches = merge.matchRows('group', ctx, [...ctx.documentGroupsByKey.keys()]);
+    groupMatchesByCtx.set(ctx, matches);
+  }
+  return matches;
+}
 
 /**
  * The one way an import creates a group from the document's `groups[]` entry: for a role that
@@ -18,9 +35,15 @@ import type { CdmPermissionRefInternal } from './cdm-internal.types';
  * It carries what the entry says: name, description, its own permissions, `searchable`,
  * `metadata`, and its tags (each must be in `tags[]`, `primaryTag` marks the primary one).
  * A key with no entry is refused with a `ValidationError` that starts with `position`.
+ *
+ * With `merge`, a key first looks for a group of the project (its import marker, or a group made
+ * outside CDM that an export names by its generated key). A match is updated in place, gets the
+ * permissions and tags it lacks (never loses one), and `created` is false; `mode.onConflict`
+ * can leave it as it is (`skip`) or refuse the import (`fail`). Without `merge`, or with no
+ * match, the group is created.
  */
 export async function ensureCdmDocumentGroup(
-  deps: { builder: CdmEntityBuilder; groupTags: IGroupTagService },
+  deps: { builder: CdmEntityBuilder; groupTags: IGroupTagService; merge?: CdmMergeSupport },
   ctx: CdmApplyContext,
   params: {
     groupKey: string;
@@ -57,6 +80,53 @@ export async function ensureCdmDocumentGroup(
       }) as ResolvedCdmPermission
   );
   const searchable = readCdmInputSearchable(doc.searchable);
+  const match = deps.merge ? (await matchedGroups(deps.merge, ctx)).get(groupKey) : undefined;
+  if (deps.merge && match) {
+    ctx.produced.groupIdsByKey.set(groupKey, match.id);
+    if (!resolveCdmConflict(ctx, match, `groups[${groupKey}]`)) {
+      return { groupId: match.id, created: false };
+    }
+    await deps.merge.updateGroup(ctx, match, {
+      key: groupKey,
+      name: deps.builder.truncateName(displayName.trim() !== '' ? displayName.trim() : groupKey),
+      description,
+      importerMetadata: doc.metadata,
+      searchable,
+    });
+    ctx.result.groupPermissionsLinked += await deps.merge.linkGroupPermissions(
+      ctx,
+      match.id,
+      perms
+    );
+
+    const desired = [...new Set((doc.tags ?? []).map((k) => k.trim()).filter((k) => k !== ''))].map(
+      (tagKey) => {
+        const tagId = ctx.produced.tagIds.get(tagKey);
+        if (!tagId) {
+          throw new ValidationError(
+            `groups[${groupKey}]: unknown tagKey '${tagKey}'; must appear in the tags section`
+          );
+        }
+        return { tagId, isPrimary: tagKey === (doc.primaryTag?.trim() ?? '') };
+      }
+    );
+    if (desired.length > 0) {
+      ctx.result.groupTagsLinked += await syncTagPivots(
+        {
+          add: async (groupId, tagId, isPrimary) => {
+            await deps.groupTags.addGroupTag({ groupId, tagId, isPrimary }, tx);
+          },
+          setPrimary: async (groupId, tagId, isPrimary) => {
+            await deps.groupTags.updateGroupTag({ groupId, tagId, isPrimary }, tx);
+          },
+        },
+        match.id,
+        desired,
+        await deps.groupTags.getGroupTags({ groupId: match.id }, tx)
+      );
+    }
+    return { groupId: match.id, created: false };
+  }
   const importerMetadata = mergeUserAssignmentImporterMetadata(
     doc.metadata as Record<string, unknown> | null | undefined,
     searchable

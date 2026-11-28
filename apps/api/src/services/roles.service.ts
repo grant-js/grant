@@ -54,11 +54,14 @@ export class RoleService implements IRoleService {
     }
   }
 
-  private async getRole(roleId: string): Promise<Role> {
-    const existingRoles = await this.roleRepository.getRoles({
-      ids: [roleId],
-      limit: 1,
-    });
+  private async getRole(roleId: string, transaction?: Transaction): Promise<Role> {
+    const existingRoles = await this.roleRepository.getRoles(
+      {
+        ids: [roleId],
+        limit: 1,
+      },
+      transaction
+    );
 
     if (existingRoles.roles.length === 0) {
       throw new NotFoundError('Role');
@@ -155,7 +158,7 @@ export class RoleService implements IRoleService {
       this.validateRoleNameNotReserved(input.name);
     }
 
-    const oldRole = await this.getRole(id);
+    const oldRole = await this.getRole(id, transaction);
     const updatedRole = await this.roleRepository.updateRole(id, input, transaction);
 
     const searchDocument = buildSearchDocument({

@@ -4903,7 +4903,12 @@
         "exportNotApplicable": "Export jobs do not produce import counters. Download the generated CDM from the Exported CDM tab once the job completes.",
         "notAvailable": "Results are available once the job has completed.",
         "rolesCreated": "Roles created",
+        "rolesUpdated": "Roles updated",
         "groupsCreated": "Groups created",
+        "groupsUpdated": "Groups updated",
+        "tagsUpdated": "Tags updated",
+        "resourcesUpdated": "Resources updated",
+        "permissionsUpdated": "Permissions updated",
         "roleGroupsLinked": {
           "left": "Roles",
           "right": "groups"
@@ -4933,6 +4938,7 @@
         "usersKeyedFromUnknownId": "Users imported as keyed users (unknown user ID)",
         "userRolesAssigned": "User roles assigned",
         "projectUserApiKeysCreated": "User API keys created",
+        "projectUserApiKeysUpdated": "User API keys updated",
         "projectUserApiKeysSkippedNoSecret": "User API keys skipped (no secret)"
       },
       "payload": {

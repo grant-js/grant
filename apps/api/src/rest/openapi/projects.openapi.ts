@@ -364,6 +364,18 @@ same value instead: created once, reused by later imports of the same document, 
 \`usersKeyedFromUnknownId\` counts these users and one warning reports the count. An id that belongs
 to a deleted user refuses the whole import before anything is written.
 
+### Merge matches by key
+
+A merge looks every role, group, tag, custom resource, custom permission and project-user API key up
+in the importing project by its key. A key that names a row of the project updates that row in place
+(\`rolesUpdated\`, \`groupsUpdated\`, \`tagsUpdated\`, \`resourcesUpdated\`, \`permissionsUpdated\`,
+\`projectUserApiKeysUpdated\`) and adds the links the document lists; it never removes a link, and
+replace is what makes a project match the document. \`mode.onConflict\` decides the match: \`update\`
+(default), \`skip\` (leave the row) or \`fail\` (refuse the import); a replace ignores it. A role, group or
+tag made outside CDM whose generated key the document names is adopted (matched and marked) instead
+of copied, in merge and replace. Several rows with one key match the oldest, add a warning with the
+kind and the counts, and delete nothing.
+
 ### Project user API keys (\`projectUserApiKeys\`)
 
 Optional array of per-member API keys. **Import:** a key with a plaintext \`clientSecret\`

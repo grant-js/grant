@@ -25,11 +25,22 @@ import type { ProjectImportRepository } from '@/repositories/project-import.repo
 
 import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
 import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
+import {
+  buildMatchedCdmMetadata,
+  isSameJson,
+  matchCdmRowsByKey,
+  resolveCdmConflict,
+} from '../cdm-key-match.lib';
 import { resolveSinglePermissionRef } from '../permission-ref.lib';
 import { mapOwnerIdToExportedTagFields } from '../pivot-tag-export.lib';
 
 const PERMISSION_INPUT_KEY = 'permissions' as const;
 
+/**
+ * Apply matches each custom permission's key against the project's CDM-marked permissions
+ * first (see {@link matchCdmRowsByKey}): a match is updated in place (or skipped, or refused,
+ * per `mode.onConflict`), never created again. Catalog snapshot rows bind by id as before.
+ */
 export class PermissionCdmEntity implements ICdmEntityHandler<
   PermissionCdmInput,
   PermissionCdmInput
@@ -85,6 +96,16 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
 
   public async apply(ctx: CdmApplyContext, input: readonly PermissionCdmInput[]): Promise<void> {
     const tx = ctx.tx as Transaction;
+    // One batched lookup for the custom permissions (catalog snapshot rows bind by id below).
+    const matches = await matchCdmRowsByKey(this.importRepo, {
+      kind: 'permission',
+      projectId: ctx.projectId,
+      keys: input
+        .filter((row) => !isCdmCatalogSnapshotMetadata(row.metadata))
+        .map((row) => row.key?.trim() ?? ''),
+      result: ctx.result,
+      tx,
+    });
     for (const row of input) {
       const key = row.key?.trim() ?? '';
       const resourceKey = row.resource?.trim() ?? '';
@@ -131,6 +152,46 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
           if (!(e instanceof ConflictError)) throw e;
         }
         ctx.produced.permissionIds.set(key, resolved.id);
+        continue;
+      }
+
+      const match = matches.get(key);
+      if (match) {
+        ctx.produced.permissionIds.set(key, match.id);
+        if (!resolveCdmConflict(ctx, match, `permissions[${key}]`)) continue;
+        const condition = (row.condition as Record<string, unknown> | null) ?? null;
+        const description = row.description ?? null;
+        const matchedMetadata = buildMatchedCdmMetadata({
+          existing: match.row.metadata,
+          projectId: ctx.projectId,
+          kind: 'permission',
+          externalKey: key,
+          importerMetadata: row.metadata,
+        });
+        if (
+          match.row.name === row.name &&
+          (match.row.description ?? null) === description &&
+          match.row.action === row.action &&
+          match.row.resourceId === resourceId &&
+          isSameJson(match.row.condition ?? null, condition) &&
+          isSameJson(match.row.metadata, matchedMetadata)
+        ) {
+          continue;
+        }
+        await this.permissions.updatePermission(
+          match.id,
+          {
+            scope: ctx.scope,
+            name: row.name,
+            description,
+            action: row.action,
+            resourceId,
+            condition,
+            metadata: matchedMetadata,
+          },
+          tx
+        );
+        ctx.result.permissionsUpdated += 1;
         continue;
       }
 

@@ -35,7 +35,12 @@ export function ProjectSyncJobResultCard({ job }: ProjectSyncJobResultCardProps)
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             ['rolesCreated', result.rolesCreated],
+            ['rolesUpdated', result.rolesUpdated ?? 0],
             ['groupsCreated', result.groupsCreated],
+            ['groupsUpdated', result.groupsUpdated ?? 0],
+            ['tagsUpdated', result.tagsUpdated ?? 0],
+            ['resourcesUpdated', result.resourcesUpdated ?? 0],
+            ['permissionsUpdated', result.permissionsUpdated ?? 0],
             ['roleGroupsLinked', result.roleGroupsLinked],
             ['groupPermissionsLinked', result.groupPermissionsLinked],
             ['projectRolesLinked', result.projectRolesLinked],
@@ -47,6 +52,7 @@ export function ProjectSyncJobResultCard({ job }: ProjectSyncJobResultCardProps)
             ['usersKeyedFromUnknownId', result.usersKeyedFromUnknownId ?? 0],
             ['userRolesAssigned', result.userRolesAssigned],
             ['projectUserApiKeysCreated', result.projectUserApiKeysCreated],
+            ['projectUserApiKeysUpdated', result.projectUserApiKeysUpdated ?? 0],
             ['projectUserApiKeysSkippedNoSecret', result.projectUserApiKeysSkippedNoSecret],
           ].map(([key, value]) => (
             <div key={key as string} className="rounded-md border p-3">
