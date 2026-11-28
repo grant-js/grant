@@ -193,7 +193,9 @@ describe('CDM import by reference', () => {
       ProjectSyncJobStatus.Completed,
       { timeoutMs: 100_000 }
     );
-    expect(done.result?.rolesCreated).toBe(160);
+    // Earlier tests imported some of the same role keys into this project; a merge updates
+    // those in place, so every role of the document is either created or updated.
+    expect((done.result?.rolesCreated ?? 0) + (done.result?.rolesUpdated ?? 0)).toBe(160);
   }, 180_000);
 
   it('fails a document over the entity cap as an asynchronous job with a specific code', async () => {
