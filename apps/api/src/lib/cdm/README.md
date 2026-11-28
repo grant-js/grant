@@ -242,7 +242,7 @@ Those exports carry, for every user an import created, a bare duplicate entry ne
 provisioned-user export keyed it with `buildExternalKey('user', …)`, the assignment export with the importer key,
 so the assembler never merged them). `isLegacyExportUserEntry` (`legacy-user-entry.lib.ts`) matches an entry only
 when ALL hold: a `cdm-user-` plus 16 hex characters key with `findBy` `key` or absent; a string
-`metadata.grantUserId`; no roles, groups or direct permissions; no API keys and no password. `applyProjectCdmImport`
+`metadata.grantUserId`; no roles, groups, direct permissions, tags or primary tag; no API keys and no password. `applyProjectCdmImport`
 picks those positions from the original input, runs `keyUnknownUserIds` (its errors keep naming the caller's
 positions; a legacy entry is `findBy: key`, so it never touches it), then removes them from the copy before
 `expandCdmSyncInput`. A skipped entry writes no user, marker, membership or tag and logs nothing; users are

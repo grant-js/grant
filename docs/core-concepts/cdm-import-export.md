@@ -303,7 +303,7 @@ An export lists a user that carries no import marker for the project as `users[]
 
 Exports written by Grant 1.32.0 and earlier list, for every user an import created, a second bare entry next to the real one. Importing those entries created an orphan user for each, with no membership, and one warning each. The import now skips them.
 
-- **What is skipped.** A `users[]` entry is skipped only when all of this holds: its key is a generated `cdm-user-` key (`cdm-user-` and 16 hex characters) with `findBy: key` or no `findBy`; `metadata.grantUserId` is a string; it has no roles, groups or permissions; it has no API keys and no password. An entry that differs in any one of these is imported as usual.
+- **What is skipped.** A `users[]` entry is skipped only when all of this holds: its key is a generated `cdm-user-` key (`cdm-user-` and 16 hex characters) with `findBy: key` or no `findBy`; `metadata.grantUserId` is a string; it has no roles, groups, permissions, tags or primary tag; it has no API keys and no password. An entry that differs in any one of these is imported as usual.
 - **What it leaves out.** A skipped entry writes no user, import marker, membership or tag. The real entry for the same person is unaffected.
 - **The counter.** The result reports `usersSkippedLegacyExportEntry`, a number only, and one warning with the count when it is above 0. Neither carries a key.
 - **New exports.** A current export could match only for a user that has no import key and no assignments. That user would get no membership anyway.

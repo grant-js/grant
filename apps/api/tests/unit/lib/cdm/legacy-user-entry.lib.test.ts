@@ -47,6 +47,8 @@ describe('isLegacyExportUserEntry', () => {
     ['has a role', legacy({ roles: ['role-a'] })],
     ['has a group', legacy({ groups: ['group-a'] })],
     ['has a direct permission', legacy({ permissions: ['docs:read'] })],
+    ['has a tag', legacy({ tags: ['tag-a'] })],
+    ['has a primary tag', legacy({ primaryTag: 'tag-a' })],
     [
       'has an apiKey',
       legacy({ apiKeys: [{ key: 'k', clientSecret: null }] as unknown as User['apiKeys'] }),

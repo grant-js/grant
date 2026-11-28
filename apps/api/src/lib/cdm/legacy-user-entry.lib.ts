@@ -14,8 +14,8 @@ type DocumentUser = CdmDocumentInput['users'][number];
  * source user's id in `metadata.grantUserId`, and nothing assigned.
  *
  * It matches only when ALL hold: the key is a generated `cdm-user-` key resolved by key (`findBy`
- * `key` or absent); `metadata.grantUserId` is a string; there are no roles, groups or direct
- * permissions; there are no API keys and no password. Anything else is a real entry.
+ * `key` or absent); `metadata.grantUserId` is a string; there are no roles, groups, direct
+ * permissions, tags or primary tag; there are no API keys and no password. Anything else is a real entry.
  */
 export function isLegacyExportUserEntry(user: DocumentUser): boolean {
   const findBy = user.key.findBy;
@@ -25,6 +25,7 @@ export function isLegacyExportUserEntry(user: DocumentUser): boolean {
   if ((user.roles?.length ?? 0) > 0) return false;
   if ((user.groups?.length ?? 0) > 0) return false;
   if ((user.permissions?.length ?? 0) > 0) return false;
+  if ((user.tags?.length ?? 0) > 0 || user.primaryTag != null) return false;
   if ((user.apiKeys?.length ?? 0) > 0) return false;
   if (user.password != null) return false;
   return true;
