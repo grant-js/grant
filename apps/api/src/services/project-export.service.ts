@@ -16,6 +16,7 @@ import type {
   IProjectRoleService,
   IProjectTagService,
   IProjectUserApiKeyService,
+  IProjectUserCredentialExportService,
   IProjectUserGroupService,
   IProjectUserPermissionService,
   IProjectUserService,
@@ -25,6 +26,7 @@ import type {
   IRoleService,
   IRoleTagService,
   ITagService,
+  IUserAuthenticationMethodRepository,
   IUserAuthenticationMethodService,
   IUserGroupService,
   IUserPermissionService,
@@ -39,12 +41,14 @@ import {
   type CdmHandlerInputKey,
   CdmModeStrategy,
   CdmOnConflict,
+  CredentialKind,
   Scope,
   SyncProjectInput,
   Tenant,
 } from '@grantjs/schema';
 
 import { assembleExportedSyncProjectInput, createDefaultCdmEntities } from '@/lib/cdm';
+import type { CdmExportedUserIdentity } from '@/lib/cdm/cdm-export-assemble.lib';
 import {
   type CdmExportHandlerKey,
   exportHandlersForSections,
@@ -60,6 +64,9 @@ import { ValidationError } from '@/lib/errors';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 import type { ProjectImportRepository } from '@/repositories/project-import.repository';
+
+/** Users per address read: far below the bind-parameter limit. */
+const EMAIL_READ_CHUNK = 5000;
 
 /**
  * Whether a handler's export runs. A partial export reads the slices of every handler its
@@ -118,6 +125,8 @@ export class ProjectExportService implements IProjectExportService {
     userRepository: IUserRepository,
     credentials: ICredentialService,
     cdmImportTombstones: ICdmImportTombstoneRepository,
+    private readonly credentialExports: IProjectUserCredentialExportService,
+    private readonly userAuthenticationMethodRepository: IUserAuthenticationMethodRepository,
     handlers?: ReadonlyArray<ICdmEntityHandler>
   ) {
     this.exportRepo = exportRepo;
@@ -168,6 +177,11 @@ export class ProjectExportService implements IProjectExportService {
       sections?: readonly CdmExportSection[];
       /** Default true when omitted (sync rollback snapshot). */
       includeUserApiKeys?: boolean;
+      /** Opt-in, default false. See {@link IProjectExportService}. */
+      includeUserEmails?: boolean;
+      /** Opt-in, default false; needs `includeUserEmails`. Audited, counts only. */
+      includePasswordHashes?: boolean;
+      syncJobId?: string;
       mode?: {
         strategy: 'merge' | 'replace';
         onConflict?: 'fail' | 'skip' | 'update' | null;
@@ -186,6 +200,10 @@ export class ProjectExportService implements IProjectExportService {
     const version = params.version ?? params.cdmVersion ?? 1;
     if (version !== 1) {
       throw new ValidationError('Unsupported version; only 1 is allowed');
+    }
+    // A hash is only ever importable for a person resolved by address, so it never travels alone.
+    if (params.includePasswordHashes === true && params.includeUserEmails !== true) {
+      throw new ValidationError('includePasswordHashes requires includeUserEmails');
     }
 
     const tx = transaction as Transaction | undefined;
@@ -243,7 +261,24 @@ export class ProjectExportService implements IProjectExportService {
       []) as readonly CdmProjectUserApiKeyInternal[];
     const provisionedUsers = (slices.provisionedUsers ?? []) as readonly CdmUserProvisionInternal[];
 
+    const identities =
+      params.includeUserEmails === true && include.has('users')
+        ? await this.readUserIdentities(
+            {
+              projectId: params.projectId,
+              syncJobId: params.syncJobId,
+              includePasswordHashes: params.includePasswordHashes === true,
+              userIds: [
+                ...userAssignments.map((ua) => ua.exportUserId ?? ua.userId),
+                ...provisionedUsers.map((p) => p.userId),
+              ],
+            },
+            tx
+          )
+        : undefined;
+
     const complete = assembleExportedSyncProjectInput({
+      identities,
       roleTemplates,
       userAssignments,
       projectUserApiKeys,
@@ -263,6 +298,59 @@ export class ProjectExportService implements IProjectExportService {
     result.tags = assembled.tags;
 
     return result;
+  }
+
+  /**
+   * The opt-in identities of the users this export names: the address of each one's live Email
+   * method and, with `includePasswordHashes`, its project password credential.
+   *
+   * Hashes come from the one credential-export read (`IProjectUserCredentialExportService`),
+   * which also writes the summary audit row (counts and kinds, never a hash or an address) in
+   * this transaction: a failed audit write fails the export. Nothing here is logged.
+   */
+  private async readUserIdentities(
+    params: {
+      projectId: string;
+      syncJobId?: string;
+      includePasswordHashes: boolean;
+      userIds: ReadonlyArray<string | null | undefined>;
+    },
+    tx: Transaction | undefined
+  ): Promise<ReadonlyMap<string, CdmExportedUserIdentity>> {
+    const userIds = [...new Set(params.userIds.filter((id): id is string => Boolean(id)))];
+    const emails = new Map<string, string>();
+    for (let start = 0; start < userIds.length; start += EMAIL_READ_CHUNK) {
+      const found = await this.userAuthenticationMethodRepository.getEmailsByUserIds(
+        userIds.slice(start, start + EMAIL_READ_CHUNK),
+        tx
+      );
+      for (const [userId, email] of found) emails.set(userId, email);
+    }
+
+    const identities = new Map<string, CdmExportedUserIdentity>();
+    for (const [userId, email] of emails) identities.set(userId, { email });
+
+    if (params.includePasswordHashes) {
+      const exported = await this.credentialExports.exportCredentials(
+        {
+          projectId: params.projectId,
+          userIds: [...emails.keys()],
+          kinds: [CredentialKind.Password],
+          auditMetadata: {
+            source: 'cdm-export',
+            ...(params.syncJobId ? { syncJobId: params.syncJobId } : {}),
+          },
+        },
+        tx
+      );
+      for (const entry of exported.users) {
+        const identity = identities.get(entry.userId);
+        if (identity && entry.password) {
+          identity.password = { algorithm: 'bcrypt', hash: entry.password.hash };
+        }
+      }
+    }
+    return identities;
   }
 
   private resolveExportOnConflict(

@@ -353,6 +353,34 @@ always exported with its resource and every role, group and user key points at a
 role, group and user handlers fall back to a `slug:action` reference (with condition) only for a permission
 the project does not link.
 
+## Opt-in user identities in an export
+
+`includeUserEmails` and `includePasswordHashes` (REST `startProjectExportJobRequestSchema`, GraphQL
+`StartProjectExportInput`, `ProjectSyncJobExportPayload`, `ProjectExportService.exportProjectCdm`) are off
+by default; with both off nothing changes. Hashes need emails (a hash only imports for `findBy: email`).
+
+- **Where it is applied.** After the handler slices are read: `ProjectExportService.readUserIdentities`
+  reads the live Email method of every user the export names (`getEmailsByUserIds`: live, oldest first,
+  chunked) and passes a `userId -> { email, password? }` map to `assembleExportedSyncProjectInput`
+  (`identities`). The assembler keys a user in the map as `{ value: address, findBy: email }`, for
+  assignments (`exportUserId ?? userId`) and for provisioned users alike; others are untouched.
+  `cdm-entity-builder.ts` and the entity `export()` methods are unchanged. Only when `users` is exported.
+- **Hashes: one read.** `IProjectUserCredentialExportService.exportCredentials` (kinds `PASSWORD`) is the
+  one place a project hash leaves; it writes the summary audit row (counts and kinds; `auditMetadata`
+  adds `source` and `syncJobId`) in the export's transaction. Nothing here logs or audits an address or hash.
+- **Authorization is the transport's, at request time** (`assertMayExportCredentials`, `ProjectUser:
+ExportCredentials`, in the REST route and the GraphQL resolver; the service and the worker have no
+  caller). The download route re-checks it for a job whose payload has `includePasswordHashes`
+  (`getProjectSyncJobSnapshot` -> `holdsPasswordHashes`), because `ProjectSyncJob:Query` alone reads the
+  snapshot column. A running export with other identity options is not handed back for the same
+  `jobName` (`ConflictError`).
+- **Storage.** The export is the job's `snapshot` jsonb (no file-storage object); the payload holds the two
+  flags. The import job's rollback snapshot passes both options as `false` explicitly (a unit test pins it).
+- **Tests.** Unit: `project-export.service.identities.test.ts`, `projects.handler.start-project-export`,
+  `projects.handler.sync-job-snapshot`, `project-sync.integration` (403 and download gating),
+  `export-credentials-gate.lib.test.ts`. Postgres: the `E5` block of the round-trip test (same-instance
+  and foreign-instance round trip, stored hash, audit row, rollback snapshot).
+
 ## Partial exports
 
 `ProjectExportService.exportProjectCdm` with `sections` reads the handlers those sections can reference

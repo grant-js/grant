@@ -806,7 +806,9 @@ export function createServices(
       servicesBase.userAuthenticationMethods,
       repositories.userRepository,
       servicesBase.credentials,
-      repositories.cdmImportTombstoneRepository
+      repositories.cdmImportTombstoneRepository,
+      servicesBase.projectUserCredentialExports,
+      repositories.userAuthenticationMethodRepository
     ),
     // The membership read runs on the base pool: the request's RLS hides other projects.
     projectUserIdentityLink: new ProjectUserIdentityLinkService(

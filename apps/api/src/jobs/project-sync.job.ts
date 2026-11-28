@@ -228,6 +228,10 @@ export default class ProjectSyncJob extends Job {
                 projectId: execData.job.projectId,
                 scope: execData.scope,
                 version: importPayload.version,
+                // The rollback snapshot is stored with the job and read by anyone who may query
+                // jobs: it never carries identities, whatever the importer or an export asked.
+                includeUserEmails: false,
+                includePasswordHashes: false,
               },
               tx
             );
@@ -355,6 +359,9 @@ export default class ProjectSyncJob extends Job {
             version: raw.version,
             sections,
             includeUserApiKeys: raw.includeUserApiKeys,
+            includeUserEmails: raw.includeUserEmails === true,
+            includePasswordHashes: raw.includePasswordHashes === true,
+            syncJobId: jobRecordId,
             mode: raw.mode,
           },
           tx

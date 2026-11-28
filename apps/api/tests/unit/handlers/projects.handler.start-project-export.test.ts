@@ -46,6 +46,7 @@ function createHandler(opts: {
   syncJobs: {
     create: ReturnType<typeof vi.fn>;
     findActiveByJobKey: ReturnType<typeof vi.fn>;
+    getPayload?: ReturnType<typeof vi.fn>;
   };
   projects?: { getProjects: ReturnType<typeof vi.fn> };
   scheduleAfterCommit?: (fn: () => void | Promise<void>) => void;
@@ -198,10 +199,11 @@ describe('ProjectHandler.startProjectExport', () => {
   it('returns in-flight export when a pending or running job matches jobName', async () => {
     const inflight = buildExportJob(projectDisplayName);
     findActiveByJobKey.mockResolvedValueOnce(inflight);
+    const getPayload = vi.fn().mockResolvedValue({ payload: { version: 1 } });
 
     const handler = createHandler({
       jobsAdapter: { enqueue },
-      syncJobs: { create, findActiveByJobKey },
+      syncJobs: { create, findActiveByJobKey, getPayload },
       projects: { getProjects },
     });
 
@@ -216,6 +218,84 @@ describe('ProjectHandler.startProjectExport', () => {
     expect(findActiveByJobKey).toHaveBeenCalledTimes(1);
     expect(create).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  describe('identity options', () => {
+    const scopeOf = { tenant: Tenant.AccountProject, id: `${accountId}:${projectId}` };
+
+    it('stores only the flags in the job payload, and nothing when they are off', async () => {
+      create.mockResolvedValue(buildExportJob('names'));
+      findActiveByJobKey.mockResolvedValue(null);
+      const handler = createHandler({
+        jobsAdapter: { enqueue },
+        syncJobs: { create, findActiveByJobKey },
+        projects: { getProjects },
+      });
+
+      await handler.startProjectExport({
+        id: projectId,
+        scope: scopeOf,
+        input: { version: 1, jobName: 'names' },
+        enqueuedById: userId,
+      });
+      const off = create.mock.calls[0][0].payload;
+      expect(off).not.toHaveProperty('includeUserEmails');
+      expect(off).not.toHaveProperty('includePasswordHashes');
+
+      await handler.startProjectExport({
+        id: projectId,
+        scope: scopeOf,
+        input: {
+          version: 1,
+          jobName: 'names',
+          includeUserEmails: true,
+          includePasswordHashes: true,
+        },
+        enqueuedById: userId,
+      });
+      expect(create.mock.calls[1][0].payload).toEqual(
+        expect.objectContaining({ includeUserEmails: true, includePasswordHashes: true })
+      );
+    });
+
+    it('refuses hashes without addresses', async () => {
+      const handler = createHandler({
+        jobsAdapter: { enqueue },
+        syncJobs: { create, findActiveByJobKey },
+        projects: { getProjects },
+      });
+      await expect(
+        handler.startProjectExport({
+          id: projectId,
+          scope: scopeOf,
+          input: { version: 1, includePasswordHashes: true },
+          enqueuedById: userId,
+        })
+      ).rejects.toThrow(ValidationError);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('does not hand back a running export that has other identity options', async () => {
+      findActiveByJobKey.mockResolvedValueOnce(buildExportJob('names'));
+      const getPayload = vi
+        .fn()
+        .mockResolvedValue({ payload: { version: 1, includeUserEmails: true } });
+      const handler = createHandler({
+        jobsAdapter: { enqueue },
+        syncJobs: { create, findActiveByJobKey, getPayload },
+        projects: { getProjects },
+      });
+
+      await expect(
+        handler.startProjectExport({
+          id: projectId,
+          scope: scopeOf,
+          input: { version: 1, jobName: 'names' },
+          enqueuedById: userId,
+        })
+      ).rejects.toThrow(/different identity options/);
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 
   it('creates a new export with the same jobName when a completed export already used the project name', async () => {

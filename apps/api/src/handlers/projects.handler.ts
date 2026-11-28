@@ -68,6 +68,7 @@ import {
 import {
   BadRequestError,
   ConfigurationError,
+  ConflictError,
   NotFoundError,
   PayloadTooLargeError,
   ValidationError,
@@ -363,6 +364,11 @@ export class ProjectHandler extends CacheHandler {
     if (params.input.version !== 1) {
       throw new ValidationError('Unsupported version; only 1 is allowed');
     }
+    const includeUserEmails = params.input.includeUserEmails === true;
+    const includePasswordHashes = params.input.includePasswordHashes === true;
+    if (includePasswordHashes && !includeUserEmails) {
+      throw new ValidationError('includePasswordHashes requires includeUserEmails');
+    }
 
     const explicitJobName =
       params.input.jobName != null && params.input.jobName.trim() !== ''
@@ -377,6 +383,22 @@ export class ProjectHandler extends CacheHandler {
         statuses: ['pending', 'running'],
       });
       if (inflight) {
+        // The job is the one already running for this name. It must also be the export that was
+        // asked for: handing back one with other identity options would drop them silently, or
+        // hand a job that holds identities to a caller who did not ask for them.
+        const running = await this.projectSyncJobs.getPayload({
+          projectId: params.id,
+          jobId: inflight.id,
+        });
+        const runningOptions = running.payload as ProjectSyncJobExportPayload | null;
+        if (
+          (runningOptions?.includeUserEmails === true) !== includeUserEmails ||
+          (runningOptions?.includePasswordHashes === true) !== includePasswordHashes
+        ) {
+          throw new ConflictError(
+            'An export with this job name is already running with different identity options; wait for it to finish or use another job name'
+          );
+        }
         return inflight;
       }
     }
@@ -404,6 +426,9 @@ export class ProjectHandler extends CacheHandler {
     if (params.input.includeUserApiKeys !== undefined && params.input.includeUserApiKeys !== null) {
       payload.includeUserApiKeys = params.input.includeUserApiKeys;
     }
+    // Options only: the job payload never holds an address or a hash, only that they were asked for.
+    if (includeUserEmails) payload.includeUserEmails = true;
+    if (includePasswordHashes) payload.includePasswordHashes = true;
 
     const job = await this.projectSyncJobs.create({
       projectId: params.id,
@@ -536,6 +561,11 @@ export class ProjectHandler extends CacheHandler {
     snapshot: SyncProjectInput;
     takenAt: Date;
     sizeBytes: number;
+    /**
+     * The snapshot is an export that was asked to carry password hashes. The transport refuses
+     * it to a caller without `ProjectUser:ExportCredentials` (see `assertMayExportCredentials`).
+     */
+    holdsPasswordHashes: boolean;
   }> {
     this.assertProjectScope(params.scope);
     const scopeProjectId = this.projectIdFromScope(params.scope);
@@ -561,7 +591,16 @@ export class ProjectHandler extends CacheHandler {
     ) {
       throw new NotFoundError('ProjectSyncJobSnapshot', params.jobId);
     }
-    return result;
+    let holdsPasswordHashes = false;
+    if (job.operation === ProjectSyncJobOperation.Export) {
+      const { payload } = await this.projectSyncJobs.getPayload({
+        projectId: params.id,
+        jobId: params.jobId,
+      });
+      holdsPasswordHashes =
+        (payload as ProjectSyncJobExportPayload | null)?.includePasswordHashes === true;
+    }
+    return { ...result, holdsPasswordHashes };
   }
 
   private assertProjectScope(

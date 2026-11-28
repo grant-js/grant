@@ -394,7 +394,26 @@ A user with `key.findBy: email` can carry the password hash your legacy system a
 
 Signing in to a project app with this password is not part of this change (the project `password` provider is a later step of ADR 0011); see [ADR 0010](https://github.com/grant-js/grant/blob/main/decisions/0010-cdm-import-of-bcrypt-password-hashes.md) and [ADR 0011](https://github.com/grant-js/grant/blob/main/decisions/0011-password-as-a-scoped-credential.md).
 
-Export remains conservative: CDM-managed users are emitted with opaque external keys unless a future export mode explicitly opts into exposing global login identifiers.
+Export is conservative by default: CDM-managed users are emitted under their importer key (an opaque external key for users created without an address), and no hash is ever exported. Two [opt-in export options](#export-identities) change that.
+
+### Exporting identities and password hashes (opt-in) {#export-identities}
+
+An export of the **Users** section can carry the identities an import on **another instance** needs to rebuild the accounts. Both options are **off by default**, and with both off the export is exactly what it was before.
+
+| Option                  | Adds                                                                                                                                                | Extra permission                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `includeUserEmails`     | Each user who has an **Email** sign-in method is written as `key: { value: <address>, findBy: "email" }` instead of their importer key or Grant id. | None beyond starting the export     |
+| `includePasswordHashes` | Needs `includeUserEmails`. Each such user's **project password hash** as `password: { algorithm: "bcrypt", hash }`, the shape an import accepts.    | **`ProjectUser:ExportCredentials`** |
+
+- **Which users.** A user with an Email method whose address is live (the oldest, if there are several). Every other user, such as one imported with `findBy: key` and no address, or one who only signs in through GitHub or Google, is exported exactly as before. A user with an address but no project password gets no `password` field.
+- **Emails need no permission of their own.** The address is already shown to anyone who can list users, and the export itself needs `Project:Update` and the MFA step. The file is still personal data.
+- **Hashes need the credential-export permission.** `ProjectUser:ExportCredentials` is a machine-only permission, the same one `exportProjectUserCredentials` needs (see [API keys](./api-keys.md)). It is checked **when the export is requested**: a caller without it gets a `403` that names the permission, and no job is created. The option is never dropped silently. A hash export needs the same email and MFA step-up as the credential export.
+- **Audit.** The hashes are read through the credential export (one read, no second query). It writes **one summary audit row** (`project_user_credential_audit_logs`, `action = export`) with counts only: `projectId`, `userCount`, `credentialCount`, `kinds`, `source: cdm-export` and the `syncJobId`. A failed audit write fails the export. No address and no hash is written to an audit row, a log line, a job `warnings` entry, `error_message` or `result`.
+- **Import side.** `findBy: email` already resolves the existing identity or creates one, writes the project membership marker under the address, and stores `password` as the importing project's credential ([above](#password-credentials)). Exporting the result again with the same options gives the same document: the address is the key either way, so nothing changes from one cycle to the next.
+- **Where the file is kept.** An export is **not** written to file storage. The worker stores the document in the job's `snapshot` column (`project_sync_jobs`), and `GET …/sync/jobs/{jobId}/snapshot` serves it from there. The job payload holds only the two option flags, never an address or a hash. No retention job removes a job row (none was found in the API, 2026-11-28): the document stays until the row is deleted with its project (the row cascades from `projects`) or by hand. Because `ProjectSyncJob:Query` alone can read a snapshot, the download of an export that was asked to carry hashes **also requires `ProjectUser:ExportCredentials`**, and is sent with `Cache-Control: no-store`. An export with addresses only follows the ordinary job permission.
+- **Rollback snapshots never carry identities.** The snapshot taken before an import is stored on the same row and is read by anyone who may query jobs, so it is always produced with both options off, whatever options an export used.
+- **Treat the file like a credential export.** With `includeUserEmails` the file contains personal data. With `includePasswordHashes` it also contains secrets-equivalent hashes: anyone who holds it can attempt to crack them offline. Keep it off shared drives and tickets, delete it once the import is done, and prefer an API key that holds the permission only for the time of the migration.
+- **What the file does not carry.** Only the address and the project password: not the platform account's other sign-in methods, MFA factors or sessions.
 
 Schema reference: [`SyncProjectInput`](https://github.com/logusgraphics/grant-platform/blob/main/packages/@grantjs/schema/src/schema/projects/inputs/sync-project-cdm.graphql).
 
@@ -428,11 +447,11 @@ The export dialog **enqueues a job**. It does not change live data—the worker 
 
 ### Contents {#export-dialog-contents}
 
-| Checkbox                                    | Notes                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| Users                                       | Optional; nested **User API keys** (identities only, no secrets) |
-| Roles, Groups, Resources, Permissions, Tags | Omit to exclude from JSON                                        |
-| Permissions                                 | Requires **Resources** checked                                   |
+| Checkbox                                    | Notes                                                                                                                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Users                                       | Optional; nested **User API keys** (identities only, no secrets), **Email addresses** and **Password hashes** ([both opt-in, off by default](#export-identities)) |
+| Roles, Groups, Resources, Permissions, Tags | Omit to exclude from JSON                                                                                                                                         |
+| Permissions                                 | Requires **Resources** checked                                                                                                                                    |
 
 - Selecting every section = full export (same as omitting `sections` filter).
 - Exporting **users** without **roles** is valid when users have direct `permissions` or `groups` assignments.
@@ -544,6 +563,8 @@ Before an **import**, the worker exports the full project CDM **inside the same 
 | GraphQL job fields | `hasSnapshot`, `snapshotTakenAt`, `snapshotSizeBytes` |
 | `GET …/snapshot`   | Full JSON bytes (not inlined in GraphQL)              |
 
+A rollback snapshot never holds [exported identities](#export-identities): it is taken with `includeUserEmails` and `includePasswordHashes` off, whatever an export asked for.
+
 ::: tip
 There is no one-click “rollback” in the UI yet. Download the snapshot and start a new import to replay. A replay as **merge** now updates the rows in place (no second copy of each); a replay as **replace** [adopts](#adoption) the rows made outside CDM instead of copying them. Future secret-bearing CDM fields (e.g. BYOK) would need secrets re-supplied on replay.
 :::
@@ -618,10 +639,10 @@ A document from one Grant instance imports into another when:
 
 - its **catalog snapshot rows** find a catalog row there ([by slug](#catalog-snapshot-binding)): the other instance needs the same catalog resources and permissions. It never creates them, so seed or create them first;
 - its **permission references** by slug name catalog permissions that exist there;
-- its **users** are keyed (`findBy: key`) or named by ids that [do not exist there](#unknown-user-id), which import as keyed users;
+- its **users** are keyed (`findBy: key`) or named by ids that [do not exist there](#unknown-user-id), which import as keyed users, or, when the export was made with [`includeUserEmails`](#export-identities), named by address (`findBy: email`), which creates the identity there (and, with `includePasswordHashes`, its project password);
 - the file is [self-contained](#partial-exports), which every export is.
 
-What does not travel: the Grant ids in `metadata` (traces, ignored), project passwords and API-key secrets (see their sections), and any custom resource or permission another project's import made on the source (it is listed with its own key and created, not bound).
+What does not travel by default: the Grant ids in `metadata` (traces, ignored), email addresses of users that were not keyed by one, project passwords ([opt-in](#export-identities)) and API-key secrets (see their sections), and any custom resource or permission another project's import made on the source (it is listed with its own key and created, not bound).
 
 ## Future: portable catalog {#future-portable-catalog}
 

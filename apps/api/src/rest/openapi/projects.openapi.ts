@@ -534,7 +534,19 @@ then download the generated CDM JSON from \`GET .../sync/jobs/{jobId}/snapshot\`
 Same MFA and \`Project:update\` authorization as \`POST .../sync/jobs\` (import).
 
 Optional \`jobName\` provides idempotency: an active job with the same
-\`(project, operation=EXPORT, jobName)\` is returned instead of creating a duplicate.
+\`(project, operation=EXPORT, jobName)\` is returned instead of creating a duplicate. If that
+running job was started with other identity options, the request is refused with \`409\`.
+
+**Identities (opt-in, off by default).** \`includeUserEmails\` writes each user who has an Email
+sign-in method as \`key: { value: <address>, findBy: "email" }\`, so an import on another
+instance can rebuild the identity. \`includePasswordHashes\` (requires \`includeUserEmails\`)
+also writes each such user's project password hash as \`password: { algorithm, hash }\`; it
+needs the \`ProjectUser:ExportCredentials\` permission, otherwise the request is refused with
+\`403\` (the option is never dropped silently), and it writes an audit row with counts only. The
+resulting file contains personal data and, with hashes, secrets-equivalent data: treat it like a
+credential export. It is stored with the job (the snapshot), which only a caller with
+\`ProjectUser:ExportCredentials\` can download when hashes were requested. Rollback snapshots
+never contain identities.
     `.trim(),
     request: {
       params: projectParamsSchema,
@@ -768,7 +780,10 @@ inside the import transaction, just before the project's permissions were modifi
 For **export** jobs (\`operation: EXPORT\`): download the generated CDM artifact after
 the job reaches \`COMPLETED\` (returns 404 while the job is still running or if it failed).
 
-The body has the same \`SyncProjectInput\` shape in both cases.
+The body has the same \`SyncProjectInput\` shape in both cases. An export that was asked to
+carry password hashes (\`includePasswordHashes\`) can only be downloaded by a caller who holds
+\`ProjectUser:ExportCredentials\` (\`403\` otherwise) and is sent with \`Cache-Control: no-store\`.
+A rollback snapshot never contains identities.
 
 The response uses \`Content-Type: application/json\` and a \`Content-Disposition:
 attachment\` header so browsers prompt for a save.

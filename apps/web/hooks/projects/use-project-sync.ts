@@ -167,6 +167,8 @@ export function useStartProjectExport() {
         jobName?: string | null;
         sections?: readonly CdmExportSection[];
         includeUserApiKeys?: boolean | null;
+        includeUserEmails?: boolean | null;
+        includePasswordHashes?: boolean | null;
         mode?: CdmModeInput | null;
       };
     }) => {

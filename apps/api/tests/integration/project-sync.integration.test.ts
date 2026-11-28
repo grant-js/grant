@@ -109,6 +109,7 @@ describe('project CDM sync REST (async jobs)', () => {
   let startProjectExport: ReturnType<typeof vi.fn>;
   let cancelProjectSync: ReturnType<typeof vi.fn>;
   let requestProjectSyncUploadUrl: ReturnType<typeof vi.fn>;
+  let isAuthorized: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -158,9 +159,12 @@ describe('project CDM sync REST (async jobs)', () => {
       expiresAt: new Date('2026-10-14T12:05:00.000Z'),
     });
 
+    isAuthorized = vi.fn().mockResolvedValue({ authorized: true });
+
     const context = {
       user: { userId },
       handlers: {
+        auth: { isAuthorized },
         projects: {
           startProjectSync,
           getProjectSyncJob,
@@ -729,6 +733,90 @@ describe('project CDM sync REST (async jobs)', () => {
         includeUserApiKeys: false,
       },
       enqueuedById: userId,
+    });
+  });
+
+  describe('identity options of an export', () => {
+    const body = {
+      scope: { tenant: 'accountProject', id: `${accountId}:${projectId}` },
+      version: 1,
+    };
+
+    it('forwards emails alone without asking for the credential permission', async () => {
+      const res = await request(app)
+        .post(`/api/projects/${projectId}/sync/jobs/export`)
+        .send({ ...body, includeUserEmails: true });
+
+      expect(res.status).toBe(202);
+      expect(isAuthorized).not.toHaveBeenCalled();
+      expect(startProjectExport.mock.calls[0][0].input).toMatchObject({ includeUserEmails: true });
+    });
+
+    it('asks for ProjectUser:ExportCredentials when hashes are requested, then forwards', async () => {
+      const res = await request(app)
+        .post(`/api/projects/${projectId}/sync/jobs/export`)
+        .send({ ...body, includeUserEmails: true, includePasswordHashes: true });
+
+      expect(res.status).toBe(202);
+      expect(isAuthorized).toHaveBeenCalledWith({
+        permission: { resource: 'ProjectUser', action: 'ExportCredentials' },
+        context: {},
+      });
+      expect(startProjectExport.mock.calls[0][0].input).toMatchObject({
+        includeUserEmails: true,
+        includePasswordHashes: true,
+      });
+    });
+
+    it('refuses hashes with 403, not a silent drop, without the permission', async () => {
+      isAuthorized.mockResolvedValue({ authorized: false, reason: 'NO_PERMISSION' });
+      const res = await request(app)
+        .post(`/api/projects/${projectId}/sync/jobs/export`)
+        .send({ ...body, includeUserEmails: true, includePasswordHashes: true });
+
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(res.body)).toContain('ExportCredentials');
+      expect(startProjectExport).not.toHaveBeenCalled();
+    });
+
+    it('refuses hashes without emails with 400', async () => {
+      const res = await request(app)
+        .post(`/api/projects/${projectId}/sync/jobs/export`)
+        .send({ ...body, includePasswordHashes: true });
+
+      expect(res.status).toBe(400);
+      expect(startProjectExport).not.toHaveBeenCalled();
+    });
+
+    it('releases an export that holds hashes only to a caller with the permission', async () => {
+      getProjectSyncJobSnapshot.mockResolvedValue({
+        snapshot: emptyCdm(),
+        takenAt: new Date('2026-05-02T10:05:00.000Z'),
+        sizeBytes: 10,
+        holdsPasswordHashes: true,
+      });
+
+      isAuthorized.mockResolvedValue({ authorized: false, reason: 'NO_PERMISSION' });
+      const denied = await request(app).get(
+        `/api/projects/${projectId}/sync/jobs/${jobId}/snapshot?scopeId=${accountId}:${projectId}&tenant=accountProject`
+      );
+      expect(denied.status).toBe(403);
+      expect(denied.text).not.toContain('"version"');
+
+      isAuthorized.mockResolvedValue({ authorized: true });
+      const allowed = await request(app).get(
+        `/api/projects/${projectId}/sync/jobs/${jobId}/snapshot?scopeId=${accountId}:${projectId}&tenant=accountProject`
+      );
+      expect(allowed.status).toBe(200);
+      expect(allowed.headers['cache-control']).toBe('no-store');
+    });
+
+    it('does not ask for the permission to download an export without hashes', async () => {
+      const res = await request(app).get(
+        `/api/projects/${projectId}/sync/jobs/${jobId}/snapshot?scopeId=${accountId}:${projectId}&tenant=accountProject`
+      );
+      expect(res.status).toBe(200);
+      expect(isAuthorized).not.toHaveBeenCalled();
     });
   });
 

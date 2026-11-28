@@ -9,7 +9,7 @@ import {
   UserAuthenticationMethod,
   UserAuthenticationMethodProvider,
 } from '@grantjs/schema';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { BadRequestError } from '@/lib/errors';
 import { Transaction } from '@/lib/transaction-manager.lib';
@@ -263,7 +263,8 @@ export class UserAuthenticationMethodRepository
 
   /**
    * Resolve primary email addresses for the given user ids (email provider's
-   * `providerId`). Users without an email auth method are omitted.
+   * `providerId`): the live Email method, the oldest if there are several. Users without one
+   * are omitted.
    */
   async getEmailsByUserIds(
     userIds: string[],
@@ -280,9 +281,11 @@ export class UserAuthenticationMethodRepository
       .where(
         and(
           eq(userAuthenticationMethods.provider, UserAuthenticationMethodProvider.Email),
-          inArray(userAuthenticationMethods.userId, userIds)
+          inArray(userAuthenticationMethods.userId, userIds),
+          isNull(userAuthenticationMethods.deletedAt)
         )
-      );
+      )
+      .orderBy(asc(userAuthenticationMethods.createdAt), asc(userAuthenticationMethods.id));
 
     const emails = new Map<string, string>();
     for (const row of rows) {
