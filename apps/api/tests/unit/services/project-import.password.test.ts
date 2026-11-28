@@ -370,7 +370,14 @@ class World {
     this.credentials
   );
 
-  readonly importRepo = loose({ resolvePermission: { id: 'perm-1', resourceId: 'res-1' } });
+  readonly importRepo = loose({
+    resolvePermission: { id: 'perm-1', resourceId: 'res-1' },
+    // The one `findBy: id` user of this file's documents is a live user.
+    classifyUserIds: {
+      live: new Set(['30000000-0000-4000-8000-000000000001']),
+      softDeleted: new Set<string>(),
+    },
+  });
 
   importService(): ProjectImportService {
     const importRepo = this.importRepo;

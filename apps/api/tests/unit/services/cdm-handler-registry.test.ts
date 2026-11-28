@@ -86,6 +86,10 @@ function createRecordingHandler(
 
 function buildService(handlers: ReadonlyArray<ICdmEntityHandler>) {
   const importRepo = {
+    classifyUserIds: vi.fn(async (ids: string[]) => ({
+      live: new Set(ids.map((i) => i.toLowerCase())),
+      softDeleted: new Set<string>(),
+    })),
     resetStaggerSoftDeleteEpoch: vi.fn(),
     listCdmRoleIdsForProject: vi.fn().mockResolvedValue([]),
     listCdmGroupIdsForProject: vi.fn().mockResolvedValue([]),
