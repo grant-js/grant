@@ -3,7 +3,7 @@ import { CDM_IMPORT_METADATA_KEY } from '@/constants/cdm-import.constants';
 import type { CdmExternalKeyKind } from './identity.lib';
 import { buildExternalKey } from './identity.lib';
 
-export function resolveCdmExportExternalKey(
+function resolveCdmExportExternalKey(
   kind: CdmExternalKeyKind,
   grantId: string,
   displayName: string,
