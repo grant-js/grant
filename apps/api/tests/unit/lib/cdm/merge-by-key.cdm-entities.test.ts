@@ -43,6 +43,7 @@ const COUNTERS = [
   'usersSkippedTombstoned',
   'usersKeyedFromUnknownId',
   'usersSkippedLegacyExportEntry',
+  'catalogRowsBoundBySlug',
   'usersRenamed',
   'projectDisplayNamesUpdated',
   'tagsCreated',

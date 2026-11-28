@@ -74,6 +74,13 @@ type SyncProjectResult {
   """
   usersSkippedLegacyExportEntry: Int!
   """
+  Catalog snapshot rows (resources and permissions an export lists as `cdmExportCatalogSnapshot`)
+  bound by slug instead of by Grant id: the id names nothing on this instance, as when the
+  document comes from another one, so the catalog row with the same slug (and action and
+  condition, for a permission) was linked to the project. Nothing is created for them.
+  """
+  catalogRowsBoundBySlug: Int!
+  """
   Always 0. An import no longer changes a user's global name: it seeds the name only when it
   creates the user, and the document's name goes to the project display name
   (`projectDisplayNamesUpdated`).

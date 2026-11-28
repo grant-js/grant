@@ -15,7 +15,10 @@ input StartProjectExportInput {
   """
   jobName: String
   """
-  Subset of CDM slices to export; omit or empty for a full project export.
+  Subset of CDM slices to export; omit or empty for a full project export. A subset is
+  self-contained: it also carries the entries the selected slices reference (a `roles` export
+  lists the permissions, resources, groups and tags its roles use), so it imports into an empty
+  project.
   """
   sections: [String!]
   """

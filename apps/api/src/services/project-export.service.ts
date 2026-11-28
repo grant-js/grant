@@ -45,6 +45,11 @@ import {
 } from '@grantjs/schema';
 
 import { assembleExportedSyncProjectInput, createDefaultCdmEntities } from '@/lib/cdm';
+import {
+  type CdmExportHandlerKey,
+  exportHandlersForSections,
+  restrictCdmExportToSections,
+} from '@/lib/cdm/cdm-export-closure.lib';
 import type {
   CdmProjectUserApiKeyInternal,
   CdmRoleTemplateInternal,
@@ -56,8 +61,14 @@ import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 import type { ProjectImportRepository } from '@/repositories/project-import.repository';
 
+/**
+ * Whether a handler's export runs. A partial export reads the slices of every handler its
+ * sections can reference (see {@link exportHandlersForSections}), then narrows the assembled
+ * document to the sections asked for plus what they reference, so the result is self-contained.
+ */
 function exportHandlerIncluded(
   includeAll: boolean,
+  needed: ReadonlySet<CdmExportHandlerKey>,
   include: Set<string>,
   key: CdmHandlerInputKey,
   includeUserApiKeys: boolean
@@ -67,21 +78,7 @@ function exportHandlerIncluded(
     return include.has('users') && includeUserApiKeys;
   }
   if (includeAll) return true;
-  switch (key) {
-    case 'resources':
-      return include.has('resources');
-    case 'permissions':
-      return include.has('permissions');
-    case 'tags':
-      return include.has('tags');
-    case 'roleTemplates':
-      return include.has('roles') || include.has('groups');
-    case 'provisionedUsers':
-    case 'userAssignments':
-      return include.has('users');
-    default:
-      return false;
-  }
+  return needed.has(key as CdmExportHandlerKey);
 }
 
 export class ProjectExportService implements IProjectExportService {
@@ -227,11 +224,14 @@ export class ProjectExportService implements IProjectExportService {
       : new Set<string>(params.sections);
 
     const includeUserApiKeys = params.includeUserApiKeys ?? true;
+    const needed = exportHandlersForSections(include as Set<CdmExportSection>);
 
     const slices: Partial<Record<CdmHandlerInputKey, readonly unknown[]>> = {};
 
     for (const handler of this.handlers) {
-      if (!exportHandlerIncluded(includeAll, include, handler.inputKey, includeUserApiKeys)) {
+      if (
+        !exportHandlerIncluded(includeAll, needed, include, handler.inputKey, includeUserApiKeys)
+      ) {
         continue;
       }
       slices[handler.inputKey] = await handler.export(exportCtx);
@@ -243,7 +243,7 @@ export class ProjectExportService implements IProjectExportService {
       []) as readonly CdmProjectUserApiKeyInternal[];
     const provisionedUsers = (slices.provisionedUsers ?? []) as readonly CdmUserProvisionInternal[];
 
-    const assembled = assembleExportedSyncProjectInput({
+    const complete = assembleExportedSyncProjectInput({
       roleTemplates,
       userAssignments,
       projectUserApiKeys,
@@ -252,6 +252,9 @@ export class ProjectExportService implements IProjectExportService {
       permissionsSlice: (slices.permissions ?? []) as NonNullable<SyncProjectInput['permissions']>,
       tagsSlice: (slices.tags ?? []) as NonNullable<SyncProjectInput['tags']>,
     });
+    const assembled = includeAll
+      ? complete
+      : restrictCdmExportToSections(complete, include as Set<CdmExportSection>);
     result.roles = assembled.roles;
     result.users = assembled.users;
     result.groups = assembled.groups;

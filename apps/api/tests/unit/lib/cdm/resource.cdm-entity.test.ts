@@ -42,6 +42,7 @@ function baseResult(): SyncProjectResult {
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
     usersSkippedLegacyExportEntry: 0,
+    catalogRowsBoundBySlug: 0,
     rolesUpdated: 0,
     groupsUpdated: 0,
     tagsUpdated: 0,
@@ -78,6 +79,7 @@ function buildHandler(deps?: {
     listCdmResourceIdsForProject: ReturnType<typeof vi.fn>;
     bulkSoftDeleteCdmResources: ReturnType<typeof vi.fn>;
     reviveCdmResourceAndProjectLinkForProject?: ReturnType<typeof vi.fn>;
+    listCatalogResourcesBySlug?: ReturnType<typeof vi.fn>;
   };
   exportRepo?: {
     getProjectLinkedResourcesForExport: ReturnType<typeof vi.fn>;
@@ -94,6 +96,7 @@ function buildHandler(deps?: {
     listCdmResourceIdsForProject: vi.fn().mockResolvedValue([]),
     bulkSoftDeleteCdmResources: vi.fn().mockResolvedValue(undefined),
     reviveCdmResourceAndProjectLinkForProject: vi.fn().mockResolvedValue(false),
+    listCatalogResourcesBySlug: vi.fn().mockResolvedValue([]),
   };
   // What a merge asks first: which keys already name a row of the project (none here).
   const importRepo = {
@@ -439,6 +442,134 @@ describe('ResourceCdmEntity', () => {
     expect(addProjectResource).toHaveBeenCalledWith({ projectId, resourceId: existingId }, ctx.tx);
     expect(produced.resourceIds.get('rk1')).toBe(existingId);
     expect(result.projectResourcesLinked).toBe(1);
+  });
+
+  describe('catalog snapshot row from another instance', () => {
+    const foreignId = '60000000-0000-4000-8000-0000000000ff';
+    const catalogId = '60000000-0000-4000-8000-0000000000aa';
+    const row = (slug = 'documents') => ({
+      key: 'rk1',
+      slug,
+      name: 'Documents',
+      actions: ['read'],
+      metadata: { grantResourceId: foreignId, [CDM_EXPORT_CATALOG_SNAPSHOT_KEY]: true },
+    });
+    const apply = async (
+      rows: ReturnType<typeof row>[],
+      deps: {
+        byId?: Record<string, unknown>;
+        bySlug?: { id: string; slug: string }[];
+      }
+    ) => {
+      const getResourceById = vi.fn(async (id: string) => deps.byId?.[id] ?? null);
+      const listCatalogResourcesBySlug = vi.fn().mockResolvedValue(deps.bySlug ?? []);
+      const addProjectResource = vi.fn().mockResolvedValue(undefined);
+      const createResource = vi.fn();
+      const { handler } = buildHandler({
+        importRepo: {
+          listCdmResourceIdsForProject: vi.fn().mockResolvedValue([]),
+          bulkSoftDeleteCdmResources: vi.fn().mockResolvedValue(undefined),
+          reviveCdmResourceAndProjectLinkForProject: vi.fn().mockResolvedValue(false),
+          listCatalogResourcesBySlug,
+        },
+        resources: { createResource, getResourceById },
+        projectResources: { addProjectResource },
+      });
+      const result = baseResult();
+      const produced = buildProduced();
+      const ctx = {
+        projectId,
+        scope,
+        tx: { __tx: true },
+        lookupResolvedRef: () => ({}),
+        result,
+        produced,
+        documentGroupsByKey: new Map(),
+        assignmentUserIds: new Set<string>(),
+        skippedUserKeys: new Set<string>(),
+      } as unknown as CdmApplyContext;
+      const outcome = await handler.apply(ctx, rows).then(
+        () => null,
+        (e: unknown) => e as Error
+      );
+      return { outcome, result, produced, addProjectResource, createResource, getResourceById };
+    };
+
+    it('binds the catalog resource with the same slug when the id names nothing, and counts it', async () => {
+      const { outcome, result, produced, addProjectResource, createResource } = await apply(
+        [row()],
+        {
+          byId: { [catalogId]: { id: catalogId, slug: 'documents', metadata: {} } },
+          bySlug: [{ id: catalogId, slug: 'documents' }],
+        }
+      );
+      expect(outcome).toBeNull();
+      expect(createResource).not.toHaveBeenCalled();
+      expect(addProjectResource).toHaveBeenCalledWith(
+        { projectId, resourceId: catalogId },
+        expect.anything()
+      );
+      expect(produced.resourceIds.get('rk1')).toBe(catalogId);
+      expect(result.catalogRowsBoundBySlug).toBe(1);
+    });
+
+    it('does not count a row the Grant id binds', async () => {
+      const { result, produced } = await apply([row()], {
+        byId: { [foreignId]: { id: foreignId, slug: 'documents', metadata: {} } },
+      });
+      expect(produced.resourceIds.get('rk1')).toBe(foreignId);
+      expect(result.catalogRowsBoundBySlug).toBe(0);
+    });
+
+    it('treats an id that is a custom resource of another project as no match', async () => {
+      const { result, produced } = await apply([row()], {
+        byId: {
+          [foreignId]: {
+            id: foreignId,
+            slug: 'documents',
+            metadata: { cdmImport: { projectId: 'someone-else', kind: 'resource' } },
+          },
+          [catalogId]: { id: catalogId, slug: 'documents', metadata: {} },
+        },
+        bySlug: [{ id: catalogId, slug: 'documents' }],
+      });
+      expect(produced.resourceIds.get('rk1')).toBe(catalogId);
+      expect(result.catalogRowsBoundBySlug).toBe(1);
+    });
+
+    it('treats an id whose slug differs as no match', async () => {
+      const { produced } = await apply([row()], {
+        byId: {
+          [foreignId]: { id: foreignId, slug: 'invoices', metadata: {} },
+          [catalogId]: { id: catalogId, slug: 'documents', metadata: {} },
+        },
+        bySlug: [{ id: catalogId, slug: 'documents' }],
+      });
+      expect(produced.resourceIds.get('rk1')).toBe(catalogId);
+    });
+
+    it('refuses a row no catalog resource matches, naming the position only', async () => {
+      const { outcome, addProjectResource } = await apply([row('documents'), row('secret-slug')], {
+        bySlug: [],
+      });
+      expect(outcome?.message).toBe(
+        'resources[0]: no catalog resource on this instance matches this row'
+      );
+      expect(outcome?.message).not.toContain('documents');
+      expect(addProjectResource).not.toHaveBeenCalled();
+    });
+
+    it('refuses a slug several catalog resources share', async () => {
+      const { outcome } = await apply([row()], {
+        bySlug: [
+          { id: catalogId, slug: 'documents' },
+          { id: foreignId, slug: 'documents' },
+        ],
+      });
+      expect(outcome?.message).toBe(
+        'resources[0]: more than one catalog resource on this instance has this slug'
+      );
+    });
   });
 
   it('apply catalog snapshot treats duplicate project_resource as idempotent', async () => {

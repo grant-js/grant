@@ -30,6 +30,7 @@ import {
   projectGroups,
   projectPermissions,
   projectResources,
+  projectRolePermissions,
   projectRoles,
   projects,
   projectTags,
@@ -37,6 +38,7 @@ import {
   projectUsers,
   resources,
   roleGroups,
+  rolePermissions,
   roles,
   roleTags,
   schema,
@@ -230,9 +232,15 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
 
   /** A project seeded like project A: the full-coverage document plus rows outside CDM. */
   async function seedProject(label: string): Promise<string> {
+    const projectId = await seedCdmOnlyProject(label);
+    await addRowsOutsideCdm(projectId, label);
+    return projectId;
+  }
+
+  /** A project seeded from the full-coverage document alone: every row is one CDM made. */
+  async function seedCdmOnlyProject(label: string): Promise<string> {
     const projectId = await createProject(label);
     await importInto(projectId, fullCoverageCdm(fixtureOptions()));
-    await addRowsOutsideCdm(projectId, label);
     return projectId;
   }
 
@@ -731,11 +739,6 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
       ...asReplaceImport(exported),
       mode: onConflict ? { ...mergeMode, onConflict } : mergeMode,
     });
-    /** A first merge writes the exported Grant ids into each row's cdmSource; later ones are no-ops. */
-    const settle = async (projectId: string) => {
-      await importInto(projectId, asMerge(await exportOf(projectId)));
-      return exportOf(projectId);
-    };
     const updatedCounters = (r: Awaited<ReturnType<typeof importInto>>) => [
       r.rolesUpdated,
       r.groupsUpdated,
@@ -806,8 +809,8 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     });
 
     it('updates a matched row in place when the document changed its name, condition or tag', async () => {
-      const projectId = await seedProject('merge-edit');
-      const own = await settle(projectId);
+      const projectId = await seedCdmOnlyProject('merge-edit');
+      const own = await exportOf(projectId);
       const ids = async () => ({
         roles: (
           await db
@@ -917,8 +920,8 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
 
     describe('mode.onConflict on a merge', () => {
       it('update (the default, also when omitted) rewrites the matched rows', async () => {
-        const projectId = await seedProject('conflict-update');
-        const own = await settle(projectId);
+        const projectId = await seedCdmOnlyProject('conflict-update');
+        const own = await exportOf(projectId);
         for (const onConflict of [undefined, CdmOnConflict.Update]) {
           const doc = asMerge(own, onConflict);
           doc.roles.find((r) => r.key === K.roles.viewer)!.name =
@@ -929,8 +932,8 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
       });
 
       it('skip leaves every matched row as it is, and still resolves the keys', async () => {
-        const projectId = await seedProject('conflict-skip');
-        const own = await settle(projectId);
+        const projectId = await seedCdmOnlyProject('conflict-skip');
+        const own = await exportOf(projectId);
         const doc = asMerge(own, CdmOnConflict.Skip);
         doc.roles.find((r) => r.key === K.roles.viewer)!.name = `Viewer skipped ${tag}`;
         doc.tags!.find((t) => t.key === K.tags.alpha)!.name = `Alpha skipped ${tag}`;
@@ -1158,6 +1161,522 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     });
   });
 
+  describe('E4: portable references, partial exports, no id traces', () => {
+    type Section = 'roles' | 'users' | 'groups' | 'resources' | 'permissions' | 'tags';
+    const TRACE_KEYS = [
+      'grantRoleId',
+      'grantGroupId',
+      'grantTagId',
+      'grantResourceId',
+      'grantPermissionId',
+      'grantUserId',
+    ];
+    const isSnapshot = (row: { metadata?: unknown }) =>
+      (row.metadata as Record<string, unknown> | null | undefined)?.cdmExportCatalogSnapshot ===
+      true;
+    const asMerge = (exported: unknown): CdmDocumentInput => ({
+      ...asReplaceImport(exported),
+      mode: mergeMode,
+    });
+
+    /**
+     * The document as another instance would hold it: every Grant id of a catalog row, and every
+     * `findBy: id` user value, replaced by a random UUID that exists nowhere.
+     */
+    function asForeignInstance(exported: unknown): CdmDocumentInput {
+      const doc = JSON.parse(JSON.stringify(exported)) as CdmDocumentInput;
+      const randomId = () => crypto.randomUUID();
+      const replaceIds = (metadata: Record<string, unknown> | null | undefined) => {
+        if (!metadata) return;
+        if (metadata.grantResourceId) metadata.grantResourceId = randomId();
+        if (metadata.grantPermissionId) metadata.grantPermissionId = randomId();
+      };
+      for (const section of [doc.resources, doc.permissions]) {
+        for (const row of section ?? []) replaceIds(row.metadata as Record<string, unknown>);
+      }
+      for (const user of doc.users ?? []) {
+        if (user.key.findBy === CdmFindBy.Id) user.key.value = randomId();
+      }
+      return doc;
+    }
+
+    /** What must hold for a document to import into an empty project: no reference dangles. */
+    function expectSelfContained(doc: ExportedDoc) {
+      const keys = (rows: { key?: string | null }[]) =>
+        new Set(rows.map((r) => r.key).filter((k): k is string => Boolean(k)));
+      const roleKeys = keys(doc.roles);
+      const groupKeys = keys(doc.groups);
+      const permissionKeys = keys(doc.permissions);
+      const resourceKeys = keys(doc.resources);
+      const tagKeys = keys(doc.tags);
+      const permissionRef = (ref: string) =>
+        permissionKeys.has(ref) || /^[^:?]+:[^:?]+(\?condition=\{.*\})?$/.test(ref);
+      const dangling: string[] = [];
+      const check = (ok: boolean, what: string) => {
+        if (!ok) dangling.push(what);
+      };
+      const tagRefs = (
+        owner: string,
+        row: { tags?: string[] | null; primaryTag?: string | null }
+      ) => {
+        for (const t of [...(row.tags ?? []), ...(row.primaryTag ? [row.primaryTag] : [])]) {
+          check(tagKeys.has(t), `${owner} tag`);
+        }
+      };
+      for (const r of doc.roles) {
+        for (const g of r.groups ?? []) check(groupKeys.has(g), 'role group');
+        for (const p of r.permissions ?? []) check(permissionRef(p), 'role permission');
+        tagRefs('role', r);
+      }
+      for (const g of doc.groups) {
+        for (const p of g.permissions ?? []) check(permissionRef(p), 'group permission');
+        tagRefs('group', g);
+      }
+      for (const u of doc.users) {
+        for (const r of u.roles ?? []) check(roleKeys.has(r), 'user role');
+        for (const g of u.groups ?? []) check(groupKeys.has(g), 'user group');
+        for (const p of u.permissions ?? []) check(permissionRef(p), 'user permission');
+        tagRefs('user', u);
+      }
+      for (const p of doc.permissions) {
+        check(resourceKeys.has(p.resource), 'permission resource');
+        for (const g of p.groups ?? []) check(groupKeys.has(g), 'permission group');
+        tagRefs('permission', p);
+      }
+      for (const r of doc.resources) tagRefs('resource', r);
+      expect(dangling).toEqual([]);
+    }
+
+    /** A catalog resource with two permissions of one action that differ by condition. */
+    async function addConditionedCatalog(label: string) {
+      const slug = `cond-${label}-${tag}`;
+      const [resource] = await db
+        .insert(resources)
+        .values({ name: `Cond ${label} ${tag}`, slug, actions: ['read'] })
+        .returning({ id: resources.id });
+      const condition = { StringEquals: { 'metadata.department': 'sales' } };
+      const [plain, conditioned] = await db
+        .insert(permissions)
+        .values([
+          { name: `Cond plain ${label} ${tag}`, action: 'read', resourceId: resource.id },
+          {
+            name: `Cond sales ${label} ${tag}`,
+            action: 'read',
+            resourceId: resource.id,
+            condition,
+          },
+        ])
+        .returning({ id: permissions.id });
+      return {
+        slug,
+        resourceId: resource.id,
+        plain: plain.id,
+        conditioned: conditioned.id,
+        condition,
+      };
+    }
+
+    /** The permission rows (id, condition) a role of the project holds directly. */
+    async function directPermissionsOf(projectId: string, roleName: string) {
+      return db
+        .select({ id: permissions.id, condition: permissions.condition })
+        .from(rolePermissions)
+        .innerJoin(roles, eq(roles.id, rolePermissions.roleId))
+        .innerJoin(projectRoles, eq(projectRoles.roleId, roles.id))
+        .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
+        .where(
+          and(
+            eq(projectRoles.projectId, projectId),
+            like(roles.name, `%${roleName}%`),
+            isNull(rolePermissions.deletedAt)
+          )
+        );
+    }
+
+    // ---- G2: catalog snapshot rows on another instance ----
+
+    it('[E4] a foreign instance import binds catalog rows by slug', async () => {
+      const snapshots = [...e1.resources, ...e1.permissions].filter(isSnapshot);
+      expect(snapshots.length).toBeGreaterThanOrEqual(2);
+      const target = await createProject('foreign');
+      const catalogBefore = await db
+        .select({ id: resources.id })
+        .from(resources)
+        .where(like(resources.slug, `catalog-a-${tag}`));
+
+      const result = await importInto(target, asReplaceImport(asForeignInstance(e1)));
+
+      expect(result.catalogRowsBoundBySlug).toBe(snapshots.length);
+      // Nothing was created for them: the one catalog resource is now linked to the new project.
+      const catalogAfter = await db
+        .select({ id: resources.id })
+        .from(resources)
+        .where(like(resources.slug, `catalog-a-${tag}`));
+      expect(catalogAfter.map((r) => r.id)).toEqual(catalogBefore.map((r) => r.id));
+      const linked = await db
+        .select({ id: projectResources.resourceId })
+        .from(projectResources)
+        .where(and(eq(projectResources.projectId, target), isNull(projectResources.deletedAt)));
+      expect(linked.map((r) => r.id)).toContain(catalogBefore[0].id);
+      // The unknown ids of findBy id users were keyed instead (D); the rest of the cycle holds.
+      const exported = await exportOf(target);
+      expect(normaliseCdmExport(exported, ['resources', 'permissions', 'roles', 'groups'])).toEqual(
+        normaliseCdmExport(e1, ['resources', 'permissions', 'roles', 'groups'])
+      );
+    });
+
+    it('binds by Grant id when the id is a catalog row of this instance: nothing counted', async () => {
+      const result = await importInto(await createProject('same-instance'), asReplaceImport(e1));
+      expect(result.catalogRowsBoundBySlug).toBe(0);
+    });
+
+    it('refuses a catalog snapshot row no catalog row matches, naming the position only', async () => {
+      const foreignResource = asForeignInstance(e1);
+      const resourceIndex = foreignResource.resources!.findIndex(isSnapshot);
+      foreignResource.resources![resourceIndex]!.slug = `unknown-slug-${tag}`;
+      const resourceFailure = await importInto(
+        await createProject('foreign-no-resource'),
+        asReplaceImport(foreignResource)
+      ).catch((e: unknown) => e as Error);
+      expect(resourceFailure).toBeInstanceOf(Error);
+      expect((resourceFailure as Error).message).toBe(
+        `resources[${resourceIndex}]: no catalog resource on this instance matches this row`
+      );
+
+      const foreignPermission = asForeignInstance(e1);
+      const permissionIndex = foreignPermission.permissions!.findIndex(isSnapshot);
+      foreignPermission.permissions![permissionIndex]!.action = `unknown-action-${tag}`;
+      const permissionFailure = await importInto(
+        await createProject('foreign-no-permission'),
+        asReplaceImport(foreignPermission)
+      ).catch((e: unknown) => e as Error);
+      expect((permissionFailure as Error).message).toBe(
+        `permissions[${permissionIndex}]: no catalog permission on this instance matches this row`
+      );
+      expect((permissionFailure as Error).message).not.toContain(tag);
+    });
+
+    it('never binds a snapshot row to the custom resource of another project', async () => {
+      // Project A's custom resource carries A's import marker: not a catalog row.
+      const doc = asForeignInstance(e1);
+      const customIndex = doc.resources!.findIndex((r) => !isSnapshot(r));
+      const custom = doc.resources![customIndex]!;
+      custom.metadata = { ...(custom.metadata as object), cdmExportCatalogSnapshot: true };
+      const failure = await importInto(
+        await createProject('foreign-custom'),
+        asReplaceImport(doc)
+      ).catch((e: unknown) => e as Error);
+      expect((failure as Error).message).toBe(
+        `resources[${customIndex}]: no catalog resource on this instance matches this row`
+      );
+    });
+
+    // ---- G9: permission references ----
+
+    it('keeps the condition in a permission reference, and resolves it to the permission with that condition', async () => {
+      const cond = await addConditionedCatalog('ref');
+      const projectId = await createProject('ref-source');
+      // A UI role holding both permissions directly, neither linked to the project's permissions.
+      const [role] = await db
+        .insert(roles)
+        .values({ name: `Ui role ref ${tag}` })
+        .returning({ id: roles.id });
+      await db.insert(projectRoles).values({ projectId, roleId: role.id });
+      for (const permissionId of [cond.plain, cond.conditioned]) {
+        await db.insert(rolePermissions).values({ roleId: role.id, permissionId });
+        await db
+          .insert(projectRolePermissions)
+          .values({ projectId, roleId: role.id, permissionId });
+      }
+
+      const partial = await exportOf(projectId, ['roles']);
+      const refs = partial.roles.flatMap((r) => r.permissions ?? []);
+      expect(refs).toContain(`${cond.slug}:read`);
+      expect(refs).toContain(
+        `${cond.slug}:read?condition={"StringEquals":{"metadata.department":"sales"}}`
+      );
+      expectSelfContained(partial);
+
+      const target = await createProject('ref-target');
+      await importInto(target, asReplaceImport(partial));
+      const held = await directPermissionsOf(target, `Ui role ref`);
+      expect(held.map((h) => h.id).sort()).toEqual([cond.plain, cond.conditioned].sort());
+    });
+
+    it('reads a reference with its condition in any key order', async () => {
+      const cond = await addConditionedCatalog('order');
+      const target = await createProject('ref-order');
+      const doc = asReplaceImport(await exportOf(projectA, ['tags']));
+      doc.roles = [
+        {
+          key: 'r-order',
+          name: `Order ${tag}`,
+          permissions: [
+            `${cond.slug}:read?condition=${JSON.stringify({ StringEquals: { 'metadata.department': 'sales' } })}`,
+          ],
+        } as never,
+      ];
+      await importInto(target, doc);
+      expect((await directPermissionsOf(target, 'Order')).map((h) => h.id)).toEqual([
+        cond.conditioned,
+      ]);
+    });
+
+    it('resolves a reference only to catalog rows and the importing project rows', async () => {
+      const refTo = (slug: string) => ({
+        ...asReplaceImport(e1),
+        roles: [{ key: 'r-x', name: `Other ${tag}`, permissions: [`${slug}:read`] } as never],
+        users: [],
+        groups: [],
+        resources: [],
+        permissions: [],
+        tags: [],
+      });
+      // Project A's custom `docs-<tag>:read` is another project's row to an empty project.
+      const failure = await importInto(
+        await createProject('ref-scope'),
+        refTo(`docs-${tag}`) as CdmDocumentInput
+      ).catch((e: unknown) => e as Error);
+      expect((failure as Error).message).toMatch(/Permission not found for docs-.*:read/);
+      // The project's own custom permission resolves (a merge into project A itself).
+      const own = await seedProject('ref-own');
+      const result = await importInto(own, {
+        ...(refTo(`docs-${tag}`) as CdmDocumentInput),
+        mode: mergeMode,
+      });
+      expect(result.rolesCreated).toBe(1);
+    });
+
+    it('exports a permission whose resource the project does not link, with that resource', async () => {
+      const projectId = await seedProject('unlinked-resource');
+      const [resource] = await db
+        .insert(resources)
+        .values({ name: `Unlinked ${tag}`, slug: `unlinked-${tag}`, actions: ['read'] })
+        .returning({ id: resources.id });
+      const [permission] = await db
+        .insert(permissions)
+        .values({ name: `Unlinked:read ${tag}`, action: 'read', resourceId: resource.id })
+        .returning({ id: permissions.id });
+      await db.insert(projectPermissions).values({ projectId, permissionId: permission.id });
+      const [role] = await db
+        .insert(roles)
+        .values({ name: `Ui role unlinked ${tag}` })
+        .returning({ id: roles.id });
+      await db.insert(projectRoles).values({ projectId, roleId: role.id });
+      await db.insert(rolePermissions).values({ roleId: role.id, permissionId: permission.id });
+      await db
+        .insert(projectRolePermissions)
+        .values({ projectId, roleId: role.id, permissionId: permission.id });
+
+      const exported = await exportOf(projectId);
+      expect(exported.resources.some((r) => r.slug === `unlinked-${tag}`)).toBe(true);
+      const row = exported.permissions.find((p) => p.name === `Unlinked:read ${tag}`);
+      expect(row).toBeDefined();
+      const uiRole = exported.roles.find((r) => r.name === `Ui role unlinked ${tag}`);
+      expect(uiRole?.permissions).toEqual([row!.key]);
+      expectSelfContained(exported);
+
+      const target = await createProject('unlinked-target');
+      await importInto(target, asReplaceImport(exported));
+      const reExport = await exportOf(target);
+      expect(reExport.permissions.some((p) => p.name === `Unlinked:read ${tag}`)).toBe(true);
+    });
+
+    // ---- G4: partial exports ----
+
+    it('[E4] a partial export (roles only) imports into an empty project', async () => {
+      const partial = await exportOf(projectA, ['roles']);
+      expect(partial.roles.length).toBeGreaterThan(0);
+      expect(partial.users).toEqual([]);
+      expectSelfContained(partial);
+      const result = await importInto(
+        await createProject('partial-roles'),
+        asReplaceImport(partial)
+      );
+      expect(result.rolesCreated).toBe(partial.roles.length);
+    });
+
+    it('[E4] a partial export (users only) imports into an empty project', async () => {
+      const partial = await exportOf(projectA, ['users']);
+      expect(partial.users.length).toBeGreaterThan(0);
+      expectSelfContained(partial);
+      await importInto(await createProject('partial-users'), asReplaceImport(partial));
+    });
+
+    it('keeps in a partial export only the selected sections and what they reference', async () => {
+      const tagsOnly = await exportOf(projectA, ['tags']);
+      expect(tagsOnly.tags.length).toBeGreaterThan(0);
+      expect([tagsOnly.roles, tagsOnly.users, tagsOnly.groups, tagsOnly.permissions]).toEqual([
+        [],
+        [],
+        [],
+        [],
+      ]);
+      const resourcesOnly = await exportOf(projectA, ['resources']);
+      expect(resourcesOnly.resources.length).toBeGreaterThan(0);
+      expect(resourcesOnly.permissions).toEqual([]);
+      // The tags the resources name come with them; no other tag does.
+      const named = new Set(resourcesOnly.resources.flatMap((r) => r.tags ?? []));
+      expect(resourcesOnly.tags.map((t) => t.key).sort()).toEqual([...named].sort());
+      const rolesOnly = await exportOf(projectA, ['roles']);
+      expect(rolesOnly.permissions.length).toBeGreaterThan(0);
+      // Pulled-in permissions drop the group links of groups the document does not carry.
+      for (const p of rolesOnly.permissions) {
+        for (const g of p.groups ?? []) {
+          expect(rolesOnly.groups.map((x) => x.key)).toContain(g);
+        }
+      }
+    });
+
+    // Every combination the export dialog offers: the six sections, where permissions need
+    // resources. Each is exported from project A and imported into an empty project.
+    const offered: Section[][] = (() => {
+      const out: Section[][] = [];
+      const optional: Section[] = ['users', 'roles', 'groups', 'tags'];
+      for (let mask = 0; mask < 1 << optional.length; mask++) {
+        const base = optional.filter((_, i) => mask & (1 << i));
+        for (const resourcePart of [
+          [],
+          ['resources'],
+          ['resources', 'permissions'],
+        ] as Section[][]) {
+          const sections = [...base, ...resourcePart];
+          if (sections.length > 0) out.push(sections);
+        }
+      }
+      return out;
+    })();
+
+    it('offers every combination of the export dialog (47)', () => {
+      expect(offered).toHaveLength(47);
+    });
+
+    it.each(offered.map((sections) => [sections.join('+'), sections] as const))(
+      'a partial export (%s) is self-contained and imports into an empty project',
+      async (_label, sections) => {
+        const partial = await exportOf(projectA, sections);
+        expectSelfContained(partial);
+        await importInto(
+          await createProject(`partial-${sections.join('-')}`),
+          asReplaceImport(partial)
+        );
+      },
+      60_000
+    );
+
+    // ---- Grant id traces ----
+
+    /** The importer payload of every live row of `projectId` an import wrote, by kind. */
+    async function storedImporterPayloads(projectId: string) {
+      const marked = (table: { metadata: unknown }) =>
+        sql`${table.metadata as never} -> 'cdmImport' ->> 'projectId' = ${projectId}`;
+      const payload = (rows: { metadata: unknown }[]) =>
+        rows.map((r) => (r.metadata as Record<string, unknown>).cdmSource ?? {});
+      return {
+        roles: payload(
+          await db.select({ metadata: roles.metadata }).from(roles).where(marked(roles))
+        ),
+        groups: payload(
+          await db.select({ metadata: groups.metadata }).from(groups).where(marked(groups))
+        ),
+        tags: payload(await db.select({ metadata: tags.metadata }).from(tags).where(marked(tags))),
+        resources: payload(
+          await db.select({ metadata: resources.metadata }).from(resources).where(marked(resources))
+        ),
+        permissions: payload(
+          await db
+            .select({ metadata: permissions.metadata })
+            .from(permissions)
+            .where(marked(permissions))
+        ),
+        users: payload(
+          await db.select({ metadata: users.metadata }).from(users).where(marked(users))
+        ),
+        projectUsers: payload(
+          await db
+            .select({ metadata: projectUsers.metadata })
+            .from(projectUsers)
+            .where(eq(projectUsers.projectId, projectId))
+        ),
+      };
+    }
+
+    it('stores no grant*Id trace in the rows an import writes', async () => {
+      // e1 carries the traces; project B was imported from it.
+      expect(JSON.stringify(e1)).toContain('grantRoleId');
+      const stored = await storedImporterPayloads(projectB);
+      const found: string[] = [];
+      for (const [kind, payloads] of Object.entries(stored)) {
+        for (const p of payloads) {
+          for (const k of TRACE_KEYS) if (k in (p as object)) found.push(`${kind}:${k}`);
+        }
+      }
+      expect(found).toEqual([]);
+      // What the document said besides the traces is kept.
+      expect(stored.roles.some((p) => Object.keys(p as object).length > 0)).toBe(true);
+    });
+
+    it('a first merge of the export of a CDM-only project rewrites no row', async () => {
+      const projectId = await seedCdmOnlyProject('first-merge');
+      const own = await exportOf(projectId);
+      const result = await importInto(projectId, asMerge(own));
+      expect([
+        result.rolesUpdated,
+        result.groupsUpdated,
+        result.tagsUpdated,
+        result.resourcesUpdated,
+        result.permissionsUpdated,
+        result.projectUserApiKeysUpdated,
+      ]).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(normaliseCdmExport(await exportOf(projectId))).toEqual(normaliseCdmExport(own));
+    });
+
+    it('the legacy traces an older import stored are replaced by the next merge, once', async () => {
+      const projectId = await seedCdmOnlyProject('legacy-trace');
+      const [role] = await db.select({ id: roles.id, metadata: roles.metadata }).from(roles)
+        .where(sql`${roles.metadata} -> 'cdmImport' ->> 'externalKey' = ${FULL_COVERAGE_KEYS.roles.viewer}
+          AND ${roles.metadata} -> 'cdmImport' ->> 'projectId' = ${projectId}`);
+      const stored = role.metadata as { cdmSource?: Record<string, unknown> };
+      await db
+        .update(roles)
+        .set({ metadata: { ...stored, cdmSource: { ...stored.cdmSource, grantRoleId: 'stale' } } })
+        .where(eq(roles.id, role.id));
+      const own = await exportOf(projectId);
+      // The export names the row's own id, not the stale one.
+      expect(
+        own.roles.find((r) => r.key === FULL_COVERAGE_KEYS.roles.viewer)?.metadata
+      ).toMatchObject({ grantRoleId: role.id });
+      const first = await importInto(projectId, asMerge(own));
+      expect(first.rolesUpdated).toBe(1);
+      const second = await importInto(projectId, asMerge(await exportOf(projectId)));
+      expect(second.rolesUpdated).toBe(0);
+    });
+
+    // ---- Documents from before this slice ----
+
+    it('still imports an export from before E4: old metadata, old reference forms', async () => {
+      const old = JSON.parse(JSON.stringify(e1)) as ExportedDoc;
+      // Old reference form: `resourceSlug:action` with no condition, to a catalog permission.
+      const catalogSlug = old.resources.find(isSnapshot)!.slug!;
+      const viewer = old.roles.find((r) => r.key === FULL_COVERAGE_KEYS.roles.viewer)!;
+      viewer.permissions = [...(viewer.permissions ?? []), `${catalogSlug}:read`];
+      // Old metadata: Grant ids of another instance in every row, and stale ones in cdmSource.
+      for (const row of [...old.roles, ...old.groups, ...old.tags, ...old.resources]) {
+        row.metadata = { ...(row.metadata as object), grantRoleId: crypto.randomUUID() };
+      }
+      const target = await createProject('before-e4');
+      const result = await importInto(target, asReplaceImport(old));
+      expect(result.rolesCreated).toBe(old.roles.length);
+      expect((await directPermissionsOf(target, 'Viewer')).length).toBeGreaterThan(0);
+      const stored = await storedImporterPayloads(target);
+      for (const payloads of Object.values(stored)) {
+        for (const p of payloads) {
+          for (const k of TRACE_KEYS) expect(p).not.toHaveProperty(k);
+        }
+      }
+    });
+  });
+
   describe('later slices (each flips its own case from it.fails to it)', () => {
     it('[E3] merge of an export into its own project changes no counts', async () => {
       const projectC = await seedProject('merge');
@@ -1191,29 +1710,6 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
           )
         );
       expect(named).toHaveLength(1);
-    });
-
-    it.fails('[E4] a foreign instance import binds catalog rows by slug', async () => {
-      const foreign = JSON.parse(JSON.stringify(e1)) as CdmDocumentInput;
-      const randomId = () => crypto.randomUUID();
-      for (const section of [foreign.resources, foreign.permissions]) {
-        for (const row of section ?? []) {
-          const md = (row.metadata ?? {}) as Record<string, unknown>;
-          if (md.grantResourceId) md.grantResourceId = randomId();
-          if (md.grantPermissionId) md.grantPermissionId = randomId();
-        }
-      }
-      await importInto(await createProject('foreign'), asReplaceImport(foreign));
-    });
-
-    it.fails('[E4] a partial export (roles only) imports into an empty project', async () => {
-      const partial = await exportOf(projectA, ['roles']);
-      await importInto(await createProject('partial-roles'), asReplaceImport(partial));
-    });
-
-    it.fails('[E4] a partial export (users only) imports into an empty project', async () => {
-      const partial = await exportOf(projectA, ['users']);
-      await importInto(await createProject('partial-users'), asReplaceImport(partial));
     });
 
     it.fails('[E5] an email user exports as findBy email', () => {

@@ -21,7 +21,10 @@ import {
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
-import type { ProjectImportRepository } from '@/repositories/project-import.repository';
+import type {
+  ProjectImportRepository,
+  ResolvedCdmPermission,
+} from '@/repositories/project-import.repository';
 
 import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
 import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
@@ -31,7 +34,6 @@ import {
   matchCdmRowsByKey,
   resolveCdmConflict,
 } from '../cdm-key-match.lib';
-import { resolveSinglePermissionRef } from '../permission-ref.lib';
 import { mapOwnerIdToExportedTagFields } from '../pivot-tag-export.lib';
 
 const PERMISSION_INPUT_KEY = 'permissions' as const;
@@ -39,7 +41,10 @@ const PERMISSION_INPUT_KEY = 'permissions' as const;
 /**
  * Apply matches each custom permission's key against the project's CDM-marked permissions
  * first (see {@link matchCdmRowsByKey}): a match is updated in place (or skipped, or refused,
- * per `mode.onConflict`), never created again. Catalog snapshot rows bind by id as before.
+ * per `mode.onConflict`), never created again. Catalog snapshot rows bind to a catalog permission
+ * (no import marker): by `grantPermissionId` when that id is one with the same resource slug and
+ * action, else by resource slug + action + condition (counted in `catalogRowsBoundBySlug`),
+ * else the import is refused naming the position; nothing is created for them.
  */
 export class PermissionCdmEntity implements ICdmEntityHandler<
   PermissionCdmInput,
@@ -96,7 +101,7 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
 
   public async apply(ctx: CdmApplyContext, input: readonly PermissionCdmInput[]): Promise<void> {
     const tx = ctx.tx as Transaction;
-    // One batched lookup for the custom permissions (catalog snapshot rows bind by id below).
+    // One batched lookup for the custom permissions (catalog snapshot rows bind to the catalog below).
     const matches = await matchCdmRowsByKey(this.importRepo, {
       kind: 'permission',
       projectId: ctx.projectId,
@@ -106,7 +111,7 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
       result: ctx.result,
       tx,
     });
-    for (const row of input) {
+    for (const [index, row] of input.entries()) {
       const key = row.key?.trim() ?? '';
       const resourceKey = row.resource?.trim() ?? '';
       const resourceId = ctx.produced.resourceIds.get(resourceKey);
@@ -117,30 +122,46 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
       }
 
       if (isCdmCatalogSnapshotMetadata(row.metadata)) {
-        const grantPermissionId = readGrantPermissionIdFromCdmExportMetadata(row.metadata);
-        if (!grantPermissionId) {
-          throw new ValidationError(
-            `permissions[${key}]: catalog snapshot rows require metadata.grantPermissionId`
-          );
-        }
         const resource = await this.resources.getResourceById(resourceId, tx);
         if (!resource) {
           throw new NotFoundError('Resource');
         }
-        const resolved = await resolveSinglePermissionRef(
-          this.importRepo,
-          {
-            resourceSlug: resource.slug,
-            action: row.action,
-            permissionId: grantPermissionId,
-            condition: (row.condition as Record<string, unknown> | null) ?? null,
-          },
-          tx
-        );
-        if (resolved == null) {
-          throw new ValidationError(
-            `permissions[${key}]: catalog snapshot rows require resourceSlug + action + permissionId`
+        // The Grant id binds when it is a catalog permission of this instance with the
+        // document's resource slug and action; otherwise the catalog permission with the same
+        // slug + action + condition binds (counted). Neither, or more than one: refused,
+        // naming the position.
+        let resolved: ResolvedCdmPermission;
+        try {
+          resolved = await this.importRepo.resolvePermission(
+            {
+              projectId: ctx.projectId,
+              resourceSlug: resource.slug,
+              action: row.action,
+              permissionId: readGrantPermissionIdFromCdmExportMetadata(row.metadata),
+              condition: (row.condition as Record<string, unknown> | null) ?? null,
+              catalogOnly: true,
+            },
+            tx
           );
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (
+            msg === 'PERMISSION_NOT_FOUND' ||
+            msg === 'PERMISSION_CONDITION_MISMATCH' ||
+            msg === 'PERMISSION_AMBIGUOUS'
+          ) {
+            throw new ValidationError(
+              `permissions[${index}]: ${
+                msg === 'PERMISSION_AMBIGUOUS'
+                  ? 'more than one catalog permission on this instance matches this row'
+                  : 'no catalog permission on this instance matches this row'
+              }`
+            );
+          }
+          throw e;
+        }
+        if (resolved.boundBySlug) {
+          ctx.result.catalogRowsBoundBySlug += 1;
         }
         try {
           await this.projectPermissions.addProjectPermission(
@@ -228,7 +249,9 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
    * permission, or a generated one built from the Grant id alone.
    * `resourceKey` is the matching resource's exported key (recomputed here so a
    * single re-export call is enough — handlers don't share state via this path).
-   * The Grant id is preserved under `metadata.grantPermissionId`.
+   * The Grant id is preserved under `metadata.grantPermissionId`, a trace an import never
+   * stores. Only permissions with a live resource are listed (see
+   * `getProjectLinkedPermissionsForExport`), and that resource is always in the resources slice.
    */
   public async export(ctx: CdmExportContext): Promise<readonly PermissionCdmInput[]> {
     const tx = ctx.tx as Transaction | undefined;

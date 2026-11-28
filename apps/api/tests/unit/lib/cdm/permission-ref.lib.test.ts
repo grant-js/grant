@@ -52,6 +52,7 @@ describe('resolveSinglePermissionRef', () => {
     const out = await resolveSinglePermissionRef(
       importRepo as never,
       { permissionKey: 'pk1' },
+      'project-1',
       {} as never
     );
     expect(out).toBeNull();
@@ -61,7 +62,12 @@ describe('resolveSinglePermissionRef', () => {
   it('throws ValidationError when neither permissionKey nor slug+action is provided', async () => {
     const importRepo = { resolvePermission: vi.fn() };
     await expect(
-      resolveSinglePermissionRef(importRepo as never, { permissionId: 'abc' }, {} as never)
+      resolveSinglePermissionRef(
+        importRepo as never,
+        { permissionId: 'abc' },
+        'project-1',
+        {} as never
+      )
     ).rejects.toThrow(/must include resourceSlug \+ action, or permissionKey, or permissionId/);
   });
 
@@ -71,11 +77,16 @@ describe('resolveSinglePermissionRef', () => {
     const out = await resolveSinglePermissionRef(
       { resolvePermission } as never,
       { resourceSlug: 'documents', action: 'read' },
+      'project-1',
       { __tx: true } as never
     );
     expect(out).toBe(resolved);
     expect(resolvePermission).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceSlug: 'documents', action: 'read' }),
+      expect.objectContaining({
+        projectId: 'project-1',
+        resourceSlug: 'documents',
+        action: 'read',
+      }),
       { __tx: true }
     );
   });
@@ -86,9 +97,24 @@ describe('resolveSinglePermissionRef', () => {
       resolveSinglePermissionRef(
         { resolvePermission } as never,
         { resourceSlug: 'documents', action: 'read' },
+        'project-1',
         {} as never
       )
     ).rejects.toThrow(/Permission not found for documents:read/);
+  });
+
+  it('passes the condition of a ref on, so it is matched', async () => {
+    const resolvePermission = vi.fn().mockResolvedValue({ id: 'p1', resourceId: 'r1' });
+    await resolveSinglePermissionRef(
+      { resolvePermission } as never,
+      { resourceSlug: 'documents', action: 'read', condition: { a: 1 } },
+      'project-1',
+      {} as never
+    );
+    expect(resolvePermission).toHaveBeenCalledWith(
+      expect.objectContaining({ condition: { a: 1 } }),
+      expect.anything()
+    );
   });
 
   it('maps PERMISSION_AMBIGUOUS to a ValidationError prompting disambiguation', async () => {
@@ -97,6 +123,7 @@ describe('resolveSinglePermissionRef', () => {
       resolveSinglePermissionRef(
         { resolvePermission } as never,
         { resourceSlug: 'documents', action: 'read' },
+        'project-1',
         {} as never
       )
     ).rejects.toThrow(/Multiple permissions match documents:read/);
@@ -116,7 +143,12 @@ describe('resolveAllPermissionRefs', () => {
       { resourceSlug: 'Documents', action: 'READ' },
     ];
 
-    const out = await resolveAllPermissionRefs({ resolvePermission } as never, refs, {} as never);
+    const out = await resolveAllPermissionRefs(
+      { resolvePermission } as never,
+      refs,
+      'project-1',
+      {} as never
+    );
 
     expect(resolvePermission).toHaveBeenCalledTimes(1);
     expect(out.size).toBe(1);

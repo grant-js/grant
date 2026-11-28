@@ -51,6 +51,7 @@ export function ProjectSyncJobResultCard({ job }: ProjectSyncJobResultCardProps)
             ['usersCreated', result.usersCreated ?? 0],
             ['usersKeyedFromUnknownId', result.usersKeyedFromUnknownId ?? 0],
             ['usersSkippedLegacyExportEntry', result.usersSkippedLegacyExportEntry ?? 0],
+            ['catalogRowsBoundBySlug', result.catalogRowsBoundBySlug ?? 0],
             ['userRolesAssigned', result.userRolesAssigned],
             ['projectUserApiKeysCreated', result.projectUserApiKeysCreated],
             ['projectUserApiKeysUpdated', result.projectUserApiKeysUpdated ?? 0],

@@ -295,6 +295,46 @@ describe('ProjectExportService', () => {
     expect(keys.export).not.toHaveBeenCalled();
   });
 
+  it('a partial export also reads the handlers its sections reference, and keeps what they name', async () => {
+    const roleTemplate = stubHandler('roleTemplates', [
+      {
+        externalKey: 'r1',
+        name: 'R',
+        description: null,
+        permissionRefs: [{ permissionKey: 'p1' }],
+        tagKeys: ['t1'],
+        metadata: null,
+      },
+    ]);
+    const permission = stubHandler('permissions', [
+      { key: 'p1', resource: 'res1', action: 'read', name: 'P', tags: [], primaryTag: null },
+      { key: 'p2', resource: 'res2', action: 'read', name: 'Unused', tags: [], primaryTag: null },
+    ]);
+    const resource = stubHandler('resources', [
+      { key: 'res1', slug: 'one', name: 'One', actions: ['read'] },
+      { key: 'res2', slug: 'two', name: 'Two', actions: ['read'] },
+    ]);
+    const tag = stubHandler('tags', [
+      { key: 't1', name: 'T1', color: 'blue' },
+      { key: 't2', name: 'T2', color: 'red' },
+    ]);
+    const userAssignment = stubHandler('userAssignments', []);
+
+    const svc = buildService([roleTemplate, permission, resource, tag, userAssignment]);
+    const out = await svc.exportProjectCdm({
+      projectId,
+      scope,
+      version: 1,
+      sections: ['roles'],
+    });
+
+    expect(out.roles?.map((r) => r.key)).toEqual(['r1']);
+    expect(out.permissions?.map((p) => p.key)).toEqual(['p1']);
+    expect(out.resources?.map((r) => r.key)).toEqual(['res1']);
+    expect(out.tags?.map((t) => t.key)).toEqual(['t1']);
+    expect(userAssignment.export).not.toHaveBeenCalled();
+  });
+
   it('empty sections array exports all handlers', async () => {
     const roleTemplate = stubHandler('roleTemplates', []);
     const userAssignment = stubHandler('userAssignments', []);

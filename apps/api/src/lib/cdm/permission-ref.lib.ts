@@ -38,7 +38,8 @@ export function isPermissionKeyOnlyRef(ref: CdmPermissionRefSpec): boolean {
 }
 
 /**
- * Resolve a single permission ref via the import repository, mapping repository
+ * Resolve a single permission ref via the import repository, limited to the catalog rows and
+ * the rows of `projectId` (see `resolvePermission`), mapping repository
  * error codes to Grant's domain exceptions so the orchestrator can surface
  * actionable validation errors to the caller.
  *
@@ -50,6 +51,7 @@ export function isPermissionKeyOnlyRef(ref: CdmPermissionRefSpec): boolean {
 export async function resolveSinglePermissionRef(
   importRepo: ProjectImportRepository,
   ref: CdmPermissionRefSpec,
+  projectId: string,
   tx: Transaction
 ): Promise<ResolvedCdmPermission | null> {
   if (isPermissionKeyOnlyRef(ref)) {
@@ -65,6 +67,7 @@ export async function resolveSinglePermissionRef(
   try {
     return await importRepo.resolvePermission(
       {
+        projectId,
         resourceSlug: slug,
         action,
         permissionId: ref.permissionId ?? null,
@@ -78,9 +81,6 @@ export async function resolveSinglePermissionRef(
       throw new NotFoundError(
         `Permission not found for ${slug}:${action}${ref.permissionId ? ` (id ${ref.permissionId})` : ''}`
       );
-    }
-    if (msg === 'PERMISSION_REF_MISMATCH') {
-      throw new ValidationError('permissionId does not match resourceSlug/action');
     }
     if (msg === 'PERMISSION_CONDITION_MISMATCH') {
       throw new ValidationError(`No permission matches ${slug}:${action} with the given condition`);
@@ -105,13 +105,14 @@ export async function resolveSinglePermissionRef(
 export async function resolveAllPermissionRefs(
   importRepo: ProjectImportRepository,
   refs: readonly CdmPermissionRefSpec[],
+  projectId: string,
   tx: Transaction
 ): Promise<Map<string, ResolvedCdmPermission>> {
   const resolved = new Map<string, ResolvedCdmPermission>();
   for (const ref of refs) {
     const key = refDedupKey(ref);
     if (resolved.has(key)) continue;
-    const r = await resolveSinglePermissionRef(importRepo, ref, tx);
+    const r = await resolveSinglePermissionRef(importRepo, ref, projectId, tx);
     if (r) resolved.set(key, r);
   }
   return resolved;

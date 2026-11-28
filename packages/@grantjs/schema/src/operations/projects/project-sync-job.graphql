@@ -33,6 +33,7 @@ query ProjectSyncJob($id: ID!, $scope: Scope!, $jobId: ID!) {
       usersSkippedTombstoned
       usersKeyedFromUnknownId
       usersSkippedLegacyExportEntry
+      catalogRowsBoundBySlug
       usersRenamed
       projectDisplayNamesUpdated
       rolesUpdated

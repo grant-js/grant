@@ -23,7 +23,13 @@
  *      all use the same key, so their assignments resolve on re-import.
  */
 import type { CdmExportContext, ICdmEntityHandler } from '@grantjs/core';
-import { CdmModeStrategy, type Scope, type SyncProjectResult, Tenant } from '@grantjs/schema';
+import {
+  type CdmExportSection,
+  CdmModeStrategy,
+  type Scope,
+  type SyncProjectResult,
+  Tenant,
+} from '@grantjs/schema';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CDM_IMPORT_METADATA_KEY } from '@/constants/cdm-import.constants';
@@ -41,6 +47,7 @@ import {
   parseCdmDocument,
   validateSyncInput,
 } from '@/lib/cdm/cdm-document.schemas';
+import { restrictCdmExportToSections } from '@/lib/cdm/cdm-export-closure.lib';
 import { ProjectUserApiKeyCdmEntity } from '@/lib/cdm/entities/project-user-api-key.cdm-entity';
 import { UserProvisionCdmEntity } from '@/lib/cdm/entities/user-provision.cdm-entity';
 
@@ -48,6 +55,9 @@ import { UserProvisionCdmEntity } from '@/lib/cdm/entities/user-provision.cdm-en
 const importRepoWithoutMatches = {
   listCdmKeyedRows: vi.fn().mockResolvedValue([]),
   listUnmarkedProjectRows: vi.fn().mockResolvedValue([]),
+  // Catalog snapshot rows bind by slug when their Grant id names nothing; this document has none.
+  listCatalogResourcesBySlug: vi.fn().mockResolvedValue([]),
+  resolvePermission: vi.fn(),
 };
 
 const projectAId = 'aaaa0000-0000-4000-8000-000000000001';
@@ -552,6 +562,23 @@ describe('CDM round-trip integration', () => {
     for (const f of opaqueKeyFields) {
       expect(f, `field "${f}" must not be a UUID`).not.toMatch(UUID_RE);
     }
+  });
+
+  it('a roles-only partial export carries what its roles reference and imports into project B', async () => {
+    const doc = await exportProjectA(buildHandlers(buildExportRepoForProjectA()));
+    const partial = restrictCdmExportToSections(doc, new Set<CdmExportSection>(['roles']));
+
+    expect(partial.users).toEqual([]);
+    expect(partial.roles.map((r) => r.key)).toEqual(doc.roles.map((r) => r.key));
+    expect(partial.permissions?.map((p) => p.key)).toEqual([doc.permissions?.[0].key]);
+    expect(partial.resources?.map((r) => r.key)).toEqual([doc.resources?.[0].key]);
+    expect(partial.tags?.map((t) => t.key)).toEqual([doc.tags?.[0].key]);
+
+    const parsed = parseCdmDocument(JSON.parse(JSON.stringify({ ...doc, ...partial })));
+    validateSyncInput(parsed, { redactUserKeys: true });
+    const { result } = await importIntoProjectB(parsed as unknown as CdmDocumentInput);
+    expect(result.rolesCreated).toBe(1);
+    expect(result.permissionsCreated).toBe(1);
   });
 
   it('exporter is deterministic: re-exporting the same project A data produces an identical document', async () => {

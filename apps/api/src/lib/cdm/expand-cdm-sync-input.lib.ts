@@ -8,6 +8,10 @@ import type {
 } from '@grantjs/schema';
 import { CdmFindBy } from '@grantjs/schema';
 
+import {
+  isCdmCatalogSnapshotMetadata,
+  stripCdmExportTraces,
+} from '@/constants/cdm-import.constants';
 import { ValidationError } from '@/lib/errors';
 import { readCdmInputSearchable } from '@/lib/search-document.lib';
 
@@ -57,7 +61,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
   for (const p of input.permissions ?? []) {
     const key = p.key?.trim() ?? '';
     if (key === '') continue;
-    permissionByKey.set(key, { ...p });
+    permissionByKey.set(key, { ...p, metadata: stripPersistedTraces(p.metadata) });
   }
   const groupByKey = new Map((input.groups ?? []).map((g) => [g.key, g]));
 
@@ -111,7 +115,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
       name: role.name,
       description: role.description ?? null,
       permissionRefs,
-      metadata: role.metadata ?? null,
+      metadata: stripCdmExportTraces(role.metadata ?? null),
       searchable: readCdmInputSearchable(role.searchable),
       tagKeys: role.tags ?? [],
       primaryRoleTagKey: role.primaryTag ?? null,
@@ -137,7 +141,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
         name: u.name,
         documentIndex,
         grantUserId: !isEmail ? (resolver.grantUserId ?? null) : null,
-        metadata: u.metadata ?? null,
+        metadata: stripCdmExportTraces(u.metadata ?? null),
         searchable: readCdmInputSearchable(u.searchable),
         password: u.password ? { algorithm: u.password.algorithm, hash: u.password.hash } : null,
       });
@@ -183,7 +187,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
       directPermissionRefs,
       tagKeys: u.tags ?? [],
       primaryUserTagKey: u.primaryTag ?? null,
-      metadata: u.metadata ?? null,
+      metadata: stripCdmExportTraces(u.metadata ?? null),
       searchable: readCdmInputSearchable(u.searchable),
     });
 
@@ -197,7 +201,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
         name: apiKey.name ?? null,
         description: apiKey.description ?? null,
         expiresAt: apiKey.expiresAt ?? null,
-        metadata: apiKey.metadata ?? null,
+        metadata: stripCdmExportTraces(apiKey.metadata ?? null),
       });
     }
   }
@@ -205,6 +209,7 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
   const resources: ResourceCdmInput[] = (input.resources ?? []).map((r) => ({
     ...r,
     slug: r.slug ?? slugify(r.name),
+    metadata: stripPersistedTraces(r.metadata),
   }));
 
   const permissions: PermissionCdmInput[] = Array.from(permissionByKey.values()).map((p) => ({
@@ -214,7 +219,10 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
     metadata: typeof p.metadata === 'object' && p.metadata != null ? p.metadata : {},
   }));
 
-  const tags: TagCdmInput[] = (input.tags ?? []).map((t) => ({ ...t }));
+  const tags: TagCdmInput[] = (input.tags ?? []).map((t) => ({
+    ...t,
+    metadata: stripCdmExportTraces(t.metadata),
+  }));
 
   return {
     version,
@@ -223,13 +231,22 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
     resources,
     permissions,
     tags,
-    groups: input.groups ?? [],
+    groups: (input.groups ?? []).map((g) => ({ ...g, metadata: stripCdmExportTraces(g.metadata) })),
     roleTemplates,
     provisionedUsers,
     userAssignments,
     projectUserApiKeys,
     warnings,
   };
+}
+
+/**
+ * Resource and permission metadata, without the export traces unless the row is a catalog
+ * snapshot: those rows are bound, never written, and their binding reads `grantResourceId` /
+ * `grantPermissionId` from here.
+ */
+function stripPersistedTraces<T>(metadata: T): T {
+  return isCdmCatalogSnapshotMetadata(metadata) ? metadata : stripCdmExportTraces(metadata);
 }
 
 function slugify(name: string): string {

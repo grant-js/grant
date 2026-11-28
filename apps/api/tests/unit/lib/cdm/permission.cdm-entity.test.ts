@@ -42,6 +42,7 @@ function baseResult(): SyncProjectResult {
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
     usersSkippedLegacyExportEntry: 0,
+    catalogRowsBoundBySlug: 0,
     rolesUpdated: 0,
     groupsUpdated: 0,
     tagsUpdated: 0,
@@ -297,6 +298,108 @@ describe('PermissionCdmEntity', () => {
     expect(produced.permissionIds.get('pk1')).toBe(catalogPermissionId);
     expect(result.permissionsCreated).toBe(0);
     expect(result.projectPermissionsLinked).toBe(1);
+  });
+
+  describe('catalog snapshot row from another instance', () => {
+    const resourceId = '50000000-0000-4000-8000-000000000099';
+    const catalogPermissionId = '50000000-0000-4000-8000-0000000000aa';
+    const foreignId = '50000000-0000-4000-8000-0000000000ff';
+    const apply = async (
+      resolvePermission: ReturnType<typeof vi.fn>,
+      rows: Array<{ action?: string; condition?: unknown }> = [{}]
+    ) => {
+      const addProjectPermission = vi.fn().mockResolvedValue(undefined);
+      const { handler } = buildHandler({
+        importRepo: {
+          listCdmPermissionIdsForProject: vi.fn().mockResolvedValue([]),
+          bulkSoftDeleteCdmPermissions: vi.fn().mockResolvedValue(undefined),
+          resolvePermission,
+        },
+        permissions: { createPermission: vi.fn() },
+        projectPermissions: { addProjectPermission },
+        resources: {
+          getResourceById: vi.fn().mockResolvedValue({ id: resourceId, slug: 'documents' }),
+        },
+      });
+      const result = baseResult();
+      const produced = buildProduced({ resourceIds: new Map([['rk1', resourceId]]) });
+      const ctx = {
+        projectId,
+        scope,
+        tx: { __tx: true },
+        lookupResolvedRef: () => ({}),
+        result,
+        produced,
+        documentGroupsByKey: new Map(),
+        assignmentUserIds: new Set<string>(),
+        skippedUserKeys: new Set<string>(),
+      } as unknown as CdmApplyContext;
+      const outcome = await handler
+        .apply(
+          ctx,
+          rows.map((r, i) => ({
+            key: `pk${i}`,
+            resource: 'rk1',
+            action: r.action ?? 'read',
+            name: 'Documents:read',
+            condition: r.condition as never,
+            metadata: { grantPermissionId: foreignId, [CDM_EXPORT_CATALOG_SNAPSHOT_KEY]: true },
+          }))
+        )
+        .then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+      return { outcome, result, produced, addProjectPermission };
+    };
+
+    it('asks for a catalog row of this project scope, and counts a slug binding', async () => {
+      const resolvePermission = vi
+        .fn()
+        .mockResolvedValue({ id: catalogPermissionId, resourceId, boundBySlug: true });
+      const { outcome, result, produced } = await apply(resolvePermission, [
+        { condition: { a: 1 } },
+      ]);
+      expect(outcome).toBeNull();
+      expect(resolvePermission).toHaveBeenCalledWith(
+        {
+          projectId,
+          resourceSlug: 'documents',
+          action: 'read',
+          permissionId: foreignId,
+          condition: { a: 1 },
+          catalogOnly: true,
+        },
+        expect.anything()
+      );
+      expect(produced.permissionIds.get('pk0')).toBe(catalogPermissionId);
+      expect(result.catalogRowsBoundBySlug).toBe(1);
+    });
+
+    it('does not count a row the Grant id binds', async () => {
+      const resolvePermission = vi
+        .fn()
+        .mockResolvedValue({ id: catalogPermissionId, resourceId, boundBySlug: false });
+      const { result } = await apply(resolvePermission);
+      expect(result.catalogRowsBoundBySlug).toBe(0);
+    });
+
+    it.each([
+      ['PERMISSION_NOT_FOUND', 'no catalog permission on this instance matches this row'],
+      ['PERMISSION_CONDITION_MISMATCH', 'no catalog permission on this instance matches this row'],
+      [
+        'PERMISSION_AMBIGUOUS',
+        'more than one catalog permission on this instance matches this row',
+      ],
+    ])('refuses on %s, naming the position only', async (code, text) => {
+      const resolvePermission = vi
+        .fn()
+        .mockResolvedValueOnce({ id: catalogPermissionId, resourceId, boundBySlug: false })
+        .mockRejectedValue(new Error(code));
+      const { outcome } = await apply(resolvePermission, [{}, { action: 'secret-action' }]);
+      expect(outcome?.message).toBe(`permissions[1]: ${text}`);
+      expect(outcome?.message).not.toContain('secret-action');
+    });
   });
 
   it('apply catalog snapshot treats duplicate project_permission as idempotent', async () => {

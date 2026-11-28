@@ -437,7 +437,7 @@ export const exportProjectPermissionsQuerySchema = z.object({
     })
     .openapi({
       description:
-        'CDM slices to include (repeat `sections` query param or comma-separated). Omit or empty = full export.',
+        'CDM slices to include (repeat `sections` query param or comma-separated). Omit or empty = full export. A partial export is self-contained: it also carries the entries the selected sections reference (a roles export lists the permissions, resources, groups and tags its roles use), so it imports into an empty project.',
       example: 'roles,users',
     }),
   /**
@@ -521,6 +521,10 @@ const syncProjectResultSchema = z.object({
   usersSkippedLegacyExportEntry: z.number().openapi({
     description:
       'Document users skipped because they are bare duplicate entries written by Grant 1.32.0 and earlier (generated cdm-user- key, metadata.grantUserId, no roles, groups, permissions, API keys or password). No user, marker or membership is written for them.',
+  }),
+  catalogRowsBoundBySlug: z.number().openapi({
+    description:
+      'Catalog snapshot rows (resources and permissions) bound by slug (and action and condition, for a permission) because their Grant id names nothing on this instance, as when the document comes from another instance. Nothing is created for them.',
   }),
   usersRenamed: z.number().openapi({
     deprecated: true,

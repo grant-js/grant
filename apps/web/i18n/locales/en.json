@@ -4937,6 +4937,7 @@
         "usersCreated": "Grant users created (CDM provision)",
         "usersKeyedFromUnknownId": "Users imported as keyed users (unknown user ID)",
         "usersSkippedLegacyExportEntry": "Users skipped (entry from an older export)",
+        "catalogRowsBoundBySlug": "Catalog rows bound by slug (ID unknown on this instance)",
         "userRolesAssigned": "User roles assigned",
         "projectUserApiKeysCreated": "User API keys created",
         "projectUserApiKeysUpdated": "User API keys updated",
