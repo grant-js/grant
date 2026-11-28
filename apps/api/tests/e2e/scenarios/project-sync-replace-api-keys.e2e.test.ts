@@ -220,8 +220,15 @@ describe('Project sync – replace unchanged API keys', () => {
     );
     expect(mergeAgain.status).toBe(202);
     const mergeJob = await resolveJob(owner.authHeader, projectId, scope, mergeAgain.job);
-    expect(mergeJob.result?.projectUserApiKeysCreated).toBe(2);
-    expect(await listCdmKeys(projectId)).toHaveLength(4);
+    // A merge matches a key by its import key instead of creating a second one: `bot-a` keeps
+    // its secret; `bot-b` holds SECRET_B2 since the rotation above, so SECRET_B rotates it back.
+    expect(mergeJob.result).toMatchObject({
+      projectUserApiKeysCreated: 0,
+      projectUserApiKeysUnchanged: 1,
+      projectUserApiKeysRotated: 1,
+      projectUserApiKeysDeleted: 0,
+    });
+    expect((await listCdmKeys(projectId)).map((row) => row.api_key_id)).toEqual(idsAfterCreate);
   });
 
   it('a replace that keeps a key with no plaintext fingerprint fills it, without rotating or re-hashing', async () => {
