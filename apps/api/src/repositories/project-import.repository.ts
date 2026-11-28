@@ -24,6 +24,7 @@ import {
   userGroups,
   userPermissions,
   userRoles,
+  users,
   userTags,
 } from '@grantjs/database';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -40,6 +41,8 @@ export type ResolvedCdmPermission = {
   id: string;
   resourceId: string | null;
 };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Read-side helpers for CDM import (resolve refs, find prior import entities). */
 export class ProjectImportRepository {
@@ -256,6 +259,32 @@ export class ProjectImportRepository {
       );
     }
     return JSON.stringify(stored ?? null) === JSON.stringify(requested);
+  }
+
+  /**
+   * Which of these user ids exist on this instance, in one query. Reads `id` and `deleted_at`
+   * only. An id that is not a UUID cannot name a row, so it is left out of the query and
+   * comes back in neither set (the same as an id with no row).
+   */
+  public async classifyUserIds(
+    ids: readonly string[],
+    transaction?: Transaction
+  ): Promise<{ live: Set<string>; softDeleted: Set<string> }> {
+    const db = transaction ?? this.db;
+    const live = new Set<string>();
+    const softDeleted = new Set<string>();
+    const uuids = [...new Set(ids.map((i) => i.toLowerCase()))].filter((i) => UUID_PATTERN.test(i));
+    if (uuids.length === 0) {
+      return { live, softDeleted };
+    }
+    const rows = await db
+      .select({ id: users.id, deletedAt: users.deletedAt })
+      .from(users)
+      .where(inArray(users.id, uuids));
+    for (const row of rows) {
+      (row.deletedAt == null ? live : softDeleted).add(row.id.toLowerCase());
+    }
+    return { live, softDeleted };
   }
 
   /**

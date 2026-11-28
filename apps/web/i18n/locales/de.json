@@ -4617,6 +4617,7 @@
         },
         "projectUsersEnsured": "Projektnutzer sichergestellt",
         "usersCreated": "Grant-Benutzer angelegt (CDM-Provision)",
+        "usersKeyedFromUnknownId": "Als Schlüssel-Benutzer importiert (unbekannte Benutzer-ID)",
         "userRolesAssigned": "Nutzerrollen zugewiesen",
         "projectUserApiKeysCreated": "Benutzer-API-Schlüssel erstellt",
         "projectUserApiKeysSkippedNoSecret": "Benutzer-API-Schlüssel übersprungen (kein Geheimnis)"

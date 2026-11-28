@@ -60,6 +60,7 @@ function compactResultSummary(result: SyncProjectResult): Record<string, unknown
     passwordsUnchanged: result.passwordsUnchanged,
     passwordsSkippedExisting: result.passwordsSkippedExisting,
     usersSkippedTombstoned: result.usersSkippedTombstoned,
+    usersKeyedFromUnknownId: result.usersKeyedFromUnknownId,
     usersRenamed: result.usersRenamed,
     projectDisplayNamesUpdated: result.projectDisplayNamesUpdated,
     warningsCount: Array.isArray(result.warnings) ? result.warnings.length : 0,

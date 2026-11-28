@@ -147,6 +147,17 @@ is never blocked. A skipped key is put on `ctx.skippedUserKeys` and counted in
 `usersSkippedTombstoned`; the assignment, API-key and password steps drop it without error.
 Nothing in this path logs, returns or embeds a key: positions and counts only.
 
+## Unknown `findBy: id` users
+
+An export names a user without the project's marker by Grant user id. `ProjectImportService.keyUnknownUserIds`
+runs once before `expandCdmSyncInput`: one `ProjectImportRepository.classifyUserIds` query (columns `id` and
+`deleted_at` only) sorts the document's `findBy: id` values. A live id is left alone. An id with no row is
+rewritten to `findBy: key` under the same value on a **copy** of the input (the caller's object is never
+mutated), so the keyed path in `UserProvisionCdmEntity` creates the user once and finds it again through its
+marker; `usersKeyedFromUnknownId` counts these and one aggregated warning reports the count. A soft-deleted id,
+or an unknown id that a `findBy: key` entry shares by value, is a `ValidationError` naming the position only.
+Nothing here logs or returns an id.
+
 ## Project display names
 
 `UserProvisionCdmEntity` records the trimmed `name` of every provisioned user (created, reused or

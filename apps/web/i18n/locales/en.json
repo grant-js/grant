@@ -4930,6 +4930,7 @@
         },
         "projectUsersEnsured": "Project users ensured",
         "usersCreated": "Grant users created (CDM provision)",
+        "usersKeyedFromUnknownId": "Users imported as keyed users (unknown user ID)",
         "userRolesAssigned": "User roles assigned",
         "projectUserApiKeysCreated": "User API keys created",
         "projectUserApiKeysSkippedNoSecret": "User API keys skipped (no secret)"

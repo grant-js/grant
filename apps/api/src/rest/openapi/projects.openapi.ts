@@ -356,6 +356,14 @@ credential or API key for it; \`usersSkippedTombstoned\` counts these users. A d
 resolves to a live identity is never blocked. Tombstones need \`CDM_API_KEY_FINGERPRINT_HMAC_SECRET\`
 and are never removed by Grant.
 
+### Users named by an id this instance does not have
+
+An export names a user without this project's import marker by Grant user id (\`findBy: id\`). On
+another instance that id exists nowhere, so the import creates the user as a keyed user under the
+same value instead: created once, reused by later imports of the same document, with no address.
+\`usersKeyedFromUnknownId\` counts these users and one warning reports the count. An id that belongs
+to a deleted user refuses the whole import before anything is written.
+
 ### Project user API keys (\`projectUserApiKeys\`)
 
 Optional array of per-member API keys. **Import:** a key with a plaintext \`clientSecret\`

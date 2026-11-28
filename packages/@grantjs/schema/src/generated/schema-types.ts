@@ -4047,6 +4047,11 @@ export type SyncProjectResult = {
   userTagsLinked: Scalars['Int']['output'];
   usersCreated: Scalars['Int']['output'];
   /**
+   * Document users that named a Grant user id (`findBy: id`) no user on this instance has, imported
+   * instead as keyed users under the same value: created by the first import, reused by later ones.
+   */
+  usersKeyedFromUnknownId: Scalars['Int']['output'];
+  /**
    * Always 0. An import no longer changes a user's global name: it seeds the name only when it
    * creates the user, and the document's name goes to the project display name
    * (`projectDisplayNamesUpdated`).
