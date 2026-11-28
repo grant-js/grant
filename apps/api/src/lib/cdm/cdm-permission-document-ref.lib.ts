@@ -12,7 +12,7 @@ import { refDedupKey } from './permission-ref.lib';
  * An action is a normalized slug, so it never contains `?`, and a reference without the
  * separator is the form every earlier document uses: it parses as before.
  */
-export const CDM_PERMISSION_REF_CONDITION_SEPARATOR = '?condition=' as const;
+const CDM_PERMISSION_REF_CONDITION_SEPARATOR = '?condition=' as const;
 
 /** A condition as the reference carries it: a non-empty JSON object (`{}` and null mean none). */
 function readReferenceCondition(condition: unknown): Record<string, unknown> | null {
