@@ -211,12 +211,9 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
 
   const permissions: PermissionCdmInput[] = Array.from(permissionByKey.values()).map((p) => ({
     ...p,
-    metadata: {
-      ...(typeof p.metadata === 'object' && p.metadata != null ? p.metadata : {}),
-      groups: p.groups ?? [],
-      tags: p.tags ?? [],
-      primaryTag: p.primaryTag ?? null,
-    },
+    // `groups`, `tags` and `primaryTag` stay on the entry (the pivots are written from them);
+    // they are not copied into the metadata, where they would go stale once a pivot changes.
+    metadata: typeof p.metadata === 'object' && p.metadata != null ? p.metadata : {},
   }));
 
   const tags: TagCdmInput[] = (input.tags ?? []).map((t) => ({ ...t }));

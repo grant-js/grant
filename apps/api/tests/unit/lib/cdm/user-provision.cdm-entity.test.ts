@@ -842,3 +842,55 @@ describe('UserProvisionCdmEntity records the document name for the project displ
     ).not.toThrow();
   });
 });
+
+describe('UserProvisionCdmEntity export key (one key per user)', () => {
+  const otherProjectId = '10000000-0000-4000-8000-0000000000ff';
+  const marker = (key: string, forProject = projectId) => ({
+    cdmImport: { projectId: forProject, kind: 'user', externalKey: key },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('exports under the importer key and carries the Grant user id for the assembler', async () => {
+    exportRepo.getProjectCdmProvisionedUsers.mockResolvedValue([
+      { userId: 'u1', name: 'Ada', metadata: marker('ada-key'), membershipMetadata: {} },
+    ]);
+
+    const [row] = await createEntity().export({ projectId, tx } as never);
+
+    expect(row).toMatchObject({ externalKey: 'ada-key', userId: 'u1', findBy: 'key', name: 'Ada' });
+    expect(row.externalKey).not.toMatch(/^cdm-user-/);
+  });
+
+  it('prefers the key on this project membership row over the global marker', async () => {
+    exportRepo.getProjectCdmProvisionedUsers.mockResolvedValue([
+      {
+        userId: 'u1',
+        name: 'Ada',
+        metadata: marker('global-key'),
+        membershipMetadata: marker('membership-key'),
+      },
+    ]);
+
+    const [row] = await createEntity().export({ projectId, tx } as never);
+
+    expect(row.externalKey).toBe('membership-key');
+  });
+
+  it('ignores a marker written for another project and generates a key only then', async () => {
+    exportRepo.getProjectCdmProvisionedUsers.mockResolvedValue([
+      {
+        userId: 'u1',
+        name: 'Ada',
+        metadata: marker('foreign', otherProjectId),
+        membershipMetadata: {},
+      },
+    ]);
+
+    const [row] = await createEntity().export({ projectId, tx } as never);
+
+    expect(row.externalKey).toMatch(/^cdm-user-/);
+  });
+});

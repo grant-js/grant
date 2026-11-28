@@ -749,3 +749,41 @@ describe('expandCdmSyncInput password credentials', () => {
     expect(JSON.stringify(provisionedWithoutPassword)).not.toContain(hash);
   });
 });
+
+describe('expandCdmSyncInput permission metadata', () => {
+  it('does not copy groups, tags or primaryTag into permission metadata', () => {
+    const input: CdmDocumentInput = {
+      version: 1,
+      id: null,
+      mode,
+      roles: [],
+      users: [],
+      resources: [{ key: 'res', slug: 'res', name: 'Res', description: null, actions: ['read'] }],
+      permissions: [
+        {
+          key: 'perm',
+          resource: 'res',
+          action: 'read',
+          name: 'Read',
+          description: null,
+          condition: null,
+          groups: ['g1'],
+          tags: ['t1'],
+          primaryTag: 't1',
+          metadata: { note: 'kept' },
+        },
+      ],
+      groups: [{ key: 'g1', name: 'G1', permissions: ['perm'] }],
+      tags: [{ key: 't1', name: 'T1', color: 'blue' }],
+    } as never;
+
+    const expanded = expandCdmSyncInput(input);
+    const perm = expanded.permissions.find((p) => p.key === 'perm');
+
+    expect(perm?.metadata).toEqual({ note: 'kept' });
+    // The pivots are still written from the entry's own fields.
+    expect(perm?.tags).toEqual(['t1']);
+    expect(perm?.primaryTag).toBe('t1');
+    expect(perm?.groups).toEqual(['g1']);
+  });
+});

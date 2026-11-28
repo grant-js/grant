@@ -29,8 +29,9 @@ import {
   users,
   userTags,
 } from '@grantjs/database';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
+import { resolveCdmUserImporterKey } from '@/lib/cdm/cdm-export-key.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
 
 /**
@@ -148,7 +149,10 @@ export interface GroupPermissionExportRow {
 export interface ProjectCdmProvisionedUserRow {
   userId: string;
   name: string;
+  /** The global user's metadata (carries the creating import's marker). */
   metadata: Record<string, unknown>;
+  /** This project's membership row metadata, `{}` when the user is not a member. */
+  membershipMetadata: Record<string, unknown>;
 }
 
 /** Resource row projected for CDM export (catalog or CDM-owned). */
@@ -357,8 +361,15 @@ export class ProjectExportRepository {
         metadata: projectUsers.metadata,
       })
       .from(projectUsers)
-      .leftJoin(users, eq(users.id, projectUsers.userId))
-      .where(and(eq(projectUsers.projectId, projectId), isNull(projectUsers.deletedAt)));
+      .innerJoin(users, eq(users.id, projectUsers.userId))
+      .where(
+        and(
+          eq(projectUsers.projectId, projectId),
+          isNull(projectUsers.deletedAt),
+          // An export never names a deleted user: an import refuses their ids.
+          isNull(users.deletedAt)
+        )
+      );
 
     if (userRows.length === 0) return [];
 
@@ -510,11 +521,13 @@ export class ProjectExportRepository {
       })
       .from(projectUserApiKeys)
       .innerJoin(apiKeys, eq(apiKeys.id, projectUserApiKeys.apiKeyId))
+      .innerJoin(users, eq(users.id, projectUserApiKeys.userId))
       .where(
         and(
           eq(projectUserApiKeys.projectId, projectId),
           isNull(projectUserApiKeys.deletedAt),
           isNull(apiKeys.deletedAt),
+          isNull(users.deletedAt),
           eq(apiKeys.isRevoked, false)
         )
       );
@@ -814,6 +827,7 @@ export class ProjectExportRepository {
         userId: users.id,
         name: sql<string>`coalesce(${projectUsers.displayName}, ${users.name})`,
         metadata: users.metadata,
+        membershipMetadata: projectUsers.metadata,
       })
       .from(users)
       .leftJoin(
@@ -836,7 +850,60 @@ export class ProjectExportRepository {
       userId: r.userId,
       name: r.name,
       metadata: (r.metadata as Record<string, unknown>) ?? {},
+      membershipMetadata: (r.membershipMetadata as Record<string, unknown> | null) ?? {},
     }));
+  }
+
+  /**
+   * The importer's key for each live user an export may name in this project: Grant user id to
+   * key. Covers the project's live members (their membership marker, written for users matched
+   * by e-mail or `grantUserId` as well as created ones) and the live users the project's import
+   * created (global marker), see `resolveCdmUserImporterKey`. A user without an importer key
+   * is absent. Soft-deleted users are never returned.
+   */
+  public async getProjectUserImporterKeys(
+    projectId: string,
+    transaction?: Transaction
+  ): Promise<Map<string, string>> {
+    const dbInstance = transaction ?? this.db;
+    const rows = await dbInstance
+      .select({
+        userId: users.id,
+        metadata: users.metadata,
+        membershipMetadata: projectUsers.metadata,
+      })
+      .from(users)
+      .leftJoin(
+        projectUsers,
+        and(
+          eq(projectUsers.userId, users.id),
+          eq(projectUsers.projectId, projectId),
+          isNull(projectUsers.deletedAt)
+        )
+      )
+      .where(
+        and(
+          isNull(users.deletedAt),
+          or(
+            isNotNull(projectUsers.userId),
+            and(
+              sql`${users.metadata}->'cdmImport'->>'projectId' = ${projectId}`,
+              sql`${users.metadata}->'cdmImport'->>'kind' = 'user'`
+            )
+          )
+        )
+      );
+
+    const out = new Map<string, string>();
+    for (const r of rows) {
+      const key = resolveCdmUserImporterKey({
+        projectId,
+        membershipMetadata: r.membershipMetadata as Record<string, unknown> | null,
+        globalMetadata: r.metadata as Record<string, unknown> | null,
+      });
+      if (key != null) out.set(r.userId, key);
+    }
+    return out;
   }
 
   /**

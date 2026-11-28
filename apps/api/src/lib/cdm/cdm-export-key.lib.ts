@@ -48,3 +48,33 @@ export function cdmExportGroupKey(
 ): string {
   return resolveCdmExportExternalKey('group', groupId, name, metadata);
 }
+
+function readImporterUserKey(
+  metadata: Record<string, unknown> | null | undefined,
+  projectId: string
+) {
+  const marker = metadata?.[CDM_IMPORT_METADATA_KEY];
+  if (marker == null || typeof marker !== 'object' || Array.isArray(marker)) return null;
+  const m = marker as { projectId?: unknown; kind?: unknown; externalKey?: unknown };
+  if (m.kind !== 'user' || m.projectId !== projectId) return null;
+  const key = typeof m.externalKey === 'string' ? m.externalKey.trim() : '';
+  return key === '' ? null : key;
+}
+
+/**
+ * The importer's key for a user in this project, or null when the user has none. The one
+ * rule for every user an export names (assignments, API keys, provisioned users): the
+ * marker on this project's **membership row** first (written for users matched by email or
+ * `grantUserId`, and for created ones), then the global user's marker (written for users the
+ * import created). Both markers must be for `projectId` and `kind: 'user'`.
+ */
+export function resolveCdmUserImporterKey(params: {
+  projectId: string;
+  membershipMetadata?: Record<string, unknown> | null;
+  globalMetadata?: Record<string, unknown> | null;
+}): string | null {
+  return (
+    readImporterUserKey(params.membershipMetadata, params.projectId) ??
+    readImporterUserKey(params.globalMetadata, params.projectId)
+  );
+}

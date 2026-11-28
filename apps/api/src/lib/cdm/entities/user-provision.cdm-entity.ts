@@ -25,6 +25,7 @@ import { DEFAULT_USER_NAME, signUpNameFromEmail } from '@/lib/sign-up-name.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 
+import { resolveCdmUserImporterKey } from '../cdm-export-key.lib';
 import {
   CDM_TOMBSTONE_KIND_USER,
   decideUserCreation,
@@ -473,8 +474,18 @@ export class UserProvisionCdmEntity implements ICdmEntityHandler<
         ...(cdmSource ?? {}),
         grantUserId: r.userId,
       };
+      // The one key rule of every user an export names (`resolveCdmUserImporterKey`): the
+      // importer's key, a generated one only when there is none. The assignment and API-key
+      // exports resolve it the same way, and the assembler tells a user already exported
+      // with its roles by `userId`.
+      const importerKey = resolveCdmUserImporterKey({
+        projectId: ctx.projectId,
+        membershipMetadata: r.membershipMetadata,
+        globalMetadata: r.metadata,
+      });
       return {
-        externalKey: buildExternalKey('user', r.userId, r.name),
+        externalKey: importerKey ?? buildExternalKey('user', r.userId, r.name),
+        userId: r.userId,
         findBy: 'key',
         name: r.name,
         metadata,

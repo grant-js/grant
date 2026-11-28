@@ -53,6 +53,11 @@ export interface CdmRoleTemplateInternal {
 export interface CdmUserAssignmentInternal {
   userId?: string | null;
   userKey?: string | null;
+  /**
+   * Export-only: the Grant user behind this assignment, whether it is exported by key or by id.
+   * The assembler uses it to tell that a provisioned user is already exported with its roles.
+   */
+  exportUserId?: string;
   /** Export-only: this project's name for the person (`display_name`, else the global name). */
   name?: string | null;
   roleTemplateKeys?: string[];
@@ -91,6 +96,8 @@ export interface CdmProjectUserApiKeyInternal {
 
 export interface CdmUserProvisionInternal {
   externalKey: string;
+  /** Export-only: the Grant user, so the assembler can drop one already exported as an assignment. */
+  userId?: string;
   findBy: 'key' | 'email';
   name: string;
   metadata?: Record<string, unknown> | null;

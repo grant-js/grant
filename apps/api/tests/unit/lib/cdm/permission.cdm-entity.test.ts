@@ -435,6 +435,51 @@ describe('PermissionCdmEntity', () => {
     expect(out[0].key).not.toBe(permissionId);
   });
 
+  it('export strips groups, tags and primaryTag copies an earlier import left in cdmSource', async () => {
+    const resourceId = '60000000-0000-4000-8000-0000000000aa';
+    const permissionId = '60000000-0000-4000-8000-0000000000bb';
+    const { handler } = buildHandler({
+      exportRepo: {
+        getProjectLinkedResourcesForExport: vi.fn().mockResolvedValue([
+          {
+            resourceId,
+            slug: 'documents',
+            name: 'Documents',
+            description: null,
+            actions: ['read'],
+            metadata: {},
+          },
+        ]),
+        getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([
+          {
+            permissionId,
+            resourceId,
+            resourceSlug: 'documents',
+            action: 'read',
+            name: 'Documents:read',
+            description: null,
+            condition: null,
+            metadata: {
+              [CDM_IMPORT_METADATA_KEY]: { projectId, kind: 'permission', externalKey: 'orig' },
+              [CDM_SOURCE_METADATA_KEY]: {
+                legacy: 'L1',
+                groups: ['stale-group'],
+                tags: ['stale-tag'],
+                primaryTag: 'stale-tag',
+              },
+            },
+          },
+        ]),
+        getProjectPermissionTagsForExport: vi.fn().mockResolvedValue([]),
+      },
+    });
+
+    const out = await handler.export({ projectId, scope });
+
+    expect(out[0].metadata).toEqual({ legacy: 'L1', grantPermissionId: permissionId });
+    expect(out[0]).not.toHaveProperty('tags');
+  });
+
   it('export adds catalog snapshot flag for non-CDM permission rows', async () => {
     const resourceId = '60000000-0000-4000-8000-0000000000aa';
     const permissionId = '60000000-0000-4000-8000-0000000000bb';

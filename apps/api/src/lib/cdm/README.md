@@ -190,6 +190,41 @@ the name is blank), so a user rewritten from an unknown `findBy: id` gets the pe
 Synthetic per-user roles are **not** generated. Legacy `synthetic:role:user:*` keys in
 `users.roles` are stripped during expand with a warning on the import result.
 
+## One user key in an export
+
+`resolveCdmUserImporterKey` (`cdm-export-key.lib.ts`) is the single rule for the key of a user an
+export names: the `cdmImport` marker (`kind: 'user'`, this project) on the **membership row**
+first, then the global user's. `ProjectExportRepository.getProjectUserImporterKeys` applies it to
+every live member and every live user the project's import created; the assignment and API-key
+exports read that map, and the provisioned-user export applies the same function to its rows
+(`getProjectCdmProvisionedUsers` returns both metadata objects), falling back to a generated
+`buildExternalKey('user', …)` only when no importer key exists. A user matched by e-mail or
+`grantUserId` has only the membership marker, so without it the export wrote `findBy: id`.
+
+Provisioned rows carry `userId` and assignments carry `exportUserId` (export-only). The assembler
+drops a provisioned user whose id an assignment already exports, **by id, not by key**: an
+assignment is keyed or by id, so the key never identified the same user on both sides, and a
+bare duplicate then re-imported as a new user every cycle. Every export read of users
+(`getProjectUsersWithRoleIds`, `getProjectUserApiKeysForCdmExport`, `getProjectUserImporterKeys`,
+`getProjectCdmProvisionedUsers`) excludes `users.deleted_at IS NOT NULL`: import refuses a deleted id.
+
+## Permission metadata
+
+`expandCdmSyncInput` does not copy a permission's `groups`, `tags` or `primaryTag` into
+`metadata`; the pivots are their only source. `assembleExportedSyncProjectInput` no longer
+reads them back from metadata, and `PermissionCdmEntity.export` strips the three fields from
+`cdmSource`, so rows written by earlier imports export clean. (Resources still fall back to
+`metadata.tags` / `primaryTag` in the assembler; they were never written there by an import.)
+
+## Round-trip test
+
+`tests/integration/cdm-round-trip.postgres.integration.test.ts` (needs `GRANT_TEST_DATABASE_URL`)
+seeds a project from `fullCoverageCdm` (`tests/helpers/cdm-sync-fixtures.ts`), exports, imports
+into an empty project, exports, imports again and exports, then compares with
+`normaliseCdmExport` (`tests/helpers/cdm-round-trip-normalise.ts`). A defect a later slice fixes is an
+`it.fails('[En] ...')` case; flip it to `it` in that slice. The mocked
+`cdm-round-trip.integration.test.ts` feeds the real `UserProvisionCdmEntity.export` into the assembler.
+
 ## Export sections
 
 REST `sections=` uses `CDM_EXPORT_SECTIONS` from `@grantjs/schema`. Partial export
