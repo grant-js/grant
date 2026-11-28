@@ -1092,6 +1092,72 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     });
   });
 
+  describe('E3b: exports from Grant 1.32 and earlier', () => {
+    /** The document of an export from 1.32.0: every user also listed as a bare generated duplicate. */
+    function withLegacyDuplicates(document: CdmDocumentInput): {
+      document: CdmDocumentInput;
+      legacyCount: number;
+    } {
+      const legacy = document.users.map((u, i) => ({
+        key: {
+          value: buildExternalKey('user', `legacy-${tag}-${i}`, u.name),
+          findBy: CdmFindBy.Key,
+        },
+        name: u.name,
+        roles: [],
+        groups: [],
+        permissions: [],
+        tags: [],
+        primaryTag: null,
+        apiKeys: [],
+        metadata: { grantUserId: crypto.randomUUID() },
+      })) as unknown as CdmDocumentInput['users'];
+      return {
+        document: { ...document, users: [...document.users, ...legacy] },
+        legacyCount: legacy.length,
+      };
+    }
+
+    it('skips the legacy entries: no extra users, one counted warning, a second import is a no-op', async () => {
+      const base = asReplaceImport(e1);
+      const { document, legacyCount } = withLegacyDuplicates(base);
+      expect(legacyCount).toBe(base.users.length);
+
+      const plain = await createProject('legacy-plain');
+      const plainResult = await importInto(plain, base);
+      const plainUsers = await usersImportedBy(plain);
+
+      const legacyProject = await createProject('legacy-dups');
+      const first = await importInto(legacyProject, document);
+
+      expect(first.usersSkippedLegacyExportEntry).toBe(legacyCount);
+      expect(first.usersCreated).toBe(plainResult.usersCreated);
+      expect(await usersImportedBy(legacyProject)).toEqual(plainUsers);
+      const aggregated = first.warnings.filter((w) => w.includes('older export'));
+      expect(aggregated).toEqual([
+        `users: ${legacyCount} entries from an older export (generated key, no assignments) were skipped`,
+      ]);
+      // Only what the document's real entries cause: no warning per legacy entry.
+      expect(first.warnings.filter((w) => w.includes('roleTemplateKeys'))).toHaveLength(
+        plainResult.warnings.filter((w) => w.includes('roleTemplateKeys')).length
+      );
+      expect(first.warnings).toHaveLength(plainResult.warnings.length + 1);
+      expect(first.warnings.join('\n')).not.toMatch(/cdm-user-/);
+
+      const second = await importInto(legacyProject, document);
+      expect(second.usersCreated).toBe(0);
+      expect(second.usersSkippedLegacyExportEntry).toBe(legacyCount);
+      expect(await usersImportedBy(legacyProject)).toEqual(plainUsers);
+
+      // The real, assigned users come out exactly as without the duplicates.
+      const exported = await exportOf(legacyProject);
+      expect(JSON.stringify(exported.users)).not.toMatch(/cdm-user-/);
+      expect(normaliseCdmExport(exported, ['users'])).toEqual(
+        normaliseCdmExport(await exportOf(plain), ['users'])
+      );
+    });
+  });
+
   describe('later slices (each flips its own case from it.fails to it)', () => {
     it('[E3] merge of an export into its own project changes no counts', async () => {
       const projectC = await seedProject('merge');

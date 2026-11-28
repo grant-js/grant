@@ -199,3 +199,53 @@ describe('ProjectImportService findBy id pre-pass', () => {
     expect((failure as Error).message).not.toContain(UNKNOWN_A);
   });
 });
+
+describe('ProjectImportService legacy export entries', () => {
+  const GENERATED_A = 'cdm-user-0123456789abcdef';
+  const GENERATED_B = 'cdm-user-fedcba9876543210';
+  const legacyRow = (value: string) => ({
+    ...userRow(value, CdmFindBy.Key),
+    metadata: { grantUserId: LIVE_A },
+  });
+
+  it('drops every matching entry, counts them and warns once without a key', async () => {
+    const { seen, run } = setup({});
+    const { input, before, result } = run([
+      legacyRow(GENERATED_A),
+      userRow('plain-key', CdmFindBy.Key),
+      legacyRow(GENERATED_B),
+    ]);
+
+    const out = await result;
+
+    expect(out.usersSkippedLegacyExportEntry).toBe(2);
+    expect(seen.provisioned.map((p) => p.externalKey)).toEqual(['plain-key']);
+    expect(seen.assigned).toHaveLength(1);
+    expect(out.warnings).toEqual([
+      'users: 2 entries from an older export (generated key, no assignments) were skipped',
+    ]);
+    expect(out.warnings.join('\n')).not.toContain('cdm-user-');
+    expect(JSON.stringify(input)).toBe(before);
+  });
+
+  it('keeps an entry that has a role', async () => {
+    const { seen, run } = setup({});
+    const { result } = run([{ ...legacyRow(GENERATED_A), roles: ['role-a'] }]);
+
+    const out = await result.catch((e: unknown) => e);
+
+    expect(seen.provisioned.map((p) => p.externalKey)).toEqual([GENERATED_A]);
+    expect((out as { usersSkippedLegacyExportEntry?: number }).usersSkippedLegacyExportEntry).toBe(
+      0
+    );
+  });
+
+  it('keeps the id pre-pass positions pointing at the document sent', async () => {
+    const { run } = setup({ softDeleted: [DELETED] });
+    const { result } = run([legacyRow(GENERATED_A), userRow(DELETED, CdmFindBy.Id)]);
+
+    const failure = await result.catch((e: unknown) => e);
+
+    expect((failure as Error).message).toBe('users[1]: findBy id names a deleted user');
+  });
+});

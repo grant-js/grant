@@ -60,6 +60,7 @@ import type { CdmDocumentInput } from '@/lib/cdm/cdm-document.schemas';
 import type { CdmEntityBuilder } from '@/lib/cdm/cdm-entity-builder';
 import { type CdmTagPivotPort, syncTagPivots } from '@/lib/cdm/cdm-key-match.lib';
 import type { ExpandedCdmSyncPayload } from '@/lib/cdm/expand-cdm-sync-input.lib';
+import { isLegacyExportUserEntry } from '@/lib/cdm/legacy-user-entry.lib';
 import { ConfigurationError, ValidationError } from '@/lib/errors';
 import { runWithEventSuppression } from '@/lib/events';
 import { Transaction } from '@/lib/transaction-manager.lib';
@@ -297,10 +298,19 @@ export class ProjectImportService implements IProjectImportService {
         'scope id must contain the same projectId as the projectId argument'
       );
     }
-    const { input: resolvedInput, usersKeyedFromUnknownId } = await this.keyUnknownUserIds(
-      input,
-      tx
+    // Legacy entries are picked from the original input and removed after the id pre-pass:
+    // that pre-pass reports positions, which must keep pointing at the document the caller sent.
+    // It only touches `findBy: id` entries and a legacy entry is `findBy: key`, so the two
+    // never act on the same entry.
+    const legacyIndices = new Set(
+      input.users.flatMap((u, index) => (isLegacyExportUserEntry(u) ? [index] : []))
     );
+    const { input: keyedInput, usersKeyedFromUnknownId } = await this.keyUnknownUserIds(input, tx);
+    const usersSkippedLegacyExportEntry = legacyIndices.size;
+    const resolvedInput: CdmDocumentInput =
+      legacyIndices.size === 0
+        ? keyedInput
+        : { ...keyedInput, users: keyedInput.users.filter((_, i) => !legacyIndices.has(i)) };
     const expanded = expandCdmSyncInput(resolvedInput);
     if (expanded.version !== 1) {
       throw new ValidationError('Unsupported version; only 1 is allowed');
@@ -363,6 +373,7 @@ export class ProjectImportService implements IProjectImportService {
       passwordsSkippedExisting: 0,
       usersSkippedTombstoned: 0,
       usersKeyedFromUnknownId,
+      usersSkippedLegacyExportEntry,
       usersRenamed: 0,
       projectDisplayNamesUpdated: 0,
       tagsCreated: 0,
@@ -383,6 +394,12 @@ export class ProjectImportService implements IProjectImportService {
     if (usersKeyedFromUnknownId > 0) {
       result.warnings.push(
         `users: ${usersKeyedFromUnknownId} findBy id reference(s) name no user on this instance; imported as keyed users under the same value`
+      );
+    }
+
+    if (usersSkippedLegacyExportEntry > 0) {
+      result.warnings.push(
+        `users: ${usersSkippedLegacyExportEntry} entries from an older export (generated key, no assignments) were skipped`
       );
     }
 

@@ -187,6 +187,7 @@ describe('imported password credentials (ADR 0010)', () => {
       'passwordsSkippedExisting',
       'usersSkippedTombstoned',
       'usersKeyedFromUnknownId',
+      'usersSkippedLegacyExportEntry',
       'rolesUpdated',
       'groupsUpdated',
       'tagsUpdated',

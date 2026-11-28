@@ -518,6 +518,10 @@ const syncProjectResultSchema = z.object({
     description:
       'Document users that named a Grant user id (findBy id) no user on this instance has, imported instead as keyed users under the same value: created by the first import, reused by later ones.',
   }),
+  usersSkippedLegacyExportEntry: z.number().openapi({
+    description:
+      'Document users skipped because they are bare duplicate entries written by Grant 1.32.0 and earlier (generated cdm-user- key, metadata.grantUserId, no roles, groups, permissions, API keys or password). No user, marker or membership is written for them.',
+  }),
   usersRenamed: z.number().openapi({
     deprecated: true,
     description:

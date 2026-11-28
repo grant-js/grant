@@ -61,6 +61,7 @@ function compactResultSummary(result: SyncProjectResult): Record<string, unknown
     passwordsSkippedExisting: result.passwordsSkippedExisting,
     usersSkippedTombstoned: result.usersSkippedTombstoned,
     usersKeyedFromUnknownId: result.usersKeyedFromUnknownId,
+    usersSkippedLegacyExportEntry: result.usersSkippedLegacyExportEntry,
     usersRenamed: result.usersRenamed,
     projectDisplayNamesUpdated: result.projectDisplayNamesUpdated,
     rolesUpdated: result.rolesUpdated,

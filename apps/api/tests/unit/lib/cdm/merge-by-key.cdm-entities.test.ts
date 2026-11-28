@@ -42,6 +42,7 @@ const COUNTERS = [
   'passwordsSkippedExisting',
   'usersSkippedTombstoned',
   'usersKeyedFromUnknownId',
+  'usersSkippedLegacyExportEntry',
   'usersRenamed',
   'projectDisplayNamesUpdated',
   'tagsCreated',

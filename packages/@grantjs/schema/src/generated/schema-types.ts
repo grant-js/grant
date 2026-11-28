@@ -4085,6 +4085,12 @@ export type SyncProjectResult = {
    */
   usersRenamed: Scalars['Int']['output'];
   /**
+   * Document users skipped because they are bare duplicate entries written by Grant 1.32.0 and
+   * earlier: a generated `cdm-user-` key, the source user's id in `metadata.grantUserId`, and no
+   * roles, groups, permissions, API keys or password. No user, marker or membership is written.
+   */
+  usersSkippedLegacyExportEntry: Scalars['Int']['output'];
+  /**
    * Document users not created because the person deleted this imported identity; their
    * membership, credential and API keys were not written either.
    */
