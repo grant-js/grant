@@ -214,7 +214,7 @@ describe('Project sync jobs – modes and validation', () => {
     expect(res.status).toBe(400);
   });
 
-  it('export with sections tags and roles only includes those slices', async () => {
+  it('export with sections tags and roles includes those slices and only what they reference', async () => {
     const { status, job } = await postExport(
       owner.authHeader,
       projectId,
@@ -233,8 +233,26 @@ describe('Project sync jobs – modes and validation', () => {
     const snap = await downloadSnapshot(owner.authHeader, projectId, completed.id, scope);
     expect(Array.isArray(snap.snapshot.tags)).toBe(true);
     expect(Array.isArray(snap.snapshot.roles)).toBe(true);
-    expect(snap.snapshot.resources ?? []).toHaveLength(0);
-    expect(snap.snapshot.permissions ?? []).toHaveLength(0);
+    const roles = snap.snapshot.roles ?? [];
+    const groups = snap.snapshot.groups ?? [];
+    const permissions = snap.snapshot.permissions ?? [];
+    const resources = snap.snapshot.resources ?? [];
+    const users = snap.snapshot.users ?? [];
+    expect(roles.length).toBeGreaterThan(0);
+    expect(users).toHaveLength(0);
+
+    // A partial export carries what its sections reference, so it imports on its own: the
+    // groups of the roles, the permissions of those roles and groups, and their resources.
+    const groupKeys = new Set(roles.flatMap((r) => r.groups ?? []));
+    expect(groups.map((g) => g.key).every((k) => groupKeys.has(k))).toBe(true);
+    const permissionKeys = new Set([
+      ...roles.flatMap((r) => r.permissions ?? []),
+      ...groups.flatMap((g) => g.permissions ?? []),
+    ]);
+    expect(permissions.map((p) => p.key).every((k) => permissionKeys.has(k))).toBe(true);
+    const resourceKeys = new Set(permissions.map((p) => p.resource));
+    expect(resources.map((r) => r.key).every((k) => resourceKeys.has(k))).toBe(true);
+    expect([...resourceKeys].every((k) => resources.some((r) => r.key === k))).toBe(true);
   });
 
   it('export permissions without resources returns 400', async () => {
