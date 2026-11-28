@@ -44,6 +44,12 @@ import {
 import { ProjectUserApiKeyCdmEntity } from '@/lib/cdm/entities/project-user-api-key.cdm-entity';
 import { UserProvisionCdmEntity } from '@/lib/cdm/entities/user-provision.cdm-entity';
 
+/** An import repository whose merge lookups find nothing: every document row is new to the target project. */
+const importRepoWithoutMatches = {
+  listCdmKeyedRows: vi.fn().mockResolvedValue([]),
+  listUnmarkedProjectRows: vi.fn().mockResolvedValue([]),
+};
+
 const projectAId = 'aaaa0000-0000-4000-8000-000000000001';
 const projectBId = 'bbbb0000-0000-4000-8000-000000000002';
 const accountId = 'cccc0000-0000-4000-8000-000000000003';
@@ -164,13 +170,13 @@ function buildExportRepoForProjectA() {
 
 function buildHandlers(exportRepo: ReturnType<typeof buildExportRepoForProjectA>) {
   const resource = new ResourceCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     exportRepo as never,
     {} as never,
     {} as never
   );
   const permission = new PermissionCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     exportRepo as never,
     {} as never,
     {} as never,
@@ -178,7 +184,7 @@ function buildHandlers(exportRepo: ReturnType<typeof buildExportRepoForProjectA>
   );
   const tag = new TagCdmEntity({} as never, exportRepo as never, {} as never, {} as never);
   const roleTemplate = new RoleTemplateCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     exportRepo as never,
     {} as never,
     {} as never,
@@ -261,7 +267,7 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
   const tagsService = { createTag: vi.fn().mockResolvedValue({ id: B.tagId }) };
   const projectTags = { addProjectTag: vi.fn().mockResolvedValue(undefined) };
   const tagHandler = new TagCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     {} as never,
     tagsService as never,
     projectTags as never
@@ -270,7 +276,7 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
   const resourcesService = { createResource: vi.fn().mockResolvedValue({ id: B.resourceId }) };
   const projectResources = { addProjectResource: vi.fn().mockResolvedValue(undefined) };
   const resourceHandler = new ResourceCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     {} as never,
     resourcesService as never,
     projectResources as never
@@ -281,7 +287,7 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
   };
   const projectPermissions = { addProjectPermission: vi.fn().mockResolvedValue(undefined) };
   const permissionHandler = new PermissionCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     {} as never,
     permissionsService as never,
     projectPermissions as never,
@@ -322,7 +328,7 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
   const roleTags = { addRoleTag: vi.fn().mockResolvedValue(undefined) };
   const groupTags = { addGroupTag: vi.fn().mockResolvedValue(undefined) };
   const roleTemplateHandler = new RoleTemplateCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     {} as never,
     builder as never,
     roleTags as never,
@@ -339,9 +345,12 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
     addUserRole: vi.fn().mockResolvedValue(undefined),
     addUserRolesForCdmImport: vi.fn().mockResolvedValue([]),
   };
-  const userTags = { addUserTag: vi.fn().mockResolvedValue(undefined) };
+  const userTags = {
+    addUserTag: vi.fn().mockResolvedValue(undefined),
+    getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
+  };
   const userAssignmentHandler = new UserAssignmentCdmEntity(
-    {} as never,
+    importRepoWithoutMatches as never,
     builder as never,
     projectUsers as never,
     userRoles as never,
@@ -770,7 +779,10 @@ describe('CDM round-trip integration', () => {
     const createApiKeysForCdmImport = vi.fn();
     const deleteApiKeysForCdmImport = vi.fn();
     const apiKeyEntity = new ProjectUserApiKeyCdmEntity(
-      { listCdmProjectUserApiKeysForReplace: vi.fn().mockResolvedValue([]) } as never,
+      {
+        listCdmProjectUserApiKeysForReplace: vi.fn().mockResolvedValue([]),
+        updateCdmProjectUserApiKeyMetadata: vi.fn(),
+      } as never,
       exportRepo as never,
       { createApiKeysForCdmImport, deleteApiKeysForCdmImport } as never,
       { addProjectUserApiKeysForCdmImport: vi.fn() } as never
