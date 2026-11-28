@@ -58,6 +58,8 @@ interface ProjectRolePermission {
  */
 export interface ProjectUserWithRoleIds {
   userId: string;
+  /** This project's name for the person: the membership's `display_name`, else `users.name`. */
+  name?: string | null;
   roleIds: string[];
   metadata: Record<string, unknown>;
 }
@@ -351,9 +353,11 @@ export class ProjectExportRepository {
     const userRows = await dbInstance
       .select({
         userId: projectUsers.userId,
+        name: sql<string | null>`coalesce(${projectUsers.displayName}, ${users.name})`,
         metadata: projectUsers.metadata,
       })
       .from(projectUsers)
+      .leftJoin(users, eq(users.id, projectUsers.userId))
       .where(and(eq(projectUsers.projectId, projectId), isNull(projectUsers.deletedAt)));
 
     if (userRows.length === 0) return [];
@@ -361,6 +365,7 @@ export class ProjectExportRepository {
     if (projectRoleIds.length === 0) {
       return userRows.map((u) => ({
         userId: u.userId,
+        name: u.name,
         roleIds: [],
         metadata: (u.metadata as Record<string, unknown>) ?? {},
       }));
@@ -390,6 +395,7 @@ export class ProjectExportRepository {
 
     return userRows.map((u) => ({
       userId: u.userId,
+      name: u.name,
       roleIds: Array.from(rolesByUser.get(u.userId) ?? []).sort(),
       metadata: (u.metadata as Record<string, unknown>) ?? {},
     }));

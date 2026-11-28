@@ -623,6 +623,7 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
       const primaryUserTagKey = primaryUserTagKeyByUserId.get(u.userId);
       const exportedMetadata = extractProjectUserMetadataForCdmExport(u.metadata);
       const base = {
+        name: u.name ?? undefined,
         roleTemplateKeys,
         directGroupKeys: directGroupKeys.length > 0 ? directGroupKeys : undefined,
         exportDocumentGroups: exportDocumentGroups.length > 0 ? exportDocumentGroups : undefined,

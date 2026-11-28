@@ -58,3 +58,37 @@ describe('assembleExportedSyncProjectInput direct grants', () => {
     ]);
   });
 });
+
+describe('assembleExportedSyncProjectInput user names', () => {
+  const assemble = (
+    userAssignments: Parameters<typeof assembleExportedSyncProjectInput>[0]['userAssignments']
+  ) =>
+    assembleExportedSyncProjectInput({
+      roleTemplates: [],
+      userAssignments,
+      projectUserApiKeys: [],
+      provisionedUsers: [],
+      resourcesSlice: [],
+      permissionsSlice: [],
+      tagsSlice: [],
+    }).users;
+
+  it('writes the project name of an assigned user, by id or by key', () => {
+    const users = assemble([
+      { userId: 'u-1', name: 'Ada Example', roleTemplateKeys: [] },
+      { userKey: 'k-1', name: 'Grace Example', roleTemplateKeys: [] },
+    ]);
+
+    expect(users.map((u) => u.name)).toEqual(['Ada Example', 'Grace Example']);
+  });
+
+  it('falls back to the key or id only when the name is missing or blank', () => {
+    const users = assemble([
+      { userId: 'u-1', name: '   ', roleTemplateKeys: [] },
+      { userKey: 'k-1', name: null, roleTemplateKeys: [] },
+      { userId: 'u-2', roleTemplateKeys: [] },
+    ]);
+
+    expect(users.map((u) => u.name)).toEqual(['u-1', 'k-1', 'u-2']);
+  });
+});

@@ -182,6 +182,9 @@ signed up, claimed the identity or renamed themselves, and the name is theirs. T
 reaches the project through `display_name` (above), and `ProjectExportRepository.getProjectCdmProvisionedUsers`
 exports `coalesce(display_name, users.name)`, so an export gives it back. A claim gives the person
 the sign-up name of the path they claim through (`AuthHandler.takeSignUpNameOnClaim`).
+An **assigned** user's `name` is the same `coalesce(display_name, users.name)`, read in
+`getProjectUsersWithRoleIds` and written by `assembleExportedSyncProjectInput` (the key or id only when
+the name is blank), so a user rewritten from an unknown `findBy: id` gets the person's name on re-import.
 `SyncProjectResult.usersRenamed` is deprecated and always 0.
 
 Synthetic per-user roles are **not** generated. Legacy `synthetic:role:user:*` keys in

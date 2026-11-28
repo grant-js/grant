@@ -245,7 +245,7 @@ The global `name` above is not the name a project shows. Every provisioned user 
 - **The counter.** `projectDisplayNamesUpdated`, a number only.
 - **A replace import overwrites edits.** An operator's or a person's own edit of the project display name is replaced by the document's name on the next import that lists them with a different name.
 - **Length.** The column holds 255 characters. A longer `name` fails the whole import (naming the position in `users[]`); it is never truncated.
-- **Export.** `users[].name` of an exported user is this project's display name, or the global name when the project has none, so an import followed by an export gives the document's names back.
+- **Export.** `users[].name` of an exported user is this project's display name, or the global name when the project has none, so an import followed by an export gives the document's names back. Users assigned roles, groups or permissions are named the same way, so on another instance a user [imported from an unknown id](#unknown-user-id) gets the person's name as this project's display name instead of the id.
 
 ### Linking an imported user to an existing identity {#identity-link}
 

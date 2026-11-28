@@ -160,8 +160,15 @@ describe.skipIf(!url)('CDM import of an unknown findBy id user on PostgreSQL', (
     id: string,
     userRows: UserRow[]
   ): Promise<{ result: SyncProjectResult; input: CdmDocumentInput }> {
+    return importDocument(id, document(userRows));
+  }
+
+  /** The same, for a document the caller built (an export, for instance). */
+  async function importDocument(
+    id: string,
+    input: CdmDocumentInput
+  ): Promise<{ result: SyncProjectResult; input: CdmDocumentInput }> {
     const scope = scopeOf(id);
-    const input = document(userRows);
     const result = await db.transaction(async (tx) => {
       await setRlsContext(tx as never, scopeToRlsContext(scope));
       const cache = new Proxy(
@@ -182,6 +189,38 @@ describe.skipIf(!url)('CDM import of an unknown findBy id user on PostgreSQL', (
   }
 
   /** Users an import of this project created: they carry its marker (the name is just "User"). */
+  /** An export of a project, as the export job runs it: same transaction setup. */
+  async function exportFrom(id: string): Promise<CdmDocumentInput> {
+    const scope = scopeOf(id);
+    return db.transaction(async (tx) => {
+      await setRlsContext(tx as never, scopeToRlsContext(scope));
+      const cache = new Proxy(
+        {},
+        { get: () => ({ delete: async () => undefined, keys: async () => [] }) }
+      );
+      const services = createServices(
+        createRepositories(tx as never),
+        { userId: actorId } as unknown as GrantAuth,
+        tx as never,
+        cache as never,
+        {} as never,
+        { baseDb: db }
+      );
+      return (await services.projectExport.exportProjectCdm(
+        { projectId: id, scope },
+        tx as never
+      )) as CdmDocumentInput;
+    });
+  }
+
+  /** Remove a person and everything that hangs on them, so their id names nobody any more. */
+  async function eraseUsers(ids: string[]): Promise<void> {
+    await db.delete(userRoles).where(inArray(userRoles.userId, ids));
+    await db.delete(userGroups).where(inArray(userGroups.userId, ids));
+    await db.delete(projectUsers).where(inArray(projectUsers.userId, ids));
+    await db.delete(users).where(inArray(users.id, ids));
+  }
+
   const importedUsers = () =>
     db
       .select({ id: users.id, name: users.name })
@@ -325,5 +364,54 @@ describe.skipIf(!url)('CDM import of an unknown findBy id user on PostgreSQL', (
     expect(failure).toBeInstanceOf(ValidationError);
     expect((failure as Error).message).toMatch(/^users\[0\]: /);
     expect((failure as Error).message).not.toContain(value);
+  });
+
+  it('round trips the project name of an assigned user: export from A, import where the ids are unknown', async () => {
+    const source = await createProject('source');
+    const target = await createProject('target');
+    const withDisplay = await createPerson('with-display');
+    const withoutDisplay = await createPerson('without-display');
+    // The same people, named by this project: one has a project display name, one does not.
+    await db
+      .update(users)
+      .set({ name: `Global One ${tag}` })
+      .where(eq(users.id, withDisplay));
+    await db
+      .update(users)
+      .set({ name: `Global Two ${tag}` })
+      .where(eq(users.id, withoutDisplay));
+    await db.insert(projectUsers).values([
+      { projectId: source, userId: withDisplay, displayName: `Project One ${tag}` },
+      { projectId: source, userId: withoutDisplay },
+    ]);
+    await importInto(source, [
+      assigned({ value: withDisplay, findBy: CdmFindBy.Id }, 'Ignored'),
+      assigned({ value: withoutDisplay, findBy: CdmFindBy.Id }, 'Ignored'),
+    ]);
+
+    const exported = await exportFrom(source);
+
+    const byId = new Map(exported.users.map((u) => [u.key.value, u.name]));
+    expect(byId.get(withDisplay)).toBe(`Project One ${tag}`);
+    expect(byId.get(withoutDisplay)).toBe(`Global Two ${tag}`);
+
+    // On the same instance the ids are live: the names are not written back over anyone.
+    const sameInstance = await importDocument(target, exported);
+    expect(sameInstance.result.usersKeyedFromUnknownId).toBe(0);
+
+    // Now the ids name nobody, as on another instance.
+    await db.delete(projectUsers).where(eq(projectUsers.projectId, target));
+    await eraseUsers([withDisplay, withoutDisplay]);
+    const other = await createProject('other');
+    const { result } = await importDocument(other, exported);
+
+    expect(result.usersKeyedFromUnknownId).toBe(2);
+    const members = await db
+      .select({ displayName: projectUsers.displayName })
+      .from(projectUsers)
+      .where(and(eq(projectUsers.projectId, other), isNull(projectUsers.deletedAt)));
+    expect(members.map((m) => m.displayName).sort()).toEqual(
+      [`Global Two ${tag}`, `Project One ${tag}`].sort()
+    );
   });
 });
