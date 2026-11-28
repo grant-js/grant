@@ -119,7 +119,8 @@ export function createDefaultCdmRegistry(deps: CdmEntityRegistryDeps): CdmEntity
       deps.exportRepo,
       builder,
       deps.roleTags,
-      deps.groupTags
+      deps.groupTags,
+      deps.roleGroups
     ),
     new UserProvisionCdmEntity(
       deps.exportRepo,

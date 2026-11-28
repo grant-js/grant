@@ -20,34 +20,32 @@ export interface CdmRoleTemplateInternal {
   metadata: Record<string, unknown> | null | undefined;
   tagKeys?: string[];
   primaryRoleTagKey?: string | null;
-  groupTagKeys?: string[];
-  primaryGroupTagKey?: string | null;
   /**
-   * Grant group linked via `role_groups` (export-only). Drives `groups[]` and
-   * `roles[].groups` in {@link assembleExportedSyncProjectInput}.
+   * Export-only: every live Grant group linked via `role_groups`, sorted by group key. Drives
+   * `groups[]` and `roles[].groups` in {@link assembleExportedSyncProjectInput}.
    */
-  linkedGrantGroup?: {
-    grantGroupId: string;
-    groupKey: string;
-    groupName: string;
-    groupDescription: string | null;
-    permissionKeys: readonly string[];
-    tagKeys: readonly string[];
-    primaryGroupTagKey?: string | null;
-    searchable?: Record<string, unknown> | null;
-  };
+  linkedGrantGroups?: CdmExportedGrantGroup[];
   /**
-   * Import-only: first `groups[].name` / description from the CDM document for
-   * a role's linked group key(s), so {@link CdmEntityBuilder.createRoleWithGroup}
-   * can create the paired Grant group with a human label instead of `CDM: {roleKey}`.
+   * Import-only: the document groups named by `roles[].groups`, in document order, each with
+   * the permissions the group itself carries. Each is created once (keyed by its document
+   * group key, shared by every role that names it) and linked to the role through `role_groups`.
    */
-  linkedGroupImportName?: string | null;
-  linkedGroupImportDescription?: string | null;
-  /** Import-only: CDM `roles[].groups` keys mapped to the paired Grant group. */
-  linkedDocumentGroupKeys?: string[];
+  documentGroups?: Array<{ groupKey: string; permissionRefs: CdmPermissionRefInternal[] }>;
   searchable?: Record<string, unknown> | null;
-  /** Searchable tokens for the paired Grant group (from document `groups[]`). */
-  groupSearchable?: Record<string, unknown> | null;
+}
+
+/** A Grant group as an export names it: one `groups[]` entry, referenced by key. */
+export interface CdmExportedGrantGroup {
+  grantGroupId: string;
+  groupKey: string;
+  groupName: string;
+  groupDescription: string | null;
+  permissionKeys: readonly string[];
+  tagKeys: readonly string[];
+  primaryGroupTagKey?: string | null;
+  searchable?: Record<string, unknown> | null;
+  /** The group's importer `cdmSource` payload (without `cdmImport`), exported as `metadata`. */
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface CdmUserAssignmentInternal {
@@ -77,7 +75,7 @@ export interface CdmUserAssignmentInternal {
    * Export-only: document groups referenced via `directGroupKeys` that are
    * not already emitted through a role's `linkedGrantGroup`.
    */
-  exportDocumentGroups?: NonNullable<CdmRoleTemplateInternal['linkedGrantGroup']>[];
+  exportDocumentGroups?: CdmExportedGrantGroup[];
 }
 
 export interface CdmProjectUserApiKeyInternal {

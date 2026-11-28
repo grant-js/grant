@@ -179,7 +179,7 @@ describe('expandCdmSyncInput catalog permission strings', () => {
     const expanded = expandCdmSyncInput(input);
     expect(expanded.roleTemplates).toHaveLength(1);
     expect(expanded.roleTemplates[0]!.permissionRefs).toEqual([]);
-    expect(expanded.roleTemplates[0]!.linkedDocumentGroupKeys).toEqual([]);
+    expect(expanded.roleTemplates[0]!.documentGroups).toEqual([]);
   });
 
   it('expands a role linked to a group that carries no permissions into empty permissionRefs on the group path', () => {
@@ -218,8 +218,9 @@ describe('expandCdmSyncInput catalog permission strings', () => {
     const expanded = expandCdmSyncInput(input);
     expect(expanded.roleTemplates).toHaveLength(1);
     expect(expanded.roleTemplates[0]!.permissionRefs).toEqual([]);
-    expect(expanded.roleTemplates[0]!.linkedDocumentGroupKeys).toEqual(['grp-empty']);
-    expect(expanded.roleTemplates[0]!.linkedGroupImportName).toBe('Empty group');
+    expect(expanded.roleTemplates[0]!.documentGroups).toEqual([
+      { groupKey: 'grp-empty', permissionRefs: [] },
+    ]);
   });
 
   it('expands document permission keys alongside catalog refs', () => {
@@ -586,7 +587,7 @@ describe('expandCdmSyncInput nested api keys', () => {
 });
 
 describe('expandCdmSyncInput role ↔ group document fields', () => {
-  it('maps first linked group name/description and group tag keys onto roleTemplates', () => {
+  it('maps the groups a role names, with the permissions each carries, and the role tags onto roleTemplates', () => {
     const input: CdmDocumentInput = {
       version: 1,
       id: null,
@@ -650,10 +651,12 @@ describe('expandCdmSyncInput role ↔ group document fields', () => {
     const expanded = expandCdmSyncInput(input);
     const rt = expanded.roleTemplates.find((r) => r.externalKey === 'role-a');
     expect(rt).toBeDefined();
-    expect(rt!.linkedGroupImportName).toBe('DocumentFullAccess');
-    expect(rt!.linkedGroupImportDescription).toBe('G desc');
-    expect(rt!.groupTagKeys).toEqual(['tag-g1', 'tag-g2']);
-    expect(rt!.primaryGroupTagKey).toBe('tag-g1');
+    // The role names the group by its document key; the group's own name, description and tags
+    // are read from the document when the group is created, not copied onto the role.
+    expect(rt!.documentGroups?.map((g) => g.groupKey)).toEqual(['grp-a']);
+    expect(rt!.documentGroups?.[0]?.permissionRefs).toEqual([
+      expect.objectContaining({ permissionKey: 'perm-a' }),
+    ]);
     expect(rt!.tagKeys).toEqual(['tag-role']);
     expect(rt!.primaryRoleTagKey).toBe('tag-role');
   });
@@ -785,5 +788,63 @@ describe('expandCdmSyncInput permission metadata', () => {
     expect(perm?.tags).toEqual(['t1']);
     expect(perm?.primaryTag).toBe('t1');
     expect(perm?.groups).toEqual(['g1']);
+  });
+});
+
+describe('expandCdmSyncInput roles[].groups', () => {
+  const baseInput = (roleGroups: string[]): CdmDocumentInput => ({
+    version: 1,
+    id: null,
+    mode,
+    roles: [
+      {
+        key: 'role-a',
+        name: 'Role A',
+        description: null,
+        groups: roleGroups,
+        permissions: [],
+        tags: [],
+        primaryTag: null,
+        metadata: null,
+      },
+    ],
+    users: [],
+    resources: [],
+    permissions: [],
+    groups: [
+      {
+        key: 'grp-a',
+        name: 'Group A',
+        description: null,
+        permissions: [],
+        tags: [],
+        primaryTag: null,
+        metadata: null,
+      },
+      {
+        key: 'grp-b',
+        name: 'Group B',
+        description: null,
+        permissions: [],
+        tags: [],
+        primaryTag: null,
+        metadata: null,
+      },
+    ],
+    tags: [],
+  });
+
+  it('keeps every group a role names, in document order', () => {
+    const expanded = expandCdmSyncInput(baseInput(['grp-b', 'grp-a']));
+    expect(expanded.roleTemplates[0]!.documentGroups?.map((g) => g.groupKey)).toEqual([
+      'grp-b',
+      'grp-a',
+    ]);
+  });
+
+  it('refuses a group key with no groups[] entry, naming role and group position', () => {
+    expect(() => expandCdmSyncInput(baseInput(['grp-a', 'grp-missing']))).toThrow(
+      /roles\[0\]\.groups\[1\]: unknown group key 'grp-missing'/
+    );
   });
 });

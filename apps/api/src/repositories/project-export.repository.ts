@@ -6,6 +6,7 @@ import {
   groupTags,
   permissions,
   permissionTags,
+  projectGroups,
   projectPermissions,
   projectResources,
   projectRolePermissions,
@@ -102,8 +103,6 @@ export interface TagAssociationRow {
 export interface ProjectResourceTagExportRow {
   resourceId: string;
   tagId: string;
-  tagName: string;
-  tagColor: string;
   isPrimary: boolean;
 }
 
@@ -111,8 +110,6 @@ export interface ProjectResourceTagExportRow {
 export interface ProjectPermissionTagExportRow {
   permissionId: string;
   tagId: string;
-  tagName: string;
-  tagColor: string;
   isPrimary: boolean;
 }
 
@@ -738,8 +735,6 @@ export class ProjectExportRepository {
       .select({
         resourceId: resourceTags.resourceId,
         tagId: resourceTags.tagId,
-        tagName: tags.name,
-        tagColor: tags.color,
         isPrimary: resourceTags.isPrimary,
       })
       .from(resourceTags)
@@ -760,8 +755,6 @@ export class ProjectExportRepository {
     return rows.map((r) => ({
       resourceId: r.resourceId,
       tagId: r.tagId,
-      tagName: r.tagName,
-      tagColor: r.tagColor,
       isPrimary: r.isPrimary,
     }));
   }
@@ -779,8 +772,6 @@ export class ProjectExportRepository {
       .select({
         permissionId: permissionTags.permissionId,
         tagId: permissionTags.tagId,
-        tagName: tags.name,
-        tagColor: tags.color,
         isPrimary: permissionTags.isPrimary,
       })
       .from(permissionTags)
@@ -804,8 +795,6 @@ export class ProjectExportRepository {
     return rows.map((r) => ({
       permissionId: r.permissionId,
       tagId: r.tagId,
-      tagName: r.tagName,
-      tagColor: r.tagColor,
       isPrimary: r.isPrimary,
     }));
   }
@@ -907,23 +896,38 @@ export class ProjectExportRepository {
   }
 
   /**
-   * Resolve the auto-created CDM group id for each role id (via `role_groups`).
-   * The role-template handler creates exactly one group per role; we return
-   * the first active link for each role. Used to project `groupTagKeys`.
+   * Every live `role_groups` link of the given roles, to groups that are live and linked to
+   * the project (`project_groups`): role id to group ids. A role can have any number of
+   * groups; a link to a deleted group, or to a group of another project, is not returned.
+   * The order is by group id; the exporter sorts by export key.
    */
-  public async getCdmGroupIdsForRoleIds(
+  public async getLiveGroupIdsByRoleIds(
     roleIds: readonly string[],
+    projectId: string,
     transaction?: Transaction
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, string[]>> {
     if (roleIds.length === 0) return new Map();
     const dbInstance = transaction ?? this.db;
     const rows = await dbInstance
       .select({ roleId: roleGroups.roleId, groupId: roleGroups.groupId })
       .from(roleGroups)
-      .where(and(inArray(roleGroups.roleId, roleIds as string[]), isNull(roleGroups.deletedAt)));
-    const out = new Map<string, string>();
+      .innerJoin(groups, eq(groups.id, roleGroups.groupId))
+      .innerJoin(projectGroups, eq(projectGroups.groupId, roleGroups.groupId))
+      .where(
+        and(
+          inArray(roleGroups.roleId, roleIds as string[]),
+          eq(projectGroups.projectId, projectId),
+          isNull(roleGroups.deletedAt),
+          isNull(groups.deletedAt),
+          isNull(projectGroups.deletedAt)
+        )
+      )
+      .orderBy(roleGroups.groupId);
+    const out = new Map<string, string[]>();
     for (const r of rows) {
-      if (!out.has(r.roleId)) out.set(r.roleId, r.groupId);
+      const list = out.get(r.roleId) ?? [];
+      if (!list.includes(r.groupId)) list.push(r.groupId);
+      out.set(r.roleId, list);
     }
     return out;
   }

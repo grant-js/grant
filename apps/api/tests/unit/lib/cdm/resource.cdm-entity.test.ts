@@ -75,6 +75,7 @@ function buildHandler(deps?: {
   exportRepo?: {
     getProjectLinkedResourcesForExport: ReturnType<typeof vi.fn>;
     getProjectResourceTagsForExport: ReturnType<typeof vi.fn>;
+    getProjectTagDefinitions: ReturnType<typeof vi.fn>;
   };
   resources?: {
     createResource: ReturnType<typeof vi.fn>;
@@ -252,11 +253,11 @@ describe('ResourceCdmEntity', () => {
     expect(result.projectResourcesLinked).toBe(2);
   });
 
-  it('export emits opaque keys, grantResourceId, and catalog snapshot flag for non-CDM rows', async () => {
+  it('export keeps the importer key of an imported resource, an opaque key and a catalog snapshot flag for any other', async () => {
     const resourceId = '60000000-0000-4000-8000-0000000000aa';
     const catalogResourceId = '60000000-0000-4000-8000-0000000000bb';
     const tagId = '70000000-0000-4000-8000-000000000001';
-    const expectedTagKey = buildExternalKey('tag', tagId, 'Document', 'blue');
+    const expectedTagKey = 'tk1';
     const getProjectLinkedResourcesForExport = vi.fn().mockResolvedValue([
       {
         resourceId,
@@ -282,13 +283,24 @@ describe('ResourceCdmEntity', () => {
       {
         resourceId,
         tagId,
-        tagName: 'Document',
-        tagColor: 'blue',
         isPrimary: true,
       },
     ]);
+    const getProjectTagDefinitions = vi.fn().mockResolvedValue([
+      {
+        tagId,
+        name: 'Document',
+        color: 'blue',
+        isPrimary: false,
+        metadata: { [CDM_IMPORT_METADATA_KEY]: { projectId, kind: 'tag', externalKey: 'tk1' } },
+      },
+    ]);
     const { handler } = buildHandler({
-      exportRepo: { getProjectLinkedResourcesForExport, getProjectResourceTagsForExport },
+      exportRepo: {
+        getProjectLinkedResourcesForExport,
+        getProjectResourceTagsForExport,
+        getProjectTagDefinitions,
+      },
     });
 
     const ctx: CdmExportContext = { projectId, scope };
@@ -296,7 +308,7 @@ describe('ResourceCdmEntity', () => {
 
     expect(out).toHaveLength(2);
     expect(out[0]).toEqual({
-      key: expect.stringMatching(/^cdm-resource-[a-f0-9]{16}$/),
+      key: 'rk1',
       slug: 'documents',
       name: 'Documents',
       description: 'desc',
@@ -309,6 +321,8 @@ describe('ResourceCdmEntity', () => {
       grantResourceId: catalogResourceId,
       [CDM_EXPORT_CATALOG_SNAPSHOT_KEY]: true,
     });
+    // Built from the kind and the Grant id alone: the slug is not part of it.
+    expect(out[1].key).toBe(buildExternalKey('resource', catalogResourceId));
   });
 
   it('apply catalog snapshot links existing resource and skips createResource', async () => {

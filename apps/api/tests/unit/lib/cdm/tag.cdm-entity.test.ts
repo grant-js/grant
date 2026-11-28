@@ -229,7 +229,7 @@ describe('TagCdmEntity', () => {
     expect(result.projectTagsLinked).toBe(2);
   });
 
-  it('export maps project tag rows to TagCdmInput[] with opaque key and grantTagId in cdmSource', async () => {
+  it('export keeps the importer key of an imported tag, gives any other an opaque one, and writes grantTagId', async () => {
     const tagId = '60000000-0000-4000-8000-0000000000aa';
     const getProjectTagDefinitions = vi.fn().mockResolvedValue([
       {
@@ -260,7 +260,7 @@ describe('TagCdmEntity', () => {
     expect(getProjectTagDefinitions).toHaveBeenCalledWith(projectId, undefined);
     expect(out).toHaveLength(2);
     expect(out[0]).toEqual({
-      key: expect.stringMatching(/^cdm-tag-[a-f0-9]{16}$/),
+      key: 'k1',
       name: 'Alpha',
       color: '#fff',
       metadata: { legacy: 'L1', grantTagId: tagId },
@@ -274,16 +274,50 @@ describe('TagCdmEntity', () => {
     expect(out[0].key).not.toBe(out[1].key);
   });
 
-  it('export key is stable for a given (tagId, name, color)', async () => {
+  it('a generated key depends on the tag id only: a rename or a new colour does not change it', async () => {
     const tagId = '60000000-0000-4000-8000-0000000000cc';
-    const getProjectTagDefinitions = vi
-      .fn()
-      .mockResolvedValue([{ tagId, name: 'Gamma', color: '#abc', isPrimary: false, metadata: {} }]);
-    const { handler } = buildHandler({ exportRepo: { getProjectTagDefinitions } });
+    const keyFor = async (name: string, color: string) => {
+      const getProjectTagDefinitions = vi
+        .fn()
+        .mockResolvedValue([{ tagId, name, color, isPrimary: false, metadata: {} }]);
+      const { handler } = buildHandler({ exportRepo: { getProjectTagDefinitions } });
+      const out = await handler.export({ projectId, scope } as CdmExportContext);
+      return out[0].key;
+    };
+    const before = await keyFor('Gamma', '#abc');
+    expect(await keyFor('Gamma', '#abc')).toBe(before);
+    expect(await keyFor('Delta', '#def')).toBe(before);
+    expect(before).toMatch(/^cdm-tag-[a-f0-9]{16}$/);
+    expect(before).not.toBe(tagId);
+  });
 
-    const out1 = await handler.export({ projectId, scope } as CdmExportContext);
-    const out2 = await handler.export({ projectId, scope } as CdmExportContext);
-    expect(out1[0].key).toBe(out2[0].key);
-    expect(out1[0].key).not.toBe(tagId);
+  it('ignores an importer key written for another project or another kind', async () => {
+    const tagId = '60000000-0000-4000-8000-0000000000dd';
+    const getProjectTagDefinitions = vi.fn().mockResolvedValue([
+      {
+        tagId,
+        name: 'Other project',
+        color: 'red',
+        isPrimary: false,
+        metadata: {
+          [CDM_IMPORT_METADATA_KEY]: { projectId: 'someone-else', kind: 'tag', externalKey: 'x1' },
+        },
+      },
+      {
+        tagId: '60000000-0000-4000-8000-0000000000ee',
+        name: 'Other kind',
+        color: 'red',
+        isPrimary: false,
+        metadata: {
+          [CDM_IMPORT_METADATA_KEY]: { projectId, kind: 'resource', externalKey: 'x2' },
+        },
+      },
+    ]);
+    const { handler } = buildHandler({ exportRepo: { getProjectTagDefinitions } });
+    const out = await handler.export({ projectId, scope } as CdmExportContext);
+    expect(out.map((t) => t.key)).toEqual([
+      expect.stringMatching(/^cdm-tag-[a-f0-9]{16}$/),
+      expect.stringMatching(/^cdm-tag-[a-f0-9]{16}$/),
+    ]);
   });
 });

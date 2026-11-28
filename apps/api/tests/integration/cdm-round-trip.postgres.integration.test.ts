@@ -450,28 +450,151 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     });
   });
 
-  describe('later slices (each flips its own case from it.fails to it)', () => {
-    it.fails('[E2] tag keys survive a replace round trip', () => {
-      expect(e2.tags.map((t) => t.key).sort()).toEqual(e1.tags.map((t) => t.key).sort());
+  describe('E2: stable keys and role groups', () => {
+    const K = FULL_COVERAGE_KEYS;
+    const keysOf = (rows: { key: string }[]) => rows.map((r) => r.key).sort();
+
+    it('[E2] tag keys survive a replace round trip', () => {
+      expect(keysOf(e1.tags)).toEqual(Object.values(K.tags).sort());
+      expect(keysOf(e2.tags)).toEqual(keysOf(e1.tags));
+      expect(keysOf(e3.tags)).toEqual(keysOf(e1.tags));
     });
 
-    it.fails('[E2] resource and permission keys survive a replace round trip', () => {
-      expect(e2.resources.map((r) => r.key).sort()).toEqual(e1.resources.map((r) => r.key).sort());
-      expect(e2.permissions.map((p) => p.key).sort()).toEqual(
-        e1.permissions.map((p) => p.key).sort()
+    it('[E2] resource and permission keys survive a replace round trip', () => {
+      for (const next of [e2, e3]) {
+        expect(keysOf(next.resources)).toEqual(keysOf(e1.resources));
+        expect(keysOf(next.permissions)).toEqual(keysOf(e1.permissions));
+      }
+      // Rows the document named keep its keys; a catalog row (made outside CDM) has a generated one.
+      expect(keysOf(e1.resources)).toEqual(expect.arrayContaining(['res-docs', 'res-billing']));
+      expect(keysOf(e1.permissions)).toEqual(
+        expect.arrayContaining(['perm-docs-read', 'perm-docs-write', 'perm-billing-read'])
       );
     });
 
-    it.fails('[E2] a role linked to two groups exports both links', () => {
+    it('[E2] references to tags, resources and permissions use those keys', () => {
+      const tagKeys = new Set(keysOf(e2.tags));
+      const permissionKeys = new Set(keysOf(e2.permissions));
+      const resourceKeys = new Set(keysOf(e2.resources));
+      const refsOf = (entries: { tags?: string[] | null }[]) =>
+        entries.flatMap((entry) => entry.tags ?? []);
+      for (const tagKey of [
+        ...refsOf(e2.roles),
+        ...refsOf(e2.groups),
+        ...refsOf(e2.users),
+        ...refsOf(e2.resources),
+        ...refsOf(e2.permissions),
+      ]) {
+        expect(tagKeys.has(tagKey)).toBe(true);
+      }
+      for (const permission of e2.permissions) {
+        expect(resourceKeys.has(permission.resource)).toBe(true);
+      }
+      for (const entry of [...e2.roles, ...e2.groups]) {
+        for (const ref of entry.permissions ?? []) {
+          // `permissionKey`, or `slug:action` for a row the document does not declare.
+          expect(permissionKeys.has(ref) || ref.includes(':')).toBe(true);
+        }
+      }
+      const editorPermissions = e2.roles.find((r) => r.key === K.roles.editor)?.permissions;
+      expect(editorPermissions).toEqual(
+        expect.arrayContaining(['perm-docs-read', 'perm-docs-write'])
+      );
+      const ada = e2.users.find((u) => u.name.startsWith('Ada'));
+      expect(ada?.permissions).toEqual(['perm-billing-read']);
+      expect(ada?.tags).toEqual([K.tags.gamma]);
+    });
+
+    it('[E2] a role linked to two groups exports both links', () => {
       const uiRole = e1.roles.find((r) => r.name.startsWith('Ui role'));
       expect(uiRole?.groups).toHaveLength(2);
+      const groupNames = (uiRole?.groups ?? []).map(
+        (key) => e1.groups.find((g) => g.key === key)?.name
+      );
+      expect(groupNames.every((n) => n?.startsWith('Ui group'))).toBe(true);
+      // Sorted by group key, and the same after a cycle.
+      expect(uiRole?.groups).toEqual([...(uiRole?.groups ?? [])].sort());
+      const again = e3.roles.find((r) => r.name.startsWith('Ui role'));
+      expect(again?.groups).toEqual(uiRole?.groups);
     });
 
-    it.fails('[E2] a role keeps its document group key and the group is not duplicated', () => {
-      // `roles[].groups: [g-support]` becomes a group keyed by the role key on import.
-      expect(e1.groups?.map((g) => g.key)).toContain(FULL_COVERAGE_KEYS.groups.support);
+    it('[E2] a role keeps its document group key and the group is not duplicated', () => {
+      for (const next of [e1, e2, e3]) {
+        expect(next.groups.map((g) => g.key)).toContain(K.groups.support);
+        expect(next.roles.find((r) => r.key === K.roles.editor)?.groups).toEqual([
+          K.groups.support,
+        ]);
+        expect(next.groups.filter((g) => g.name.startsWith('Support'))).toHaveLength(1);
+      }
+      expect(keysOf(e2.groups)).toEqual(keysOf(e1.groups));
+      expect(keysOf(e3.groups)).toEqual(keysOf(e1.groups));
     });
 
+    it('[E2] a group keeps its own metadata and exports its cdmSource next to grantGroupId', () => {
+      const support = e2.groups.find((g) => g.key === K.groups.support);
+      expect(support?.metadata).toMatchObject({ tier: 1 });
+      expect(support?.metadata).toHaveProperty('grantGroupId');
+      expect(support?.searchable).toEqual({ team: 'support' });
+      // The role's own metadata did not leak onto the group, as it did when the group was paired by role key.
+      expect(support?.metadata).not.toHaveProperty('origin');
+    });
+
+    it('[E2] a group two roles name is created once and linked to each', async () => {
+      const document = fullCoverageCdm(fixtureOptions());
+      const shared = {
+        ...document,
+        roles: document.roles.map((r) =>
+          r.key === K.roles.viewer ? { ...r, groups: [K.groups.support] } : r
+        ),
+      };
+      const projectId = await createProject('shared-group');
+      await importInto(projectId, shared);
+      const exported = await exportOf(projectId);
+      expect(exported.groups.filter((g) => g.key === K.groups.support)).toHaveLength(1);
+      expect(exported.roles.find((r) => r.key === K.roles.viewer)?.groups).toEqual([
+        K.groups.support,
+      ]);
+      expect(exported.roles.find((r) => r.key === K.roles.editor)?.groups).toEqual([
+        K.groups.support,
+      ]);
+    });
+
+    it('[E2] an unknown roles[].groups key is refused, naming the position', async () => {
+      const document = fullCoverageCdm(fixtureOptions());
+      const broken = {
+        ...document,
+        roles: document.roles.map((r, i) => (i === 1 ? { ...r, groups: ['g-nowhere'] } : r)),
+      };
+      await expect(importInto(await createProject('unknown-group'), broken)).rejects.toThrow(
+        /roles\[1\]\.groups\[0\].*g-nowhere/
+      );
+    });
+
+    it('[E2] a role keeps a rename-proof generated key, and a renamed tag keeps its key', async () => {
+      const projectId = await seedProject('rename');
+      const before = await exportOf(projectId);
+      await db
+        .update(tags)
+        .set({ name: `Renamed ${tag}`, color: 'purple' })
+        .where(
+          inArray(
+            tags.id,
+            before.tags.map((t) => (t.metadata as { grantTagId: string }).grantTagId)
+          )
+        );
+      const after = await exportOf(projectId);
+      expect(keysOf(after.tags)).toEqual(keysOf(before.tags));
+      const ui = (doc: ExportedDoc) => doc.roles.find((r) => r.name.startsWith('Ui role'))?.key;
+      await db
+        .update(roles)
+        .set({ name: `Ui renamed ${tag}` })
+        .where(like(roles.name, `Ui role rename ${tag}`));
+      const renamed = await exportOf(projectId);
+      expect(renamed.roles.find((r) => r.name.startsWith('Ui renamed'))?.key).toBe(ui(before));
+    });
+  });
+
+  describe('later slices (each flips its own case from it.fails to it)', () => {
     it.fails('[E3] merge of an export into its own project changes no counts', async () => {
       const projectC = await seedProject('merge');
       const own = await exportOf(projectC);

@@ -12,8 +12,6 @@ import type { ResourceCdmInput } from '@grantjs/schema';
 import {
   buildCdmImportMetadata,
   CDM_EXPORT_CATALOG_SNAPSHOT_KEY,
-  CDM_IMPORT_METADATA_KEY,
-  CDM_SOURCE_METADATA_KEY,
   isCdmCatalogSnapshotMetadata,
   isProjectCdmImportKind,
   mergeCdmImporterMetadata,
@@ -24,7 +22,8 @@ import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 import type { ProjectImportRepository } from '@/repositories/project-import.repository';
 
-import { buildExternalKey } from '../identity.lib';
+import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
+import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
 import { mapOwnerIdToExportedTagFields } from '../pivot-tag-export.lib';
 
 const RESOURCE_INPUT_KEY = 'resources' as const;
@@ -171,30 +170,31 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
   /**
    * Project current `project_resources` membership back to `ResourceCdmInput[]`.
    *
-   * Identity: `externalKey = buildExternalKey('resource', resourceId, slug)` so
-   * round-tripped imports never leak Grant UUIDs as identity. The Grant id is
-   * preserved under `metadata.grantResourceId` for traceability.
+   * Identity: `key = cdmExportKey({ kind: 'resource', ... })`: the key the import gave the
+   * resource, or a generated one built from the Grant id alone. The Grant id is preserved
+   * under `metadata.grantResourceId` for traceability.
    *
    * Emits every linked resource (catalog + CDM). Catalog-only rows include
    * {@link CDM_EXPORT_CATALOG_SNAPSHOT_KEY} so apply reuses existing rows.
    */
   public async export(ctx: CdmExportContext): Promise<readonly ResourceCdmInput[]> {
     const tx = ctx.tx as Transaction | undefined;
-    const [rows, tagRows] = await Promise.all([
+    const [rows, tagRows, tagDefs] = await Promise.all([
       this.exportRepo.getProjectLinkedResourcesForExport(ctx.projectId, tx),
       this.exportRepo.getProjectResourceTagsForExport(ctx.projectId, tx),
+      this.exportRepo.getProjectTagDefinitions(ctx.projectId, tx),
     ]);
     const tagByResource = mapOwnerIdToExportedTagFields(
-      tagRows.map((t) => ({
-        ownerId: t.resourceId,
-        tagId: t.tagId,
-        tagName: t.tagName,
-        tagColor: t.tagColor,
-        isPrimary: t.isPrimary,
-      }))
+      tagRows.map((t) => ({ ownerId: t.resourceId, tagId: t.tagId, isPrimary: t.isPrimary })),
+      cdmTagKeyById(ctx.projectId, tagDefs)
     );
     return rows.map((r) => {
-      const externalKey = buildExternalKey('resource', r.resourceId, r.slug);
+      const externalKey = cdmExportKey({
+        kind: 'resource',
+        projectId: ctx.projectId,
+        grantId: r.resourceId,
+        metadata: r.metadata,
+      });
       const cdmSource = extractCdmSourceMetadata(r.metadata);
       const catalogSnapshot = !isProjectCdmImportKind(r.metadata, ctx.projectId, 'resource');
       const metadata: Record<string, unknown> = {
@@ -216,16 +216,4 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
       };
     });
   }
-}
-
-function extractCdmSourceMetadata(
-  metadata: Record<string, unknown>
-): Record<string, unknown> | null {
-  const source = metadata[CDM_SOURCE_METADATA_KEY];
-  if (source == null || typeof source !== 'object' || Array.isArray(source)) {
-    return null;
-  }
-  const out = { ...(source as Record<string, unknown>) };
-  delete out[CDM_IMPORT_METADATA_KEY];
-  return Object.keys(out).length > 0 ? out : null;
 }

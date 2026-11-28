@@ -9,24 +9,21 @@ import type {
   IUserRoleService,
   IUserTagService,
 } from '@grantjs/core';
-import type { GroupCdmInput } from '@grantjs/schema';
 
 import { extractProjectUserMetadataForCdmExport } from '@/constants/cdm-import.constants';
 import { ConflictError, ValidationError } from '@/lib/errors';
-import {
-  extractCdmSearchableFromMetadata,
-  readCdmInputSearchable,
-} from '@/lib/search-document.lib';
+import { extractCdmSearchableFromMetadata } from '@/lib/search-document.lib';
 import { mergeUserAssignmentImporterMetadata } from '@/lib/sync-project-user-search-document.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 import type { ResolvedCdmPermission } from '@/repositories/project-import.repository';
 
+import { ensureCdmDocumentGroup } from '../cdm-document-group.lib';
 import type { CdmEntityBuilder } from '../cdm-entity-builder';
-import { cdmExportGroupKey, cdmExportRoleKey } from '../cdm-export-key.lib';
+import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
+import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
 import type { CdmPermissionRefInternal, CdmUserAssignmentInternal } from '../cdm-internal.types';
 import { isSyntheticCdmRoleMetadata } from '../cdm-synthetic.lib';
-import { buildExternalKey } from '../identity.lib';
 
 const USER_ASSIGNMENT_INPUT_KEY = 'userAssignments' as const;
 
@@ -171,56 +168,16 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
 
       const linkedDirectGroupIds: string[] = [];
       for (const dg of directGroups) {
-        let groupId = ctx.produced.groupIdsByKey.get(dg.groupKey);
-        if (!groupId) {
-          const doc = ctx.documentGroupsByKey.get(dg.groupKey);
-          if (!doc) {
-            throw new ValidationError(
-              `userAssignments[${effectiveUserId}]: unknown groupKey '${dg.groupKey}'; must appear in the groups section`
-            );
-          }
-          const displayName =
-            doc.name != null && String(doc.name).trim() !== ''
-              ? String(doc.name).trim()
-              : dg.groupKey;
-          const description =
-            typeof doc.description === 'string' && doc.description.trim() !== ''
-              ? doc.description.trim()
-              : null;
-          const perms = dg.permissionRefs.map(
-            (r) =>
-              ctx.lookupResolvedRef({
-                permissionKey: r.permissionKey ?? null,
-                resourceSlug: r.resourceSlug ?? null,
-                action: r.action ?? null,
-                permissionId: r.permissionId ?? null,
-                condition: (r.condition as Record<string, unknown> | null | undefined) ?? null,
-              }) as ResolvedCdmPermission
-          );
-          const docSearchable = readCdmInputSearchable(doc.searchable);
-          const docImporterMetadata = mergeUserAssignmentImporterMetadata(
-            doc.metadata as Record<string, unknown> | null | undefined,
-            docSearchable
-          );
-          const created = await this.builder.createDocumentGroup(
-            ctx.projectId,
-            dg.groupKey,
-            displayName,
-            description,
-            perms,
-            docImporterMetadata ?? doc.metadata,
-            tx,
-            docSearchable
-          );
-          groupId = created.groupId;
-          ctx.produced.groupIdsByKey.set(dg.groupKey, groupId);
-          await this.linkDocumentGroupTags(ctx, dg.groupKey, groupId, doc, tx);
-          ctx.result.groupsCreated += 1;
-          ctx.result.groupPermissionsLinked += created.groupPermissions;
-          ctx.result.projectGroupsLinked += created.projectGroups;
-          ctx.result.projectPermissionsLinked += created.projectPermissions;
-          ctx.result.projectResourcesLinked += created.projectResources;
-        }
+        const { groupId } = await ensureCdmDocumentGroup(
+          { builder: this.builder, groupTags: this.groupTags },
+          ctx,
+          {
+            groupKey: dg.groupKey,
+            permissionRefs: dg.permissionRefs,
+            position: `userAssignments[${effectiveUserId}]`,
+          },
+          tx
+        );
         linkedDirectGroupIds.push(groupId);
       }
 
@@ -332,31 +289,6 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
   }
 
   /**
-   * Links a document group's `tags` (each must be in the document's `tags` section), marking
-   * `primaryTag` as primary, the same way the role-template handler tags a group it links.
-   */
-  private async linkDocumentGroupTags(
-    ctx: CdmApplyContext,
-    groupKey: string,
-    groupId: string,
-    doc: GroupCdmInput,
-    tx: Transaction
-  ): Promise<void> {
-    const tagKeys = new Set((doc.tags ?? []).map((k) => k.trim()).filter((k) => k !== ''));
-    const primaryTagKey = doc.primaryTag?.trim() ?? '';
-    for (const tagKey of tagKeys) {
-      const tagId = ctx.produced.tagIds.get(tagKey);
-      if (!tagId) {
-        throw new ValidationError(
-          `groups[${groupKey}]: unknown tagKey '${tagKey}'; must appear in the tags section`
-        );
-      }
-      await this.groupTags.addGroupTag({ groupId, tagId, isPrimary: tagKey === primaryTagKey }, tx);
-      ctx.result.groupTagsLinked += 1;
-    }
-  }
-
-  /**
    * Sets this project's name for the person (`project_users.display_name`) to the document's
    * trimmed `name`, when it differs from the stored one. In project scope `User.name` reads
    * `displayName ?? users.name`, so each project keeps its own name for a shared user and the
@@ -420,21 +352,31 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
     const roleKeyById = new Map<string, string>();
     for (const r of roleRows) {
       if (syntheticRoleIds.has(r.roleId)) continue;
-      roleKeyById.set(r.roleId, cdmExportRoleKey(r.roleId, r.name, r.metadata));
+      roleKeyById.set(
+        r.roleId,
+        cdmExportKey({
+          kind: 'role',
+          projectId: ctx.projectId,
+          grantId: r.roleId,
+          metadata: r.metadata,
+        })
+      );
     }
 
     const permissionKeyById = new Map<string, string>();
     for (const p of cdmPermissions) {
       permissionKeyById.set(
         p.permissionId,
-        buildExternalKey('permission', p.permissionId, p.resourceSlug ?? '', p.action)
+        cdmExportKey({
+          kind: 'permission',
+          projectId: ctx.projectId,
+          grantId: p.permissionId,
+          metadata: p.metadata,
+        })
       );
     }
 
-    const tagKeyByTagId = new Map<string, string>();
-    for (const t of projectTagDefs) {
-      tagKeyByTagId.set(t.tagId, buildExternalKey('tag', t.tagId, t.name, t.color));
-    }
+    const tagKeyByTagId = cdmTagKeyById(ctx.projectId, projectTagDefs);
 
     const userIds = rows.map((u) => u.userId);
     const [directPerms, directGroups, userTagAssoc, userImporterKeys] = await Promise.all([
@@ -457,7 +399,15 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
         : Promise.resolve([]),
     ]);
     const groupKeyById = new Map(
-      groupRows.map((g) => [g.groupId, cdmExportGroupKey(g.groupId, g.name, g.metadata)])
+      groupRows.map((g) => [
+        g.groupId,
+        cdmExportKey({
+          kind: 'group',
+          projectId: ctx.projectId,
+          grantId: g.groupId,
+          metadata: g.metadata,
+        }),
+      ])
     );
     const permissionKeysByGroupId = new Map<string, Set<string>>();
     for (const row of groupPermRows) {
@@ -500,6 +450,7 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
         tagKeys: groupTagKeys,
         primaryGroupTagKey: pgk != null && groupTagKeys.includes(pgk) ? pgk : null,
         searchable: extractCdmSearchableFromMetadata(g.metadata),
+        metadata: extractCdmSourceMetadata(g.metadata),
       });
     }
 

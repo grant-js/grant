@@ -84,16 +84,46 @@ The orchestrator deduplicates refs from all entities, then resolves in one pass 
 | `users.groups`      | `userAssignments[].directGroupKeys`      | `user_groups`, `project_user_groups`           |
 | `users.roles`       | `userAssignments[].roleTemplateKeys`     | `user_roles` (unique pairs; see below)         |
 | `roles.permissions` | `roleTemplates[].permissionRefs`         | `role_permissions` or group path               |
-| `roles.groups`      | paired role + group template             | `role_groups`, `group_permissions`             |
+| `roles.groups`      | `roleTemplates[].documentGroups`         | `role_groups`, `group_permissions`             |
 
-A document group no role lists is created on its first `users.groups` reference, with its
-`tags` linked as `group_tags` (`primaryTag` marked primary), as on the role path. Each of those
-tags must appear in the `tags` section.
+A document group is created once, by `ensureCdmDocumentGroup` (`cdm-document-group.lib.ts`), on its
+first reference: from `roles.groups` (role-template handler, order 10) or, when no role names it,
+from `users.groups`. Same path for both: `CdmEntityBuilder.createDocumentGroup` writes the group
+under the **document group key** with its name, description, own permissions, `searchable` and
+`metadata`; its `tags` are linked as `group_tags` (`primaryTag` marked primary) and must appear in
+the `tags` section. A later reference gets the same row (`produced.groupIdsByKey`).
 
 A role template may have an empty `permissionRefs` list (a pure label role): the role is created with
 no permission links and exported back with an empty `permissions` list.
 The same holds on the group path (`roles[].groups` set, those groups carrying no permissions):
-`validateInput` accepts the empty list, apply calls `createRoleWithGroup` with `[]` and links no permissions.
+`validateInput` accepts the empty list and the role and its groups are created with no permission links.
+
+### Role groups
+
+`expandCdmSyncInput` refuses a `roles[].groups` key with no `groups[]` entry (`ValidationError`,
+`roles[i].groups[j]`), before any write. The role-template handler then, per role: creates each named group
+through `ensureCdmDocumentGroup` (a group two roles name is created once), creates the role with
+`createRoleWithDirectPermissions` using only the permissions **no group of the role carries**
+(compared by resolved permission id), and links each group with `role_groups`. It does not use
+`CdmEntityBuilder.createRoleWithGroup`, which keys the paired group by the role's key and cannot take a
+group key; that primitive is no longer called by an import (`cdm-entity-builder.ts` is unchanged).
+
+Export: `ProjectExportRepository.getLiveGroupIdsByRoleIds` returns every live `role_groups` link to a live group
+linked to the project (`project_groups`); `RoleTemplateCdmEntity.export` fills `linkedGrantGroups`,
+sorted by group key, and the assembler writes each group once with `metadata: { ...cdmSource, grantGroupId }`.
+The role's own `metadata.grantGroupId` is written only when it has exactly one group.
+
+## One key per entity in an export
+
+`cdmExportKey` (`cdm-export-key.lib.ts`) is the single rule for the key of a tag, resource, permission,
+role or group: the importer key in `metadata.cdmImport.externalKey` when the marker is for this project
+and this kind, else `buildExternalKey(kind, grantId)`. The generated key is built from the kind and the
+Grant id alone, never from a mutable field. Every place that writes a key or a reference uses it:
+the five section handlers, the role, group and user permission refs, the `tags` lists of every
+section (`cdmTagKeyById` maps a project's tags once; `mapOwnerIdToExportedTagFields` reads that map
+for `resource_tags` / `permission_tags`) and `permissions[].resource`. Users keep their own rule below.
+Two rows that carry the same importer key (a merge import run twice creates duplicates) export the same
+key; `validateSyncInput` refuses such a document, as it does for roles.
 
 `users.roles` listings are **not** collapsed at expand. Apply writes each unique
 `(user, role)` pair once (`addUserRolesForCdmImport`) and still increments

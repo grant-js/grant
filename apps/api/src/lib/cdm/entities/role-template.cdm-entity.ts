@@ -5,10 +5,10 @@ import type {
   CdmTeardownContext,
   ICdmEntityHandler,
   IGroupTagService,
+  IRoleGroupService,
   IRoleTagService,
 } from '@grantjs/core';
 
-import { CDM_IMPORT_METADATA_KEY, CDM_SOURCE_METADATA_KEY } from '@/constants/cdm-import.constants';
 import { ValidationError } from '@/lib/errors';
 import { extractCdmSearchableFromMetadata } from '@/lib/search-document.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
@@ -18,11 +18,16 @@ import type {
   ResolvedCdmPermission,
 } from '@/repositories/project-import.repository';
 
+import { ensureCdmDocumentGroup } from '../cdm-document-group.lib';
 import type { CdmEntityBuilder } from '../cdm-entity-builder';
-import { cdmExportGroupKey, cdmExportRoleKey, stripCdmRolePrefix } from '../cdm-export-key.lib';
-import type { CdmRoleTemplateInternal } from '../cdm-internal.types';
+import { cdmExportKey, cdmTagKeyById, stripCdmRolePrefix } from '../cdm-export-key.lib';
+import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
+import type {
+  CdmExportedGrantGroup,
+  CdmPermissionRefInternal,
+  CdmRoleTemplateInternal,
+} from '../cdm-internal.types';
 import { isSyntheticCdmRoleMetadata } from '../cdm-synthetic.lib';
-import { buildExternalKey } from '../identity.lib';
 
 const ROLE_TEMPLATE_INPUT_KEY = 'roleTemplates' as const;
 
@@ -48,7 +53,8 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
     private readonly exportRepo: ProjectExportRepository,
     private readonly builder: CdmEntityBuilder,
     private readonly roleTags: IRoleTagService,
-    private readonly groupTags: IGroupTagService
+    private readonly groupTags: IGroupTagService,
+    private readonly roleGroups: IRoleGroupService
   ) {}
 
   /**
@@ -64,20 +70,11 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
       }
       externalKeys.add(t.externalKey);
       assertUniqueStringArray(t.tagKeys, `roleTemplates[${t.externalKey}].tagKeys`);
-      assertUniqueStringArray(t.groupTagKeys, `roleTemplates[${t.externalKey}].groupTagKeys`);
       if (t.primaryRoleTagKey != null && t.primaryRoleTagKey !== '') {
         const tags = t.tagKeys ?? [];
         if (!tags.includes(t.primaryRoleTagKey)) {
           throw new ValidationError(
             `roleTemplates[${t.externalKey}]: primaryRoleTagKey must appear in tagKeys`
-          );
-        }
-      }
-      if (t.primaryGroupTagKey != null && t.primaryGroupTagKey !== '') {
-        const gtags = t.groupTagKeys ?? [];
-        if (!gtags.includes(t.primaryGroupTagKey)) {
-          throw new ValidationError(
-            `roleTemplates[${t.externalKey}]: primaryGroupTagKey must appear in groupTagKeys`
           );
         }
       }
@@ -89,7 +86,10 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
   ): readonly CdmPermissionRefSpec[] {
     const refs: CdmPermissionRefSpec[] = [];
     for (const t of input) {
-      for (const r of t.permissionRefs) {
+      for (const r of [
+        ...t.permissionRefs,
+        ...(t.documentGroups ?? []).flatMap((g) => g.permissionRefs),
+      ]) {
         if (r.permissionKey != null && r.permissionKey !== '') {
           refs.push({
             permissionKey: r.permissionKey,
@@ -137,59 +137,46 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
   ): Promise<void> {
     const tx = ctx.tx as Transaction;
     for (const tmpl of input) {
-      const perms = tmpl.permissionRefs.map((r) =>
-        this.lookupRef(ctx, {
-          permissionKey: r.permissionKey ?? null,
-          resourceSlug: r.resourceSlug ?? null,
-          action: r.action ?? null,
-          permissionId: r.permissionId ?? null,
-          condition: (r.condition as Record<string, unknown> | null | undefined) ?? null,
-        })
-      );
-      const usesGroupPath =
-        (tmpl.groupTagKeys?.length ?? 0) > 0 ||
-        (tmpl.linkedGroupImportName != null && tmpl.linkedGroupImportName !== '') ||
-        tmpl.linkedGrantGroup != null;
-
-      const { roleId, groupId, counts } = usesGroupPath
-        ? await this.builder.createRoleWithGroup(
-            ctx.projectId,
-            ctx.scope,
-            tmpl.externalKey,
-            tmpl.name,
-            tmpl.description ?? null,
-            'role',
-            perms,
-            tmpl.metadata,
-            tx,
-            {
-              groupDisplayName: tmpl.linkedGroupImportName ?? undefined,
-              groupDisplayDescription: tmpl.linkedGroupImportDescription ?? undefined,
-              groupSearchable: tmpl.groupSearchable ?? undefined,
-            },
-            tmpl.searchable
-          )
-        : await this.builder.createRoleWithDirectPermissions(
-            ctx.projectId,
-            ctx.scope,
-            tmpl.externalKey,
-            tmpl.name,
-            tmpl.description ?? null,
-            'role',
-            perms,
-            tmpl.metadata,
-            tx,
-            tmpl.searchable
-          );
-      ctx.produced.roleIdsByKey.set(tmpl.externalKey, roleId);
-      ctx.result.rolesCreated += 1;
-      if (usesGroupPath && groupId) {
-        ctx.result.groupsCreated += 1;
-        for (const groupKey of tmpl.linkedDocumentGroupKeys ?? []) {
-          ctx.produced.groupIdsByKey.set(groupKey, groupId);
+      const perms = tmpl.permissionRefs.map((r) => this.lookupRef(ctx, r));
+      // The role's groups first, each created once under its document group key (a group two
+      // roles name is shared). What a group carries itself stays on the group; the role keeps
+      // only the permissions no group of its own supplies, as direct role permissions.
+      const groupIds: string[] = [];
+      const groupPermissionIds = new Set<string>();
+      for (const dg of tmpl.documentGroups ?? []) {
+        const { groupId } = await ensureCdmDocumentGroup(
+          { builder: this.builder, groupTags: this.groupTags },
+          ctx,
+          {
+            groupKey: dg.groupKey,
+            permissionRefs: dg.permissionRefs,
+            position: `roleTemplates[${tmpl.externalKey}]`,
+          },
+          tx
+        );
+        groupIds.push(groupId);
+        for (const ref of dg.permissionRefs) {
+          groupPermissionIds.add(this.lookupRef(ctx, ref).id);
         }
       }
-      ctx.result.roleGroupsLinked += counts.roleGroups;
+      const { roleId, counts } = await this.builder.createRoleWithDirectPermissions(
+        ctx.projectId,
+        ctx.scope,
+        tmpl.externalKey,
+        tmpl.name,
+        tmpl.description ?? null,
+        'role',
+        perms.filter((p) => !groupPermissionIds.has(p.id)),
+        tmpl.metadata,
+        tx,
+        tmpl.searchable
+      );
+      for (const groupId of groupIds) {
+        await this.roleGroups.addRoleGroup({ roleId, groupId }, tx);
+        ctx.result.roleGroupsLinked += 1;
+      }
+      ctx.produced.roleIdsByKey.set(tmpl.externalKey, roleId);
+      ctx.result.rolesCreated += 1;
       ctx.result.groupPermissionsLinked += counts.groupPermissions;
       ctx.result.projectRolesLinked += counts.projectRoles;
       ctx.result.projectGroupsLinked += counts.projectGroups;
@@ -207,18 +194,6 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
         await this.roleTags.addRoleTag({ roleId, tagId, isPrimary }, tx);
         ctx.result.roleTagsLinked += 1;
       }
-      for (const tagKey of tmpl.groupTagKeys ?? []) {
-        const tagId = ctx.produced.tagIds.get(tagKey);
-        if (!tagId) {
-          throw new ValidationError(
-            `roleTemplates[${tmpl.externalKey}]: unknown groupTagKey '${tagKey}'; must appear in the tags section`
-          );
-        }
-        if (!usesGroupPath || !groupId) continue;
-        const isPrimary = tagKey === (tmpl.primaryGroupTagKey ?? '');
-        await this.groupTags.addGroupTag({ groupId, tagId, isPrimary }, tx);
-        ctx.result.groupTagsLinked += 1;
-      }
     }
   }
 
@@ -226,21 +201,22 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
    * Project current roles + their effective permissions back to the CDM
    * `RoleTemplateCdmInput` shape.
    *
-   * Identity preservation: `externalKey = cdmExportRoleKey(...)` and the linked group's
-   * `cdmExportGroupKey(...)`, the keys the user-assignment export references: an imported
-   * role or group keeps the importer's key, any other gets an opaque generated key.
-   * Round-tripped exports never leak Grant UUIDs as identity. The Grant ids are
-   * preserved under `metadata.cdmSource.grantRoleId` / `grantGroupId` for
-   * traceability.
+   * Identity: every key comes from `cdmExportKey`, the one rule the tag, resource, permission and
+   * user-assignment exports use too: an imported row keeps the key the importer gave it, any
+   * other row a generated key built from the Grant id alone. Round-tripped exports never leak
+   * Grant UUIDs as identity. The Grant ids are preserved under `metadata.grantRoleId` and, on
+   * each exported group, `metadata.grantGroupId`.
+   *
+   * Groups: every live `role_groups` link of a role, to a live group of the project, is
+   * exported (`linkedGrantGroups`), sorted by the group's key so the order does not depend on
+   * the database.
    *
    * Permission refs prefer the opaque `permissionKey` form when the underlying
    * permission appears in the exported `permissions[]` slice (CDM-owned or
    * catalog snapshot). Otherwise we fall back to `resourceSlug + action + condition`.
    *
-   * Tag references (`tagKeys`, `groupTagKeys`) use opaque tag external keys
-   * computed via `buildExternalKey('tag', ...)`, mirroring the tag handler's
-   * export. Tags not in `project_tags` are omitted because the cross-reference
-   * could not resolve on re-import.
+   * Tag references (`tagKeys`) use the tag handler's keys. Tags not in `project_tags` are
+   * omitted because the cross-reference could not resolve on re-import.
    */
   public async export(ctx: CdmExportContext): Promise<readonly CdmRoleTemplateInternal[]> {
     const tx = ctx.tx as Transaction | undefined;
@@ -251,29 +227,31 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
     if (exportableRows.length === 0) return [];
 
     const roleIds = exportableRows.map((r) => r.roleId);
-    const [roleTagAssoc, groupIdByRoleId, projectTagDefs, cdmPermissions] = await Promise.all([
+    const [roleTagAssoc, groupIdsByRoleId, projectTagDefs, cdmPermissions] = await Promise.all([
       this.exportRepo.getRoleTagsByRoleIds(roleIds, tx),
-      this.exportRepo.getCdmGroupIdsForRoleIds(roleIds, tx),
+      this.exportRepo.getLiveGroupIdsByRoleIds(roleIds, ctx.projectId, tx),
       this.exportRepo.getProjectTagDefinitions(ctx.projectId, tx),
       this.exportRepo.getProjectLinkedPermissionsForExport(ctx.projectId, tx),
     ]);
-    const groupIds = Array.from(new Set(Array.from(groupIdByRoleId.values())));
+    const groupIds = Array.from(new Set([...groupIdsByRoleId.values()].flat()));
     const [groupTagAssoc, groupRows, groupPermRows] = await Promise.all([
       this.exportRepo.getGroupTagsByGroupIds(groupIds, tx),
       this.exportRepo.getGroupsByIds(groupIds, tx),
       this.exportRepo.getGroupPermissionIdsByGroupIds(groupIds, tx),
     ]);
 
-    const tagKeyByTagId = new Map<string, string>();
-    for (const t of projectTagDefs) {
-      tagKeyByTagId.set(t.tagId, buildExternalKey('tag', t.tagId, t.name, t.color));
-    }
+    const tagKeyByTagId = cdmTagKeyById(ctx.projectId, projectTagDefs);
 
     const permissionKeyById = new Map<string, string>();
     for (const p of cdmPermissions) {
       permissionKeyById.set(
         p.permissionId,
-        buildExternalKey('permission', p.permissionId, p.resourceSlug ?? '', p.action)
+        cdmExportKey({
+          kind: 'permission',
+          projectId: ctx.projectId,
+          grantId: p.permissionId,
+          metadata: p.metadata,
+        })
       );
     }
 
@@ -288,12 +266,6 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
       }
       acc.add(pk);
     }
-    const sortedPermissionKeysByGroupId = new Map<string, readonly string[]>();
-    for (const [gid, set] of permissionKeysByGroupId) {
-      sortedPermissionKeysByGroupId.set(gid, [...set].sort());
-    }
-
-    const groupMetaById = new Map(groupRows.map((g) => [g.groupId, g]));
 
     const tagKeysByRoleId = new Map<string, string[]>();
     const primaryRoleTagKeyByRoleId = new Map<string, string>();
@@ -320,36 +292,51 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
       }
     }
 
+    const exportedGroupById = new Map<string, CdmExportedGrantGroup>();
+    for (const g of groupRows) {
+      const groupTagKeys = (tagKeysByGroupId.get(g.groupId) ?? []).slice().sort();
+      const pgk = primaryGroupTagKeyByGroupId.get(g.groupId);
+      exportedGroupById.set(g.groupId, {
+        grantGroupId: g.groupId,
+        groupKey: cdmExportKey({
+          kind: 'group',
+          projectId: ctx.projectId,
+          grantId: g.groupId,
+          metadata: g.metadata,
+        }),
+        groupName: g.name,
+        groupDescription: g.description,
+        permissionKeys: [...(permissionKeysByGroupId.get(g.groupId) ?? [])].sort(),
+        tagKeys: groupTagKeys,
+        primaryGroupTagKey: pgk != null && groupTagKeys.includes(pgk) ? pgk : null,
+        searchable: extractCdmSearchableFromMetadata(g.metadata),
+        metadata: extractCdmSourceMetadata(g.metadata),
+      });
+    }
+
     return exportableRows.map((r) => {
-      const groupId = groupIdByRoleId.get(r.roleId);
+      const linkedGrantGroups = (groupIdsByRoleId.get(r.roleId) ?? [])
+        .map((groupId) => exportedGroupById.get(groupId))
+        .filter((g): g is CdmExportedGrantGroup => g != null)
+        .sort((a, b) => a.groupKey.localeCompare(b.groupKey));
       const tagKeys = (tagKeysByRoleId.get(r.roleId) ?? []).slice().sort();
-      const groupTagKeys = groupId ? (tagKeysByGroupId.get(groupId) ?? []).slice().sort() : [];
       const prk = primaryRoleTagKeyByRoleId.get(r.roleId);
       const primaryRoleTagKey = prk != null && tagKeys.includes(prk) ? prk : undefined;
-      const pgk = groupId ? primaryGroupTagKeyByGroupId.get(groupId) : undefined;
-      const primaryGroupTagKey = pgk != null && groupTagKeys.includes(pgk) ? pgk : undefined;
       const cdmSource = extractCdmSourceMetadata(r.metadata);
       const metadata = {
         ...(cdmSource ?? {}),
         grantRoleId: r.roleId,
-        ...(groupId ? { grantGroupId: groupId } : {}),
+        ...(linkedGrantGroups.length === 1
+          ? { grantGroupId: linkedGrantGroups[0]!.grantGroupId }
+          : {}),
       };
-      const groupMeta = groupId ? groupMetaById.get(groupId) : undefined;
-      const linkedGrantGroup =
-        groupId && groupMeta
-          ? {
-              grantGroupId: groupId,
-              groupKey: cdmExportGroupKey(groupId, groupMeta.name, groupMeta.metadata ?? {}),
-              groupName: groupMeta.name,
-              groupDescription: groupMeta.description,
-              permissionKeys: sortedPermissionKeysByGroupId.get(groupId) ?? [],
-              tagKeys: groupTagKeys,
-              primaryGroupTagKey: primaryGroupTagKey ?? null,
-              searchable: groupMeta ? extractCdmSearchableFromMetadata(groupMeta.metadata) : null,
-            }
-          : undefined;
       return {
-        externalKey: cdmExportRoleKey(r.roleId, r.name, r.metadata),
+        externalKey: cdmExportKey({
+          kind: 'role',
+          projectId: ctx.projectId,
+          grantId: r.roleId,
+          metadata: r.metadata,
+        }),
         name: stripCdmRolePrefix(r.name),
         description: r.description,
         permissionRefs: r.permissions.map((p) => {
@@ -372,29 +359,25 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
         searchable: extractCdmSearchableFromMetadata(r.metadata),
         tagKeys: tagKeys.length > 0 ? tagKeys : undefined,
         primaryRoleTagKey,
-        groupTagKeys: groupTagKeys.length > 0 ? groupTagKeys : undefined,
-        primaryGroupTagKey,
-        linkedGrantGroup,
+        linkedGrantGroups: linkedGrantGroups.length > 0 ? linkedGrantGroups : undefined,
       };
     });
   }
 
-  private lookupRef(ctx: CdmApplyContext, ref: CdmPermissionRefSpec): ResolvedCdmPermission {
-    return ctx.lookupResolvedRef(ref) as ResolvedCdmPermission;
+  private lookupRef(ctx: CdmApplyContext, ref: CdmPermissionRefInternal): ResolvedCdmPermission {
+    return ctx.lookupResolvedRef({
+      permissionKey: ref.permissionKey ?? null,
+      resourceSlug: ref.resourceSlug ?? null,
+      action: ref.action ?? null,
+      permissionId: ref.permissionId ?? null,
+      condition: (ref.condition as Record<string, unknown> | null | undefined) ?? null,
+    }) as ResolvedCdmPermission;
   }
 }
 
 /**
- * Extract the importer-owned `cdmSource` payload, dropping Grant's reserved
- * `cdmImport` envelope so the round-tripped export can be re-imported via
- * `mergeCdmImporterMetadata` without the reserved-key violation check firing.
- *
- * Returns `null` when the source has no importer metadata, matching the
- * optional shape of `RoleTemplateCdmInput.metadata`.
- */
-/**
  * Throws when `values` contains duplicates. Used to surface duplicate `tagKeys`
- * / `groupTagKeys` early during input validation.
+ * during input validation.
  */
 function assertUniqueStringArray(
   values: readonly string[] | null | undefined,
@@ -408,17 +391,4 @@ function assertUniqueStringArray(
     }
     seen.add(v);
   }
-}
-
-function extractCdmSourceMetadata(
-  metadata: Record<string, unknown>
-): Record<string, unknown> | null {
-  const source = metadata[CDM_SOURCE_METADATA_KEY];
-  if (source == null || typeof source !== 'object' || Array.isArray(source)) {
-    return null;
-  }
-  const out = { ...(source as Record<string, unknown>) };
-  // Belt-and-suspenders: never let `cdmImport` leak into the export.
-  delete out[CDM_IMPORT_METADATA_KEY];
-  return Object.keys(out).length > 0 ? out : null;
 }

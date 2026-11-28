@@ -76,6 +76,7 @@ function buildHandler(deps?: {
     getProjectLinkedPermissionsForExport: ReturnType<typeof vi.fn>;
     getProjectLinkedResourcesForExport: ReturnType<typeof vi.fn>;
     getProjectPermissionTagsForExport: ReturnType<typeof vi.fn>;
+    getProjectTagDefinitions: ReturnType<typeof vi.fn>;
   };
   permissions?: { createPermission: ReturnType<typeof vi.fn> };
   projectPermissions?: { addProjectPermission: ReturnType<typeof vi.fn> };
@@ -368,12 +369,12 @@ describe('PermissionCdmEntity', () => {
     ).rejects.toThrow(/resourceKey "missing" must reference a resource declared/);
   });
 
-  it('export emits opaque key, references resource key, and embeds grantPermissionId', async () => {
+  it('export keeps the importer key, references the resource key, and embeds grantPermissionId', async () => {
     const resourceId = '60000000-0000-4000-8000-0000000000aa';
     const permissionId = '60000000-0000-4000-8000-0000000000bb';
-    const expectedResourceKey = buildExternalKey('resource', resourceId, 'documents');
+    const expectedResourceKey = buildExternalKey('resource', resourceId);
     const tagId = '70000000-0000-4000-8000-000000000001';
-    const expectedTagKey = buildExternalKey('tag', tagId, 'Document', 'blue');
+    const expectedTagKey = 'tk1';
     const getProjectLinkedResourcesForExport = vi.fn().mockResolvedValue([
       {
         resourceId,
@@ -403,9 +404,16 @@ describe('PermissionCdmEntity', () => {
       {
         permissionId,
         tagId,
-        tagName: 'Document',
-        tagColor: 'blue',
         isPrimary: true,
+      },
+    ]);
+    const getProjectTagDefinitions = vi.fn().mockResolvedValue([
+      {
+        tagId,
+        name: 'Document',
+        color: 'blue',
+        isPrimary: false,
+        metadata: { [CDM_IMPORT_METADATA_KEY]: { projectId, kind: 'tag', externalKey: 'tk1' } },
       },
     ]);
     const { handler } = buildHandler({
@@ -413,6 +421,7 @@ describe('PermissionCdmEntity', () => {
         getProjectLinkedPermissionsForExport,
         getProjectLinkedResourcesForExport,
         getProjectPermissionTagsForExport,
+        getProjectTagDefinitions,
       },
     });
 
@@ -421,7 +430,7 @@ describe('PermissionCdmEntity', () => {
 
     expect(out).toEqual([
       {
-        key: expect.stringMatching(/^cdm-permission-[a-f0-9]{16}$/),
+        key: 'orig',
         resource: expectedResourceKey,
         action: 'read',
         name: 'Documents:read',
@@ -471,6 +480,7 @@ describe('PermissionCdmEntity', () => {
           },
         ]),
         getProjectPermissionTagsForExport: vi.fn().mockResolvedValue([]),
+        getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
       },
     });
 
@@ -510,6 +520,7 @@ describe('PermissionCdmEntity', () => {
         getProjectLinkedPermissionsForExport,
         getProjectLinkedResourcesForExport,
         getProjectPermissionTagsForExport: vi.fn().mockResolvedValue([]),
+        getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
       },
     });
 
@@ -519,6 +530,8 @@ describe('PermissionCdmEntity', () => {
       grantPermissionId: permissionId,
       [CDM_EXPORT_CATALOG_SNAPSHOT_KEY]: true,
     });
+    // Built from the kind and the Grant id alone, so a slug or action change keeps it.
+    expect(out[0].key).toBe(buildExternalKey('permission', permissionId));
   });
 
   it('export skips orphan permissions whose resource is not exported', async () => {
@@ -540,6 +553,7 @@ describe('PermissionCdmEntity', () => {
         getProjectLinkedPermissionsForExport,
         getProjectLinkedResourcesForExport,
         getProjectPermissionTagsForExport: vi.fn().mockResolvedValue([]),
+        getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
       },
     });
 

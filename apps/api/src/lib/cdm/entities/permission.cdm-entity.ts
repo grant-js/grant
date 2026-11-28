@@ -13,8 +13,6 @@ import { PermissionCdmInput } from '@grantjs/schema';
 import {
   buildCdmImportMetadata,
   CDM_EXPORT_CATALOG_SNAPSHOT_KEY,
-  CDM_IMPORT_METADATA_KEY,
-  CDM_SOURCE_METADATA_KEY,
   isCdmCatalogSnapshotMetadata,
   isProjectCdmImportKind,
   mergeCdmImporterMetadata,
@@ -25,7 +23,8 @@ import { Transaction } from '@/lib/transaction-manager.lib';
 import type { ProjectExportRepository } from '@/repositories/project-export.repository';
 import type { ProjectImportRepository } from '@/repositories/project-import.repository';
 
-import { buildExternalKey } from '../identity.lib';
+import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
+import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
 import { resolveSinglePermissionRef } from '../permission-ref.lib';
 import { mapOwnerIdToExportedTagFields } from '../pivot-tag-export.lib';
 
@@ -164,32 +163,41 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
    * Project current `project_permissions` membership back to
    * `PermissionCdmInput[]`.
    *
-   * Identity: `externalKey = buildExternalKey('permission', permissionId, slug, action)`.
+   * Identity: `key = cdmExportKey({ kind: 'permission', ... })`: the key the import gave the
+   * permission, or a generated one built from the Grant id alone.
    * `resourceKey` is the matching resource's exported key (recomputed here so a
    * single re-export call is enough — handlers don't share state via this path).
    * The Grant id is preserved under `metadata.grantPermissionId`.
    */
   public async export(ctx: CdmExportContext): Promise<readonly PermissionCdmInput[]> {
     const tx = ctx.tx as Transaction | undefined;
-    const [permissionRows, resourceRows, permissionTagRows] = await Promise.all([
+    const [permissionRows, resourceRows, permissionTagRows, tagDefs] = await Promise.all([
       this.exportRepo.getProjectLinkedPermissionsForExport(ctx.projectId, tx),
       this.exportRepo.getProjectLinkedResourcesForExport(ctx.projectId, tx),
       this.exportRepo.getProjectPermissionTagsForExport(ctx.projectId, tx),
+      this.exportRepo.getProjectTagDefinitions(ctx.projectId, tx),
     ]);
 
     const resourceKeyById = new Map<string, string>();
     for (const r of resourceRows) {
-      resourceKeyById.set(r.resourceId, buildExternalKey('resource', r.resourceId, r.slug));
+      resourceKeyById.set(
+        r.resourceId,
+        cdmExportKey({
+          kind: 'resource',
+          projectId: ctx.projectId,
+          grantId: r.resourceId,
+          metadata: r.metadata,
+        })
+      );
     }
 
     const tagByPermission = mapOwnerIdToExportedTagFields(
       permissionTagRows.map((t) => ({
         ownerId: t.permissionId,
         tagId: t.tagId,
-        tagName: t.tagName,
-        tagColor: t.tagColor,
         isPrimary: t.isPrimary,
-      }))
+      })),
+      cdmTagKeyById(ctx.projectId, tagDefs)
     );
 
     return permissionRows.flatMap((p) => {
@@ -200,12 +208,12 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
       if (!resourceKey) {
         return [];
       }
-      const externalKey = buildExternalKey(
-        'permission',
-        p.permissionId,
-        p.resourceSlug ?? '',
-        p.action
-      );
+      const externalKey = cdmExportKey({
+        kind: 'permission',
+        projectId: ctx.projectId,
+        grantId: p.permissionId,
+        metadata: p.metadata,
+      });
       const cdmSource = stripPivotDerivedMetadata(extractCdmSourceMetadata(p.metadata));
       const catalogSnapshot = !isProjectCdmImportKind(p.metadata, ctx.projectId, 'permission');
       const metadata: Record<string, unknown> = {
@@ -245,17 +253,5 @@ function stripPivotDerivedMetadata(
   if (metadata == null) return null;
   const out = { ...metadata };
   for (const k of PIVOT_DERIVED_METADATA_KEYS) delete out[k];
-  return Object.keys(out).length > 0 ? out : null;
-}
-
-function extractCdmSourceMetadata(
-  metadata: Record<string, unknown>
-): Record<string, unknown> | null {
-  const source = metadata[CDM_SOURCE_METADATA_KEY];
-  if (source == null || typeof source !== 'object' || Array.isArray(source)) {
-    return null;
-  }
-  const out = { ...(source as Record<string, unknown>) };
-  delete out[CDM_IMPORT_METADATA_KEY];
   return Object.keys(out).length > 0 ? out : null;
 }

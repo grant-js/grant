@@ -1,62 +1,60 @@
 import { CDM_IMPORT_METADATA_KEY } from '@/constants/cdm-import.constants';
 
-import type { CdmExternalKeyKind } from './identity.lib';
 import { buildExternalKey } from './identity.lib';
-
-function resolveCdmExportExternalKey(
-  kind: CdmExternalKeyKind,
-  grantId: string,
-  displayName: string,
-  metadata: Record<string, unknown>,
-  ...hashInputs: string[]
-): string {
-  const cdmImport = metadata[CDM_IMPORT_METADATA_KEY];
-  if (cdmImport != null && typeof cdmImport === 'object' && !Array.isArray(cdmImport)) {
-    const externalKey = (cdmImport as { externalKey?: string }).externalKey?.trim();
-    if (externalKey && externalKey.length > 0) {
-      return externalKey;
-    }
-  }
-  return buildExternalKey(kind, grantId, displayName, ...hashInputs);
-}
 
 /** A role's name without the `CDM: ` prefix an import gives the roles it creates. */
 export function stripCdmRolePrefix(name: string): string {
   return name.startsWith('CDM: ') ? name.slice('CDM: '.length) : name;
 }
 
-/**
- * The one export key of a role: `roles[].key` and every `users[].roles` entry use it, so a
- * re-import resolves each assignment. An imported role keeps the importer's key.
- */
-export function cdmExportRoleKey(
-  roleId: string,
-  name: string,
-  metadata: Record<string, unknown>
-): string {
-  return resolveCdmExportExternalKey('role', roleId, stripCdmRolePrefix(name), metadata);
-}
+/** The kinds of entity an export names by an external key and references from other sections. */
+export type CdmKeyedKind = 'tag' | 'resource' | 'permission' | 'role' | 'group';
 
 /**
- * The one export key of a group: `groups[].key`, `roles[].groups` and `users[].groups` use it.
- * An imported group keeps the importer's key.
+ * The one export key of a tag, resource, permission, role or group: what `tags[].key`,
+ * `resources[].key`, `permissions[].key`, `roles[].key`, `groups[].key` and every reference to
+ * them (role, group and user permission refs, `tags` lists, `primaryTag`, `permissions[].resource`,
+ * `roles[].groups`, `users[].roles`, `users[].groups`) use, so a re-import resolves each one.
+ *
+ * A row the import created keeps the key the document gave it: the importer key in
+ * `metadata.cdmImport`, read only when it is for `projectId` and `kind`. Any other row gets a
+ * generated key, built from the kind and the Grant id alone. A mutable field (a tag's name or
+ * colour, a role's name) is never part of it, so a rename does not change the key.
  */
-export function cdmExportGroupKey(
-  groupId: string,
-  name: string,
-  metadata: Record<string, unknown>
-): string {
-  return resolveCdmExportExternalKey('group', groupId, name, metadata);
+export function cdmExportKey(params: {
+  kind: CdmKeyedKind;
+  projectId: string;
+  grantId: string;
+  metadata: Record<string, unknown> | null | undefined;
+}): string {
+  return (
+    readImporterKey(params.metadata, params.projectId, params.kind) ??
+    buildExternalKey(params.kind, params.grantId)
+  );
 }
 
-function readImporterUserKey(
+/** Tag id to export key for the tags of a project (`project_tags`), one map for every section. */
+export function cdmTagKeyById(
+  projectId: string,
+  tagDefinitions: readonly { tagId: string; metadata: Record<string, unknown> }[]
+): Map<string, string> {
+  return new Map(
+    tagDefinitions.map((t) => [
+      t.tagId,
+      cdmExportKey({ kind: 'tag', projectId, grantId: t.tagId, metadata: t.metadata }),
+    ])
+  );
+}
+
+function readImporterKey(
   metadata: Record<string, unknown> | null | undefined,
-  projectId: string
-) {
+  projectId: string,
+  kind: CdmKeyedKind | 'user'
+): string | null {
   const marker = metadata?.[CDM_IMPORT_METADATA_KEY];
   if (marker == null || typeof marker !== 'object' || Array.isArray(marker)) return null;
   const m = marker as { projectId?: unknown; kind?: unknown; externalKey?: unknown };
-  if (m.kind !== 'user' || m.projectId !== projectId) return null;
+  if (m.kind !== kind || m.projectId !== projectId) return null;
   const key = typeof m.externalKey === 'string' ? m.externalKey.trim() : '';
   return key === '' ? null : key;
 }
@@ -74,7 +72,7 @@ export function resolveCdmUserImporterKey(params: {
   globalMetadata?: Record<string, unknown> | null;
 }): string | null {
   return (
-    readImporterUserKey(params.membershipMetadata, params.projectId) ??
-    readImporterUserKey(params.globalMetadata, params.projectId)
+    readImporterKey(params.membershipMetadata, params.projectId, 'user') ??
+    readImporterKey(params.globalMetadata, params.projectId, 'user')
   );
 }
