@@ -97,8 +97,9 @@ function build() {
   };
 }
 
-const keysOf = (doc: { users?: { key: { value: string; findBy: string } }[] | null }) =>
-  (doc.users ?? []).map((u) => `${u.key.findBy}:${u.key.value}`).sort();
+const keysOf = (doc: {
+  users?: readonly { key: { value: string; findBy?: string | null } }[] | null;
+}) => (doc.users ?? []).map((u) => `${u.key.findBy}:${u.key.value}`).sort();
 
 const logged = () =>
   JSON.stringify([
@@ -201,7 +202,7 @@ describe('ProjectExportService opt-in identities', () => {
     expect(logged()).not.toContain('example.test');
     expect(logged()).not.toContain(HASH_ONE);
     const auditMetadata = JSON.stringify(
-      (exportCredentials.mock.calls[0][0] as { auditMetadata: unknown }).auditMetadata
+      (exportCredentials.mock.calls[0][0] as unknown as { auditMetadata: unknown }).auditMetadata
     );
     expect(auditMetadata).not.toContain('example.test');
     expect(auditMetadata).not.toContain(HASH_ONE);

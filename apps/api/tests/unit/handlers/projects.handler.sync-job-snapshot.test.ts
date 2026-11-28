@@ -28,12 +28,13 @@ function createHandler(opts: { operation: ProjectSyncJobOperation; payload: unkn
     }),
     getPayload: vi.fn().mockResolvedValue({ payload: opts.payload }),
   };
-  const handler = new ProjectHandler(
-    ...(Array.from({ length: 10 }, () => ({})) as [never]),
-    syncJobs as never,
-    null as never,
-    ...(Array.from({ length: 4 }, () => ({})) as [never])
-  );
+  const args = [
+    ...Array.from({ length: 10 }, () => ({})),
+    syncJobs,
+    null,
+    ...Array.from({ length: 4 }, () => ({})),
+  ] as unknown as ConstructorParameters<typeof ProjectHandler>;
+  const handler = new ProjectHandler(...args);
   return { handler, syncJobs };
 }
 
