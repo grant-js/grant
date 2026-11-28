@@ -64,9 +64,18 @@ import {
 
 const url = process.env.GRANT_TEST_DATABASE_URL;
 
-type ExportedDoc = Awaited<
+type RawExport = Awaited<
   ReturnType<ReturnType<typeof createServices>['projectExport']['exportProjectCdm']>
 >;
+/** An export always carries every section it was asked for; the schema type says "maybe". */
+type ExportedDoc = RawExport & {
+  roles: NonNullable<RawExport['roles']>;
+  users: NonNullable<RawExport['users']>;
+  groups: NonNullable<RawExport['groups']>;
+  tags: NonNullable<RawExport['tags']>;
+  resources: NonNullable<RawExport['resources']>;
+  permissions: NonNullable<RawExport['permissions']>;
+};
 
 describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
   const client = postgres(url ?? 'postgres://unused', { max: 10, onnotice: () => {} });
@@ -137,15 +146,17 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
     projectId: string,
     sections?: readonly ('roles' | 'users' | 'groups' | 'resources' | 'permissions' | 'tags')[]
   ): Promise<ExportedDoc> =>
-    asProject(projectId, (services, tx) =>
-      services.projectExport.exportProjectCdm(
-        {
-          projectId,
-          scope: scopeOf(projectId),
-          ...(sections ? { sections: sections as never } : {}),
-        },
-        tx as never
-      )
+    asProject(
+      projectId,
+      (services, tx) =>
+        services.projectExport.exportProjectCdm(
+          {
+            projectId,
+            scope: scopeOf(projectId),
+            ...(sections ? { sections: sections as never } : {}),
+          },
+          tx as never
+        ) as Promise<ExportedDoc>
     );
 
   /** What a file would carry: the export serialised, parsed and validated as the sync job does. */

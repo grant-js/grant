@@ -156,7 +156,7 @@ describe('assembleExportedSyncProjectInput permission tags and groups come from 
       resourcesSlice: [],
       permissionsSlice: permissionsSlice as never,
       tagsSlice: [],
-    }).permissions;
+    }).permissions ?? [];
 
   it('never reads tags, primaryTag or groups back from metadata', () => {
     const [p] = assemble([
