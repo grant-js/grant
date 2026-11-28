@@ -103,9 +103,10 @@ async function projectImportingOneUser(owner: TestUser, key: { value: string; fi
   };
 
   /**
-   * The name an export gives back for the user the import created: its provisioned entry
-   * (`metadata.grantUserId`). The assignment entry of the same user carries the key as its
-   * name, as it always has, and is not what this checks.
+   * The name an export gives back for the user the import created. An export lists each user
+   * once, under the key the import gave them, with their project name; it no longer adds a
+   * bare provisioned entry (`metadata.grantUserId`) for an assigned user, so exactly one
+   * entry may name this user, by key or by id.
    */
   const exportedNameOf = async (userId: string) => {
     const exported = await postExport(owner.authHeader, projectId, scope, exportInput());
@@ -119,11 +120,14 @@ async function projectImportingOneUser(owner: TestUser, key: { value: string; fi
     );
     const snap = await downloadSnapshot(owner.authHeader, projectId, done.id, scope);
     expect(snap.status).toBe(200);
-    const provisioned = (snap.snapshot.users ?? []).filter(
-      (u) => (u.metadata as Record<string, unknown> | null)?.grantUserId === userId
+    const entries = (snap.snapshot.users ?? []).filter(
+      (u) =>
+        u.key.value === key.value ||
+        (u.metadata as Record<string, unknown> | null)?.grantUserId === userId
     );
-    expect(provisioned).toHaveLength(1);
-    return provisioned[0]!.name;
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.key).toMatchObject({ value: key.value });
+    return entries[0]!.name;
   };
 
   return { projectId, importAs, exportedNameOf };
