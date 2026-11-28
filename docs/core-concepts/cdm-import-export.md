@@ -136,14 +136,14 @@ Replace-import removes existing **CDM-managed** rows for the project, then appli
 
 ## Global catalog vs CDM-owned
 
-|                    | Global catalog                                                                                    | CDM-owned rows                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **What**           | Seeded `resources` / `permissions` shared by all projects                                         | Rows with `metadata.cdmImport` for this project      |
-| **In export JSON** | Referenced as `resourceSlug:action` strings; `resources` / `permissions` sections often **empty** | Listed in CDM sections when custom definitions exist |
-| **On edit**        | Changes affect **every** project using that catalog row                                           | Scoped to the project’s CDM import envelope          |
-| **Isolation**      | Not isolated per project today                                                                    | —                                                    |
+|                    | Global catalog                                                                                                                                                            | CDM-owned rows                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **What**           | Seeded `resources` / `permissions` shared by all projects                                                                                                                 | Rows with `metadata.cdmImport` for this project |
+| **In export JSON** | Referenced as `resourceSlug:action` strings in roles and users; also **listed** in `resources` / `permissions` (flagged as a catalog snapshot) when linked to the project | Listed in CDM sections                          |
+| **On edit**        | Changes affect **every** project using that catalog row                                                                                                                   | Scoped to the project’s CDM import envelope     |
+| **Isolation**      | Not isolated per project today                                                                                                                                            | —                                               |
 
-Imports resolve standard grants via **`permissionRefs`** (`resourceSlug` + `action` [+ `condition`]). CDM `resources` / `permissions` arrays list only **project-created** definitions (`metadata.cdmImport`), not the full system catalog.
+Imports resolve standard grants via **`permissionRefs`** (`resourceSlug` + `action` [+ `condition`]). An export's `resources` / `permissions` arrays list **every row linked to the project** (`project_resources` / `project_permissions`): the project's own definitions and the catalog rows it uses, not the whole system catalog. A catalog row is flagged `cdmExportCatalogSnapshot` and bound by its Grant id on import (`grantResourceId` / `grantPermissionId`), so such a document imports cleanly only on the instance it came from; carrying one to another instance by slug is a later change.
 
 ::: info
 **Strict per-project catalog isolation** (forking global permissions so edits never leak across projects) is not shipped. Treat catalog rows as **instance-wide** until a portable-catalog mode exists. See [Future: portable catalog](#future-portable-catalog) below.
@@ -246,6 +246,12 @@ The global `name` above is not the name a project shows. Every provisioned user 
 - **A replace import overwrites edits.** An operator's or a person's own edit of the project display name is replaced by the document's name on the next import that lists them with a different name.
 - **Length.** The column holds 255 characters. A longer `name` fails the whole import (naming the position in `users[]`); it is never truncated.
 - **Export.** `users[].name` of an exported user is this project's display name, or the global name when the project has none, so an import followed by an export gives the document's names back. Users assigned roles, groups or permissions are named the same way, so on another instance a user [imported from an unknown id](#unknown-user-id) gets the person's name as this project's display name instead of the id.
+
+### Users in an export {#users-in-export}
+
+- **One entry per user, under one key.** A user an export names has the key an import gave it. The key is read from this project's **membership row** marker first, then from the global user's marker, so a user matched by e-mail or `grantUserId` (which only carries the membership marker) comes out keyed instead of as `findBy: id`. A generated `cdm-user-…` key is used only for a user with no import key at all. Assigned users, API keys and users the import created without assigning anything all resolve the key the same way.
+- **No duplicate of an assigned user.** A user an import created and the document assigns roles, groups or permissions is exported once, with its assignments. It used to come out a second time as a bare entry under a generated key, which the next import created as a new user; every export-import cycle added one more. The export now drops a bare entry whose Grant user is already exported with assignments, matched by user id and not by key. A created user with no assignment is still listed once, bare, under its own key.
+- **Live users only.** An export never names a soft-deleted user, however it is still linked to the project, since an import refuses a deleted id.
 
 ### Linking an imported user to an existing identity {#identity-link}
 
@@ -483,6 +489,8 @@ CDM-managed rows carry:
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `metadata.cdmImport` | `projectId`, `kind`, `externalKey`, and for API keys `secretFingerprint` (HMAC only; never exported) |
 | `metadata.cdmSource` | Trace ids (`grantRoleId`, `grantUserId`, …) and importer-owned JSON                                  |
+
+A permission's `groups`, `tags` and `primaryTag` are **not** copied into its metadata on import: the pivots (`group_permissions`, `permission_tags`) are their only source, and an export reads them from there. An export also drops those three fields from a permission's `metadata`, so rows written by earlier imports, whose copies had gone stale, come out clean and no longer name tags or groups the document does not define.
 
 For a `findBy: email` or `findBy: key` user the import also writes this project's `metadata.cdmImport` (`kind: 'user'`, the user's external key) on the **project membership row**, whether it created the identity or reused an existing one. The project-scoped `users` read merges the global user's metadata with the membership row's (the row wins), so a project that imported a user always sees its own marker, even when the identity pre-existed and its global metadata carries none or another project's. The global metadata of a reused identity is never changed. The `findBy: key` and `findBy: email` lookups of an earlier import's user (`findUserIdByCdmImport`) read both places: the global user's marker first, then the live membership row's of this project, for a live user only. A marker on another project's row never matches.
 
