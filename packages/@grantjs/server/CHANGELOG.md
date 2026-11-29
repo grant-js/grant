@@ -1,5 +1,16 @@
 # @grantjs/server
 
+## 1.34.0
+
+### Patch Changes
+
+- Updated dependencies [fec703a]
+- Updated dependencies [4b2004f]
+- Updated dependencies [7fcc4f5]
+- Updated dependencies [7ddafd0]
+- Updated dependencies [74398d3]
+  - @grantjs/schema@1.34.0
+
 ## 1.33.0
 
 ### Patch Changes

@@ -1,5 +1,94 @@
 # grant-api
 
+## 1.34.0
+
+### Minor Changes
+
+- fec703a: A CDM export can carry user identities, so an import on another Grant instance can rebuild them. Both options are opt-in and off by default.
+
+  - **`includeUserEmails`.** A user who has an Email sign-in method is exported as `key: { value: <address>, findBy: "email" }` instead of their importer key or Grant id. Every other user is exported as before. Needs no permission beyond starting the export. The file then contains personal data.
+  - **`includePasswordHashes`** (requires `includeUserEmails`). Each such user's project password hash is exported as `password: { algorithm, hash }`, the shape an import accepts. It requires `ProjectUser:ExportCredentials`, checked when the export is requested (`403` naming the permission otherwise), reads the hashes through the credential export and writes one audit row with counts only. The finished job can only be downloaded by a caller who holds that permission. The file then contains secrets-equivalent hashes: treat it like a credential export.
+  - No address or hash reaches a log, an audit row, a job's payload, `warnings`, `error_message` or `result`; the export itself is stored in the job's `snapshot`. Rollback snapshots never contain identities.
+  - `StartProjectExportInput` and the REST export request gain both options; the export dialog gets two unchecked rows (English and German).
+  - A second export request with the same `jobName` while one is running with other identity options is refused with a conflict instead of returning the running job.
+  - The live-only filter of `getEmailsByUserIds` (soft-deleted Email methods are no longer returned) also applies to its notification use.
+
+- 4b2004f: A CDM document exported from one Grant instance can now be imported into another, even when it names users by id.
+
+  An export lists a user that has no import marker for the project by Grant user id, and on another instance that id belongs to nobody. The import used to fail with "User not found". It now creates that user as a keyed user under the same value: once, and the same user again on every later import of the same document, with its roles and groups linked. The user has no email address and shows as "User". An id that belongs to a deleted user still refuses the whole import, naming only the position in the document; an id of a live user behaves as before.
+
+  `SyncProjectResult.usersKeyedFromUnknownId` counts these users, and one warning reports the count. The import job's result card shows it.
+
+  An export also carries each assigned user's name for the project, which used to be their key or id, so an imported user shows the person's name.
+
+- 7fcc4f5: A CDM import now skips the bare duplicate user entries that exports from Grant 1.32.0 and earlier carry.
+
+  Those exports list, for every user an import created, a second entry with a generated `cdm-user-` key and nothing assigned. Importing them created an orphan user per entry and one warning each. An entry is skipped only when it has a generated key, `metadata.grantUserId`, no roles, groups or permissions, no API keys and no password. `SyncProjectResult.usersSkippedLegacyExportEntry` counts them, and one warning reports the count. The import job's result card shows it.
+
+- 7ddafd0: A CDM merge matches roles, groups, tags, custom resources, custom permissions and project-user API keys by key instead of creating them again, and a replace no longer copies the roles, groups and tags made outside CDM.
+
+  A key that names a row of the importing project is now that row. A merge updates it in place (name, description, colour, actions, condition, metadata, `searchable`, tag pivots including the primary tag) and adds the links the document lists and the row lacks; it never removes a link, so the document no longer listing a link leaves it. Replace is what makes a project match the document. Importing an export into the project it came from creates nothing, and a second merge of the same document changes nothing. A user that already had a tag no longer fails a merge.
+
+  `mode.onConflict` now means something on a merge: `update` (the default, also when omitted) rewrites the matched row, `skip` leaves it, `fail` refuses the import at the first key that names a row of the project. A replace ignores it.
+
+  A role, group or tag made in the UI or through the API has no import marker, and an export names it by a generated key. A row of the importing project with no marker whose generated key is a key of the document is now adopted (matched, updated and marked), in merge and in replace, instead of being created a second time; a replace of a project's own export ends with one row per key. Only rows of the importing project are adopted. Teardown is unchanged: a replace removes only marked rows and leaves an unmarked row the document does not name.
+
+  Projects merged before this change can hold several rows with one key. A merge matches the oldest and adds a warning that names the kind and the counts, never a key, a name or an id. Nothing is deleted.
+
+  A merge also keeps a project-user API key whose `externalKey` and secret match, or rotates it when the secret differs, instead of creating another one. Its name, description and expiry are not rewritten.
+
+  `SyncProjectResult` adds `rolesUpdated`, `groupsUpdated`, `tagsUpdated`, `resourcesUpdated`, `permissionsUpdated` and `projectUserApiKeysUpdated` (GraphQL, REST, OpenAPI, the sync job result and its card in the web app, in English and German).
+
+- 74398d3: A CDM export now imports on another Grant instance, whole or in part.
+
+  - **Catalog rows bind by slug.** A catalog resource or permission an export lists binds by its Grant id when that id is a catalog row of the importing instance, and otherwise by the catalog row with the same slug (a permission: the same resource slug, action and condition). Before, the id of another instance failed the import with "Resource not found". A row neither finds is refused, naming its position; an import never creates catalog rows from a document. `SyncProjectResult.catalogRowsBoundBySlug` counts the slug bindings; the import job's result card shows it.
+  - **Permission references keep their condition.** A `resourceSlug:action` reference in a role or user now carries the permission's condition as `?condition={JSON object}`, so two permissions that differ only by condition stay apart. Documents without it parse as before. References resolve only to catalog permissions and the importing project's own, never another project's custom permission.
+  - **A permission is exported with its resource.** A permission linked to the project whose resource is not linked is exported, with that resource, instead of being left out while roles still referenced it.
+  - **Partial exports are self-contained.** Every combination of sections the export dialog offers also carries the entries the selected sections reference, so a roles-only or users-only file imports into an empty project.
+  - **Grant id traces are not stored.** An import no longer writes `grantRoleId`, `grantGroupId`, `grantTagId`, `grantResourceId`, `grantPermissionId` or `grantUserId` from a document into the rows' metadata, so a first merge of a project's own export rewrites no row. Rows written by earlier imports are rewritten once.
+
+- ce499b1: A CDM export now lists each user once, and an export-import cycle no longer adds users.
+
+  A user that an import created and that has roles, groups or permissions used to be exported twice: with its assignments, and again as a bare entry under a generated key. Importing that export created the bare entry as a new user with no membership, and the next export named it under yet another key, so every cycle added users. The export now writes each user once, under the key the import gave it, and drops a bare entry whose user is already exported with assignments (matched by user id). A created user with no assignment still appears once, bare.
+
+  A user matched by email address or by `grantUserId` is now exported under its import key (read from the project membership first, then the global user) instead of by Grant user id. An export never names a deleted user.
+
+  A permission's `groups`, `tags` and `primaryTag` are no longer copied into its metadata on import, and an export drops them from permission metadata: they come from the tag and group links only. Exports of rows written by earlier imports no longer name tags that the document does not define.
+
+  The export reference now says that `resources` and `permissions` also list the catalog rows linked to the project.
+
+- f68572c: A CDM export keeps the keys of tags, resources and permissions, and exports every group of a role. An import keeps a role's group under the key the document gave it.
+
+  Tags, resources and permissions an import created are now exported under the key the document gave them, as roles and groups already were, so the keys stay the same across exports. Any other row gets a generated key built from its kind and Grant id alone: renaming a tag, recolouring it or changing a permission's action no longer changes it. Every reference (role, group and user permissions, tags in every section, a permission's resource) uses the same key. A generated key for a role or group no longer depends on its name either, so a key an earlier export generated for a role, a group or a permission may differ in the next one.
+
+  A role linked to several groups used to export only the first one, in no fixed order. It now exports every live group of the project, sorted by group key, and each exported group carries its own metadata beside `grantGroupId`.
+
+  An import now creates a group named by `roles[].groups` from its `groups[]` entry under the document's group key (it used to take the role's key), keeps the group's own metadata, and creates a group several roles name once and links it to each. A role keeps only the permissions no group of its own supplies as direct permissions; a group keeps the permissions its entry lists.
+
+  A document whose `roles[].groups` names a key with no `groups[]` entry is now refused, naming the role and group position, as `users[].groups` is. It used to be ignored silently.
+
+### Patch Changes
+
+- Updated dependencies [fec703a]
+- Updated dependencies [4b2004f]
+- Updated dependencies [7fcc4f5]
+- Updated dependencies [7ddafd0]
+- Updated dependencies [74398d3]
+  - @grantjs/schema@1.34.0
+  - @grantjs/core@1.0.0
+  - @grantjs/jobs@1.0.0
+  - @grantjs/analytics@1.0.0
+  - @grantjs/cache@1.0.0
+  - @grantjs/constants@1.0.0
+  - @grantjs/database@1.0.0
+  - @grantjs/email@1.0.0
+  - @grantjs/errors@1.0.0
+  - @grantjs/logger@1.0.0
+  - @grantjs/secrets@1.0.0
+  - @grantjs/storage@1.0.0
+  - @grantjs/telemetry@1.0.0
+  - @grantjs/webhooks@1.0.0
+
 ## 1.33.0
 
 ### Minor Changes
