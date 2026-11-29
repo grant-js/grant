@@ -236,6 +236,21 @@ marker; `usersKeyedFromUnknownId` counts these and one aggregated warning report
 or an unknown id that a `findBy: key` entry shares by value, is a `ValidationError` naming the position only.
 Nothing here logs or returns an id.
 
+## Exports from Grant 1.32 and earlier
+
+Those exports carry, for every user an import created, a bare duplicate entry next to the real one (the
+provisioned-user export keyed it with `buildExternalKey('user', …)`, the assignment export with the importer key,
+so the assembler never merged them). `isLegacyExportUserEntry` (`legacy-user-entry.lib.ts`) matches an entry only
+when ALL hold: a `cdm-user-` plus 16 hex characters key with `findBy` `key` or absent; a string
+`metadata.grantUserId`; no roles, groups, direct permissions, tags or primary tag; no API keys and no password. `applyProjectCdmImport`
+picks those positions from the original input, runs `keyUnknownUserIds` (its errors keep naming the caller's
+positions; a legacy entry is `findBy: key`, so it never touches it), then removes them from the copy before
+`expandCdmSyncInput`. A skipped entry writes no user, marker, membership or tag and logs nothing; users are
+referenced only by their own entry, so no API key or password refers to it. `usersSkippedLegacyExportEntry` counts
+them and one warning reports the count, never a key. A new-format export can match only for a user that had no
+import key and no assignments, who would get no membership anyway. Before this the import created each entry as an
+orphan global user with a project marker and one "no roleTemplateKeys" warning.
+
 ## Project display names
 
 `UserProvisionCdmEntity` records the trimmed `name` of every provisioned user (created, reused or

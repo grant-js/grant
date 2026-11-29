@@ -68,6 +68,12 @@ type SyncProjectResult {
   """
   usersKeyedFromUnknownId: Int!
   """
+  Document users skipped because they are bare duplicate entries written by Grant 1.32.0 and
+  earlier: a generated `cdm-user-` key, the source user's id in `metadata.grantUserId`, and no
+  roles, groups, permissions, API keys or password. No user, marker or membership is written.
+  """
+  usersSkippedLegacyExportEntry: Int!
+  """
   Always 0. An import no longer changes a user's global name: it seeds the name only when it
   creates the user, and the document's name goes to the project display name
   (`projectDisplayNamesUpdated`).

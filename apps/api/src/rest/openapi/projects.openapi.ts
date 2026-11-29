@@ -364,6 +364,13 @@ same value instead: created once, reused by later imports of the same document, 
 \`usersKeyedFromUnknownId\` counts these users and one warning reports the count. An id that belongs
 to a deleted user refuses the whole import before anything is written.
 
+### Entries from an older export
+
+Exports from Grant 1.32.0 and earlier carry a bare duplicate entry for every user an import
+created: a generated \`cdm-user-\` key, \`metadata.grantUserId\`, and no roles, groups, permissions,
+API keys or password. The import skips them: no user, marker or membership is written.
+\`usersSkippedLegacyExportEntry\` counts them and one warning reports the count, without keys.
+
 ### Merge matches by key
 
 A merge looks every role, group, tag, custom resource, custom permission and project-user API key up

@@ -3563,6 +3563,7 @@ export type SyncProjectResultResolvers<
   usersCreated?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   usersKeyedFromUnknownId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   usersRenamed?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  usersSkippedLegacyExportEntry?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   usersSkippedTombstoned?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   warnings?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
 }>;

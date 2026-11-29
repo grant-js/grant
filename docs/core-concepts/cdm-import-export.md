@@ -299,6 +299,15 @@ An export lists a user that carries no import marker for the project as `users[]
 - **The counter.** The import result reports `usersKeyedFromUnknownId`, a number only, and adds one warning with the count when it is above 0. Neither carries an id or a key.
 - **One lookup.** The ids of a document are checked with a single query that reads only `id` and `deleted_at`.
 
+### Exports from Grant 1.32 and earlier {#legacy-user-entries}
+
+Exports written by Grant 1.32.0 and earlier list, for every user an import created, a second bare entry next to the real one. Importing those entries created an orphan user for each, with no membership, and one warning each. The import now skips them.
+
+- **What is skipped.** A `users[]` entry is skipped only when all of this holds: its key is a generated `cdm-user-` key (`cdm-user-` and 16 hex characters) with `findBy: key` or no `findBy`; `metadata.grantUserId` is a string; it has no roles, groups, permissions, tags or primary tag; it has no API keys and no password. An entry that differs in any one of these is imported as usual.
+- **What it leaves out.** A skipped entry writes no user, import marker, membership or tag. The real entry for the same person is unaffected.
+- **The counter.** The result reports `usersSkippedLegacyExportEntry`, a number only, and one warning with the count when it is above 0. Neither carries a key.
+- **New exports.** A current export could match only for a user that has no import key and no assignments. That user would get no membership anyway.
+
 ### An import never names the person {#user-names}
 
 A user's global `name` belongs to the person: it is what they see in their own account and what Grant shows wherever no project is in view. The document's `name` never goes there. A user the import **creates** gets the name a first-time sign-up would get, as if Grant had never known them: the part of the address before `@` for `findBy: email`, and `User` for `findBy: key` (the key is never used, since it can be an address or a source id). The import never changes the global name afterwards, for `findBy: key` and `findBy: email` alike, whether the user is an account that existed before the import, one matched by [`grantUserId`](#grant-user-id), or one an earlier import created.
