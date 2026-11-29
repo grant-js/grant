@@ -53,6 +53,8 @@ export interface CdmRoleTemplateInternal {
 export interface CdmUserAssignmentInternal {
   userId?: string | null;
   userKey?: string | null;
+  /** Export-only: this project's name for the person (`display_name`, else the global name). */
+  name?: string | null;
   roleTemplateKeys?: string[];
   /** CDM document `users[].groups` keys → native `user_groups` on import. */
   directGroupKeys?: string[];

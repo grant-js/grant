@@ -40,6 +40,7 @@ function baseResult(): SyncProjectResult {
     passwordsUnchanged: 0,
     passwordsSkippedExisting: 0,
     usersSkippedTombstoned: 0,
+    usersKeyedFromUnknownId: 0,
     usersRenamed: 0,
     projectDisplayNamesUpdated: 0,
     tagsCreated: 0,

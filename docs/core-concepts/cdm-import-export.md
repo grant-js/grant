@@ -188,7 +188,7 @@ User keys support two important modes:
 
 | Resolver            | Behavior                                                                                                                                                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `findBy: id`        | `key.value` is an existing Grant user id. Import skips global user provisioning and uses that user directly.                                                                                                                                                                                                                                     |
+| `findBy: id`        | `key.value` is a Grant user id. A live user with that id is used directly, without global user provisioning. An id no user has on this instance is [imported as a keyed user](#unknown-user-id) under the same value; an id of a deleted user is refused.                                                                                        |
 | `findBy: key`/empty | `key.value` is a CDM-local external key. Grant creates or reuses a user with `metadata.cdmImport` for this project; with [`grantUserId`](#grant-user-id) it reuses a named existing Grant user instead of creating one.                                                                                                                          |
 | `findBy: email`     | `key.value` is normalized to lowercase and resolved against the global authentication catalog. If no identity exists, Grant creates a global user plus an email authentication method with `isVerified: false`. The identity has no platform password; a [`password`](#password-credentials) becomes a credential of the importing project only. |
 
@@ -217,6 +217,17 @@ A `findBy: key` user may also carry `key.grantUserId`, the id of an existing Gra
 
 For `findBy: email`, import treats the address as an identity claim, not proof of mailbox ownership. The email method reserves/links the global identity but remains unverified until Grant sees a later inbox-proof flow, such as project OAuth email magic link.
 
+### Users named by an id this instance does not have {#unknown-user-id}
+
+An export lists a user that carries no import marker for the project as `users[].key = { value: <Grant user id>, findBy: 'id' }`. That id belongs to the instance that exported the document. Imported into another instance, the id names nobody, so the import does not fail: it falls back to a keyed user.
+
+- **A live user is used as before.** When a live user with that id exists, the entry is unchanged: the same instance imports a document exactly as it always has.
+- **An unknown id becomes a keyed user.** When no user row has that id, the entry is imported as `findBy: key` under the same value. Grant creates the user on the first import and reuses it, through its import marker, on every later import of the same document, so a second import creates nobody. The user has no address and shows as `User`; the document's `name` goes to the project display name, as for any keyed user. Its roles, groups, permissions and tags are linked as the document says.
+- **A deleted id is refused.** When the id belongs to a deleted user, the whole import fails before anything is written. The message names the position only (`users[4]: findBy id names a deleted user`), never the id.
+- **One value, two entries is refused.** When the same document also holds a `findBy: key` entry with that value, the import is refused naming the position of the id entry, because the two would be one user.
+- **The counter.** The import result reports `usersKeyedFromUnknownId`, a number only, and adds one warning with the count when it is above 0. Neither carries an id or a key.
+- **One lookup.** The ids of a document are checked with a single query that reads only `id` and `deleted_at`.
+
 ### An import never names the person {#user-names}
 
 A user's global `name` belongs to the person: it is what they see in their own account and what Grant shows wherever no project is in view. The document's `name` never goes there. A user the import **creates** gets the name a first-time sign-up would get, as if Grant had never known them: the part of the address before `@` for `findBy: email`, and `User` for `findBy: key` (the key is never used, since it can be an address or a source id). The import never changes the global name afterwards, for `findBy: key` and `findBy: email` alike, whether the user is an account that existed before the import, one matched by [`grantUserId`](#grant-user-id), or one an earlier import created.
@@ -234,7 +245,7 @@ The global `name` above is not the name a project shows. Every provisioned user 
 - **The counter.** `projectDisplayNamesUpdated`, a number only.
 - **A replace import overwrites edits.** An operator's or a person's own edit of the project display name is replaced by the document's name on the next import that lists them with a different name.
 - **Length.** The column holds 255 characters. A longer `name` fails the whole import (naming the position in `users[]`); it is never truncated.
-- **Export.** `users[].name` of an exported user is this project's display name, or the global name when the project has none, so an import followed by an export gives the document's names back.
+- **Export.** `users[].name` of an exported user is this project's display name, or the global name when the project has none, so an import followed by an export gives the document's names back. Users assigned roles, groups or permissions are named the same way, so on another instance a user [imported from an unknown id](#unknown-user-id) gets the person's name as this project's display name instead of the id.
 
 ### Linking an imported user to an existing identity {#identity-link}
 

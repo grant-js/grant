@@ -162,7 +162,7 @@ export function assembleExportedSyncProjectInput(params: {
     key: ua.userId
       ? { value: ua.userId, findBy: CdmFindBy.Id }
       : { value: ua.userKey ?? '', findBy: CdmFindBy.Key },
-    name: ua.userKey ?? ua.userId ?? 'user',
+    name: ua.name?.trim() ? ua.name : (ua.userKey ?? ua.userId ?? 'user'),
     roles: ua.roleTemplateKeys ?? [],
     groups: ua.directGroupKeys ?? [],
     permissions: (ua.directPermissionRefs ?? [])

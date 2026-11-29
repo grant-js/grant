@@ -15,6 +15,10 @@ const CDM_PERM_KEY = 'cdm-perm-metadata';
 
 describe('ProjectImportService CDM metadata', () => {
   const importRepo = {
+    classifyUserIds: vi.fn(async (ids: string[]) => ({
+      live: new Set(ids.map((i) => i.toLowerCase())),
+      softDeleted: new Set<string>(),
+    })),
     listCdmRoleIdsForProject: vi.fn().mockResolvedValue([]),
     listCdmGroupIdsForProject: vi.fn().mockResolvedValue([]),
     listCdmProjectUserApiKeyIdsForProject: vi.fn().mockResolvedValue([]),

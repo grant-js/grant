@@ -514,6 +514,10 @@ const syncProjectResultSchema = z.object({
     description:
       'Document users not created because the person deleted this imported identity; their membership, credential and API keys were not written either.',
   }),
+  usersKeyedFromUnknownId: z.number().openapi({
+    description:
+      'Document users that named a Grant user id (findBy id) no user on this instance has, imported instead as keyed users under the same value: created by the first import, reused by later ones.',
+  }),
   usersRenamed: z.number().openapi({
     deprecated: true,
     description:

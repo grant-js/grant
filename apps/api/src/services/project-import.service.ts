@@ -38,6 +38,7 @@ import type {
   IUserTagService,
 } from '@grantjs/core';
 import {
+  CdmFindBy,
   CdmModeStrategy,
   PermissionCdmInput,
   ResourceCdmInput,
@@ -295,7 +296,11 @@ export class ProjectImportService implements IProjectImportService {
         'scope id must contain the same projectId as the projectId argument'
       );
     }
-    const expanded = expandCdmSyncInput(input);
+    const { input: resolvedInput, usersKeyedFromUnknownId } = await this.keyUnknownUserIds(
+      input,
+      tx
+    );
+    const expanded = expandCdmSyncInput(resolvedInput);
     if (expanded.version !== 1) {
       throw new ValidationError('Unsupported version; only 1 is allowed');
     }
@@ -356,6 +361,7 @@ export class ProjectImportService implements IProjectImportService {
       passwordsUnchanged: 0,
       passwordsSkippedExisting: 0,
       usersSkippedTombstoned: 0,
+      usersKeyedFromUnknownId,
       usersRenamed: 0,
       projectDisplayNamesUpdated: 0,
       tagsCreated: 0,
@@ -367,6 +373,11 @@ export class ProjectImportService implements IProjectImportService {
       permissionsCreated: 0,
       warnings: [...expanded.warnings],
     };
+    if (usersKeyedFromUnknownId > 0) {
+      result.warnings.push(
+        `users: ${usersKeyedFromUnknownId} findBy id reference(s) name no user on this instance; imported as keyed users under the same value`
+      );
+    }
 
     const produced: CdmProducedRefs = {
       roleIdsByKey: new Map<string, string>(),
@@ -432,6 +443,70 @@ export class ProjectImportService implements IProjectImportService {
     await this.linkResourceAndPermissionTagPivots(expanded, applyCtx, tx);
 
     return result;
+  }
+
+  /**
+   * An export names a user without this project's import marker by id. On another instance
+   * that id exists nowhere, and the import would fail deep in apply with a bare "User not
+   * found". So one batched lookup sorts the `findBy: id` entries: a live id is left alone
+   * (the same instance imports as before), an id with no row is rewritten to a keyed user
+   * under the same value on a copy (the keyed path creates it once and reuses it through its
+   * import marker), and a soft-deleted id is refused before anything is written. Messages
+   * name the position, never the id.
+   */
+  private async keyUnknownUserIds(
+    input: CdmDocumentInput,
+    tx: Transaction
+  ): Promise<{ input: CdmDocumentInput; usersKeyedFromUnknownId: number }> {
+    const idEntries = input.users
+      .map((u, index) => ({ u, index }))
+      .filter(({ u }) => u.key.findBy === CdmFindBy.Id);
+    if (idEntries.length === 0) {
+      return { input, usersKeyedFromUnknownId: 0 };
+    }
+
+    const { live, softDeleted } = await this.importRepo.classifyUserIds(
+      idEntries.map(({ u }) => u.key.value),
+      tx
+    );
+    const unknown: number[] = [];
+    for (const { u, index } of idEntries) {
+      const id = u.key.value.toLowerCase();
+      if (softDeleted.has(id)) {
+        throw new ValidationError(`users[${index}]: findBy id names a deleted user`);
+      }
+      if (!live.has(id)) {
+        unknown.push(index);
+      }
+    }
+    if (unknown.length === 0) {
+      return { input, usersKeyedFromUnknownId: 0 };
+    }
+
+    // A keyed entry with the same value would merge with the rewritten one: refuse instead.
+    const keyedValues = new Set(
+      input.users
+        .filter((u) => u.key.findBy == null || u.key.findBy === CdmFindBy.Key)
+        .map((u) => u.key.value)
+    );
+    for (const index of unknown) {
+      if (keyedValues.has(input.users[index].key.value)) {
+        throw new ValidationError(
+          `users[${index}]: findBy id names no user on this instance and another entry already uses the same value as its key`
+        );
+      }
+    }
+
+    const rewritten = new Set(unknown);
+    return {
+      input: {
+        ...input,
+        users: input.users.map((u, index) =>
+          rewritten.has(index) ? { ...u, key: { ...u.key, findBy: CdmFindBy.Key } } : u
+        ),
+      },
+      usersKeyedFromUnknownId: unknown.length,
+    };
   }
 
   private async linkResourceAndPermissionTagPivots(
