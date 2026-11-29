@@ -195,3 +195,55 @@ describe('assembleExportedSyncProjectInput permission tags and groups come from 
     expect(p?.primaryTag).toBe('t1');
   });
 });
+
+describe('assembleExportedSyncProjectInput role groups', () => {
+  const group = (key: string, metadata: Record<string, unknown> | null = null) => ({
+    grantGroupId: `id-${key}`,
+    groupKey: key,
+    groupName: `Group ${key}`,
+    groupDescription: null,
+    permissionKeys: [],
+    tagKeys: [],
+    primaryGroupTagKey: null,
+    metadata,
+  });
+  const role = (externalKey: string, groups: ReturnType<typeof group>[]) => ({
+    externalKey,
+    name: externalKey,
+    description: null,
+    permissionRefs: [],
+    metadata: null,
+    linkedGrantGroups: groups,
+  });
+  const assemble = (roleTemplates: ReturnType<typeof role>[]) =>
+    assembleExportedSyncProjectInput({
+      roleTemplates,
+      userAssignments: [],
+      projectUserApiKeys: [],
+      provisionedUsers: [],
+      resourcesSlice: [],
+      permissionsSlice: [],
+      tagsSlice: [],
+    });
+
+  it('exports every group of a role, once each, with the group metadata beside grantGroupId', () => {
+    const out = assemble([
+      role('r1', [group('g-a', { tier: 1 }), group('g-b')]),
+      role('r2', [group('g-b')]),
+    ]);
+
+    expect(out.roles?.map((r) => [r.key, r.groups])).toEqual([
+      ['r1', ['g-a', 'g-b']],
+      ['r2', ['g-b']],
+    ]);
+    expect(out.groups?.map((g) => g.key)).toEqual(['g-a', 'g-b']);
+    expect(out.groups?.[0]?.metadata).toEqual({ tier: 1, grantGroupId: 'id-g-a' });
+    expect(out.groups?.[1]?.metadata).toEqual({ grantGroupId: 'id-g-b' });
+  });
+
+  it('exports a role without groups with an empty list', () => {
+    const out = assemble([role('r1', [])]);
+    expect(out.roles?.[0]?.groups).toEqual([]);
+    expect(out.groups).toEqual([]);
+  });
+});

@@ -70,12 +70,21 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
     }
   }
 
-  const roleTemplates: CdmRoleTemplateInternal[] = (input.roles ?? []).map((role) => {
+  const roleTemplates: CdmRoleTemplateInternal[] = (input.roles ?? []).map((role, roleIndex) => {
     const permissionRefs: CdmRoleTemplateInternal['permissionRefs'] = [];
+    // A role's group is created from its `groups[]` entry, so a key with no entry has nothing to
+    // create: refused by position, as `users[].groups` is (a key must not be silently dropped).
+    for (const [groupIndex, gk] of (role.groups ?? []).entries()) {
+      if (typeof gk === 'string' && gk.length > 0 && !groupByKey.has(gk)) {
+        throw new ValidationError(
+          `roles[${roleIndex}].groups[${groupIndex}]: unknown group key '${gk}'; must appear in the groups section`
+        );
+      }
+    }
     for (const p of role.permissions ?? []) {
       addPermissionRefDeduped(permissionRefs, parseCdmPermissionDocumentString(p, permissionByKey));
     }
-    for (const gk of role.groups ?? []) {
+    for (const gk of roleGroupKeys(role)) {
       const g = groupByKey.get(gk);
       for (const gp of g?.permissions ?? []) {
         addPermissionRefDeduped(
@@ -93,14 +102,10 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
         }
       }
     }
-    const linked = linkedGroupImportFields(role, groupByKey);
-    const firstGroupKey = (role.groups ?? []).find(
-      (k): k is string => typeof k === 'string' && k.length > 0
-    );
-    const groupSearchable =
-      firstGroupKey != null
-        ? readCdmInputSearchable(groupByKey.get(firstGroupKey)?.searchable)
-        : null;
+    const documentGroups = roleGroupKeys(role).map((groupKey) => ({
+      groupKey,
+      permissionRefs: collectDocumentGroupPermissionRefs(groupKey, groupByKey, permissionByKey),
+    }));
     return {
       externalKey: role.key,
       name: role.name,
@@ -108,16 +113,9 @@ export function expandCdmSyncInput(input: CdmDocumentInput): ExpandedCdmSyncPayl
       permissionRefs,
       metadata: role.metadata ?? null,
       searchable: readCdmInputSearchable(role.searchable),
-      groupSearchable,
       tagKeys: role.tags ?? [],
       primaryRoleTagKey: role.primaryTag ?? null,
-      groupTagKeys: linked.groupTagKeys,
-      primaryGroupTagKey: linked.primaryGroupTagKey,
-      linkedGroupImportName: linked.linkedGroupImportName,
-      linkedGroupImportDescription: linked.linkedGroupImportDescription,
-      linkedDocumentGroupKeys: (role.groups ?? []).filter(
-        (k): k is string => typeof k === 'string' && k.length > 0
-      ),
+      documentGroups,
     };
   });
 
@@ -274,45 +272,7 @@ function collectDocumentGroupPermissionRefs(
   return refs;
 }
 
-function linkedGroupImportFields(
-  role: RoleCdmInput,
-  groupByKey: Map<string, GroupCdmInput>
-): {
-  groupTagKeys: string[];
-  primaryGroupTagKey: string | null;
-  linkedGroupImportName: string | null;
-  linkedGroupImportDescription: string | null;
-} {
-  const groupKeys = (role.groups ?? []).filter(
-    (k): k is string => typeof k === 'string' && k.length > 0
-  );
-  const tagKeySet = new Set<string>();
-  let primaryGroupTagKey: string | null = null;
-  let linkedGroupImportName: string | null = null;
-  let linkedGroupImportDescription: string | null = null;
-
-  for (let i = 0; i < groupKeys.length; i += 1) {
-    const gk = groupKeys[i];
-    const g = groupByKey.get(gk);
-    if (!g) continue;
-    for (const t of g.tags ?? []) {
-      if (typeof t === 'string' && t.trim() !== '') tagKeySet.add(t.trim());
-    }
-    if (i === 0) {
-      const n = g.name?.trim();
-      linkedGroupImportName = n && n.length > 0 ? n : null;
-      const d = g.description;
-      linkedGroupImportDescription = typeof d === 'string' && d.trim() !== '' ? d.trim() : null;
-      const pt = g.primaryTag;
-      primaryGroupTagKey =
-        typeof pt === 'string' && pt.trim() !== '' ? pt.trim() : primaryGroupTagKey;
-    }
-  }
-
-  return {
-    groupTagKeys: [...tagKeySet].sort(),
-    primaryGroupTagKey,
-    linkedGroupImportName,
-    linkedGroupImportDescription,
-  };
+/** The group keys a role names, empty entries dropped. */
+function roleGroupKeys(role: RoleCdmInput): string[] {
+  return (role.groups ?? []).filter((k): k is string => typeof k === 'string' && k.length > 0);
 }

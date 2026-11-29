@@ -1,23 +1,22 @@
-import { buildExternalKey } from './identity.lib';
-
 export type CdmTagPivotRow = {
   ownerId: string;
   tagId: string;
-  tagName: string;
-  tagColor: string;
   isPrimary: boolean;
 };
 
 /**
- * Build sorted opaque tag keys per owner id (`resource_tags` / `permission_tags`)
- * and a primary key when `is_primary` is set (deterministic tie-break).
+ * Build sorted tag keys per owner id (`resource_tags` / `permission_tags`) and a primary key
+ * when `is_primary` is set (deterministic tie-break). `tagKeyById` holds the key every other
+ * section uses for the tag (`cdmExportKey`); a pivot row of a tag without one is left out.
  */
 export function mapOwnerIdToExportedTagFields(
-  rows: readonly CdmTagPivotRow[]
+  rows: readonly CdmTagPivotRow[],
+  tagKeyById: ReadonlyMap<string, string>
 ): Map<string, { tagKeys: string[]; primaryTagKey: string | null }> {
   const accByOwner = new Map<string, { keys: Set<string>; primaries: Set<string> }>();
   for (const row of rows) {
-    const opaque = buildExternalKey('tag', row.tagId, row.tagName, row.tagColor);
+    const opaque = tagKeyById.get(row.tagId);
+    if (opaque == null) continue;
     let acc = accByOwner.get(row.ownerId);
     if (!acc) {
       acc = { keys: new Set<string>(), primaries: new Set<string>() };

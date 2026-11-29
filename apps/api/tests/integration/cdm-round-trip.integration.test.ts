@@ -107,8 +107,6 @@ function buildExportRepoForProjectA() {
       {
         resourceId: A.resourceId,
         tagId: A.tagId,
-        tagName: 'Alpha',
-        tagColor: '#fff',
         isPrimary: true,
       },
     ]),
@@ -116,8 +114,6 @@ function buildExportRepoForProjectA() {
       {
         permissionId: A.permissionId,
         tagId: A.tagId,
-        tagName: 'Alpha',
-        tagColor: '#fff',
         isPrimary: true,
       },
     ]),
@@ -148,7 +144,7 @@ function buildExportRepoForProjectA() {
     ]),
     getRoleTagsByRoleIds: vi.fn().mockResolvedValue([{ ownerId: A.roleId, tagId: A.tagId }]),
     getGroupTagsByGroupIds: vi.fn().mockResolvedValue([{ ownerId: A.groupId, tagId: A.tagId }]),
-    getCdmGroupIdsForRoleIds: vi.fn().mockResolvedValue(new Map([[A.roleId, A.groupId]])),
+    getLiveGroupIdsByRoleIds: vi.fn().mockResolvedValue(new Map([[A.roleId, [A.groupId]]])),
     getGroupsByIds: vi
       .fn()
       .mockResolvedValue([{ groupId: A.groupId, name: 'DocumentFullAccess', description: null }]),
@@ -184,6 +180,7 @@ function buildHandlers(exportRepo: ReturnType<typeof buildExportRepoForProjectA>
   const roleTemplate = new RoleTemplateCdmEntity(
     {} as never,
     exportRepo as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never
@@ -291,32 +288,37 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
     { getResourceById: vi.fn().mockResolvedValue({ slug: 'documents' }) } as never
   );
 
+  // A real import writes the group under its document group key; the first group the role names
+  // is B's `groupId`, any other (a user's direct group) is `directGroupId`.
   const builder = {
-    createDocumentGroup: vi.fn().mockResolvedValue({
-      groupId: B.directGroupId,
-      groupPermissions: 1,
-      projectGroups: 1,
-      projectPermissions: 0,
-      projectResources: 0,
+    createDocumentGroup: vi.fn(async (_projectId: string, groupKey: string) => {
+      return {
+        groupId: groupKey === 'billing-group' ? B.directGroupId : B.groupId,
+        groupPermissions: 1,
+        projectGroups: 1,
+        projectPermissions: 0,
+        projectResources: 0,
+      };
     }),
     linkDirectGroupsToUser: vi.fn().mockResolvedValue({
       projectGroups: 0,
       projectPermissions: 0,
       projectResources: 0,
     }),
-    createRoleWithGroup: vi.fn().mockResolvedValue({
+    createRoleWithDirectPermissions: vi.fn().mockResolvedValue({
       roleId: B.roleId,
-      groupId: B.groupId,
+      groupId: '',
       counts: {
-        roleGroups: 1,
-        groupPermissions: 1,
+        roleGroups: 0,
+        groupPermissions: 0,
         projectRoles: 1,
-        projectGroups: 1,
+        projectGroups: 0,
         projectPermissions: 1,
         projectResources: 0,
       },
     }),
   };
+  const roleGroups = { addRoleGroup: vi.fn().mockResolvedValue(undefined) };
   const roleTags = { addRoleTag: vi.fn().mockResolvedValue(undefined) };
   const groupTags = { addGroupTag: vi.fn().mockResolvedValue(undefined) };
   const roleTemplateHandler = new RoleTemplateCdmEntity(
@@ -324,7 +326,8 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
     {} as never,
     builder as never,
     roleTags as never,
-    groupTags as never
+    groupTags as never,
+    roleGroups as never
   );
 
   const projectUsers = {
@@ -435,6 +438,7 @@ async function importIntoProjectB(doc: CdmDocumentInput) {
     produced,
     applyCtx,
     builder,
+    roleGroups,
     roleTags,
     groupTags,
     userRoles,
@@ -463,9 +467,11 @@ describe('CDM round-trip integration', () => {
     const doc = await exportProjectA(handlers);
 
     expect(doc.resources).toHaveLength(1);
-    expect(doc.resources?.[0].key).toMatch(/^cdm-resource-[a-f0-9]{16}$/);
+    // The resource and the permission were created by an import: they keep its keys. Everything
+    // else (tag, role, group) was not, and gets a generated, opaque key.
+    expect(doc.resources?.[0].key).toBe('orig-resource');
     expect(doc.permissions).toHaveLength(1);
-    expect(doc.permissions?.[0].key).toMatch(/^cdm-permission-[a-f0-9]{16}$/);
+    expect(doc.permissions?.[0].key).toBe('orig-permission');
     expect(doc.tags).toHaveLength(1);
     expect(doc.tags?.[0].key).toMatch(/^cdm-tag-[a-f0-9]{16}$/);
     expect(doc.roles).toHaveLength(1);
@@ -609,7 +615,8 @@ describe('CDM round-trip integration', () => {
         groupId: A.groupId,
         name: 'DocumentFullAccess',
         description: null,
-        metadata: importedBy('group', 'support-group'),
+        // What a real import writes for `groups[support-group]`: its own key and its own metadata.
+        metadata: { ...importedBy('group', 'support-group'), cdmSource: { tier: 1 } },
       },
       {
         groupId: directGroupId,
@@ -650,6 +657,10 @@ describe('CDM round-trip integration', () => {
     expect(exported.roles.map((r) => r.key)).toEqual(['support-role']);
     expect(exported.roles[0]?.groups).toEqual(['support-group']);
     expect(exported.groups?.map((g) => g.key).sort()).toEqual(['billing-group', 'support-group']);
+    expect(exported.groups?.find((g) => g.key === 'support-group')?.metadata).toEqual({
+      tier: 1,
+      grantGroupId: A.groupId,
+    });
     expect(exported.users[0]?.roles).toEqual(['support-role']);
     expect([...(exported.users[0]?.groups ?? [])].sort()).toEqual([
       'billing-group',
@@ -658,7 +669,7 @@ describe('CDM round-trip integration', () => {
 
     const parsed = parseCdmDocument(JSON.parse(JSON.stringify(exported)));
     validateSyncInput(parsed, { redactUserKeys: true });
-    const { B, builder, userRoles } = await importIntoProjectB(
+    const { B, builder, roleGroups, userRoles } = await importIntoProjectB(
       parsed as unknown as CdmDocumentInput
     );
 
@@ -666,8 +677,16 @@ describe('CDM round-trip integration', () => {
       { assignments: [{ userId, roleId: B.roleId }] },
       expect.anything()
     );
-    expect(builder.createDocumentGroup).toHaveBeenCalledTimes(1);
-    expect(builder.createDocumentGroup.mock.calls[0]?.[1]).toBe('billing-group');
+    // Both groups are created once, each under its own document key: the role's group no
+    // longer takes the role key.
+    expect(builder.createDocumentGroup.mock.calls.map((c) => c[1]).sort()).toEqual([
+      'billing-group',
+      'support-group',
+    ]);
+    expect(roleGroups.addRoleGroup).toHaveBeenCalledWith(
+      { roleId: B.roleId, groupId: B.groupId },
+      expect.anything()
+    );
     const linkedGroupIds = builder.linkDirectGroupsToUser.mock.calls.flatMap(
       (call) => call[3] as string[]
     );
@@ -850,9 +869,9 @@ describe('CDM round-trip integration', () => {
       ]),
       getRoleTagsByRoleIds: vi.fn().mockResolvedValue([]),
       getGroupTagsByGroupIds: vi.fn().mockResolvedValue([]),
-      getCdmGroupIdsForRoleIds: vi
+      getLiveGroupIdsByRoleIds: vi
         .fn()
-        .mockResolvedValue(new Map([[catalogRoleId, catalogGroupId]])),
+        .mockResolvedValue(new Map([[catalogRoleId, [catalogGroupId]]])),
       getGroupsByIds: vi
         .fn()
         .mockResolvedValue([{ groupId: catalogGroupId, name: 'CatalogGroup', description: null }]),

@@ -12,6 +12,7 @@ import { Scope, SyncProjectResult, Tenant } from '@grantjs/schema';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RoleTemplateCdmEntity } from '@/lib/cdm/entities/role-template.cdm-entity';
+import { buildExternalKey } from '@/lib/cdm/identity.lib';
 
 const projectId = '10000000-0000-4000-8000-000000000011';
 const accountId = '20000000-0000-4000-8000-000000000020';
@@ -64,7 +65,7 @@ function buildHandler(deps?: {
     getProjectRolesWithPermissions: ReturnType<typeof vi.fn>;
     getRoleTagsByRoleIds: ReturnType<typeof vi.fn>;
     getGroupTagsByGroupIds: ReturnType<typeof vi.fn>;
-    getCdmGroupIdsForRoleIds: ReturnType<typeof vi.fn>;
+    getLiveGroupIdsByRoleIds: ReturnType<typeof vi.fn>;
     getProjectTagDefinitions: ReturnType<typeof vi.fn>;
     getProjectLinkedPermissionsForExport: ReturnType<typeof vi.fn>;
     getGroupsByIds: ReturnType<typeof vi.fn>;
@@ -78,17 +79,12 @@ function buildHandler(deps?: {
     groupId: '70000000-0000-4000-8000-000000000002',
   };
   const builder = {
-    createRoleWithGroup: vi.fn().mockResolvedValue({
-      roleId: counts.roleId,
+    createDocumentGroup: vi.fn().mockResolvedValue({
       groupId: counts.groupId,
-      counts: {
-        roleGroups: 1,
-        groupPermissions: 1,
-        projectRoles: 1,
-        projectGroups: 1,
-        projectPermissions: 1,
-        projectResources: 1,
-      },
+      groupPermissions: 1,
+      projectGroups: 1,
+      projectPermissions: 1,
+      projectResources: 1,
     }),
     createRoleWithDirectPermissions: vi.fn().mockResolvedValue({
       roleId: counts.roleId,
@@ -107,7 +103,7 @@ function buildHandler(deps?: {
     getProjectRolesWithPermissions: vi.fn().mockResolvedValue([]),
     getRoleTagsByRoleIds: vi.fn().mockResolvedValue([]),
     getGroupTagsByGroupIds: vi.fn().mockResolvedValue([]),
-    getCdmGroupIdsForRoleIds: vi.fn().mockResolvedValue(new Map()),
+    getLiveGroupIdsByRoleIds: vi.fn().mockResolvedValue(new Map()),
     getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
     getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
     getGroupsByIds: vi.fn().mockImplementation((ids: readonly string[]) =>
@@ -128,7 +124,8 @@ function buildHandler(deps?: {
       exportRepo as never,
       builder as never,
       roleTags as never,
-      groupTags as never
+      groupTags as never,
+      { addRoleGroup: vi.fn().mockResolvedValue(undefined) } as never
     ),
     builder,
     roleTags,
@@ -139,7 +136,7 @@ function buildHandler(deps?: {
 }
 
 describe('RoleTemplateCdmEntity — tag wiring', () => {
-  it('validateInput rejects duplicate tagKeys / groupTagKeys', () => {
+  it('validateInput rejects duplicate tagKeys', () => {
     const { handler } = buildHandler();
     expect(() =>
       handler.validateInput([
@@ -153,19 +150,6 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
         },
       ])
     ).toThrow(/tagKeys: duplicate value 't'/);
-
-    expect(() =>
-      handler.validateInput([
-        {
-          externalKey: 'r1',
-          name: 'R',
-          description: null,
-          metadata: null,
-          permissionRefs: [{ resourceSlug: 'Tag', action: 'Query' }],
-          groupTagKeys: ['g', 'g'],
-        },
-      ])
-    ).toThrow(/groupTagKeys: duplicate value 'g'/);
   });
 
   it('apply attaches role_tags + group_tags from produced.tagIds and bumps counters', async () => {
@@ -191,7 +175,9 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
         userNamesByKey: new Map<string, string>(),
         groupIdsByKey: new Map(),
       },
-      documentGroupsByKey: new Map(),
+      documentGroupsByKey: new Map([
+        ['grp-1', { key: 'grp-1', name: 'Group 1', tags: ['g1'], primaryTag: null }],
+      ]) as never,
       assignmentUserIds: new Set<string>(),
       skippedUserKeys: new Set<string>(),
     };
@@ -204,7 +190,7 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
         metadata: null,
         permissionRefs: [{ resourceSlug: 'Tag', action: 'Query' }],
         tagKeys: ['t1', 't2'],
-        groupTagKeys: ['g1'],
+        documentGroups: [{ groupKey: 'grp-1', permissionRefs: [] }],
       },
     ]);
 
@@ -263,7 +249,7 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
     ).rejects.toThrow(/unknown tagKey 'unknown'/);
   });
 
-  it('export projects role_tags and group_tags as opaque tagKeys/groupTagKeys', async () => {
+  it('export projects role_tags and group_tags as the tag keys of the tag export', async () => {
     const roleId = '70000000-0000-4000-8000-000000000777';
     const groupId = '70000000-0000-4000-8000-000000000888';
     const tagA = '60000000-0000-4000-8000-000000000aaa';
@@ -293,7 +279,7 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
           { ownerId: roleId, tagId: tagA },
         ]),
         getGroupTagsByGroupIds: vi.fn().mockResolvedValue([{ ownerId: groupId, tagId: tagG }]),
-        getCdmGroupIdsForRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, groupId]])),
+        getLiveGroupIdsByRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, [groupId]]])),
         getProjectTagDefinitions: vi.fn().mockResolvedValue([
           { tagId: tagA, name: 'Alpha', color: '#fff', isPrimary: false, metadata: {} },
           { tagId: tagB, name: 'Beta', color: '#000', isPrimary: false, metadata: {} },
@@ -322,20 +308,23 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
 
     expect(exportRepo.getProjectRolesWithPermissions).toHaveBeenCalled();
     expect(out).toHaveLength(1);
-    expect(out[0].externalKey).toMatch(/^cdm-role-[a-f0-9]{16}$/);
+    expect(out[0].externalKey).toBe(buildExternalKey('role', roleId));
     expect(out[0].externalKey).not.toBe(roleId);
     expect(out[0].name).toBe('Viewer');
     expect(out[0].tagKeys).toHaveLength(2);
     for (const k of out[0].tagKeys ?? []) {
       expect(k).toMatch(/^cdm-tag-[a-f0-9]{16}$/);
     }
-    expect(out[0].groupTagKeys).toHaveLength(1);
-    expect(out[0].groupTagKeys?.[0]).toMatch(/^cdm-tag-[a-f0-9]{16}$/);
+    expect(out[0].linkedGrantGroups).toHaveLength(1);
+    expect(out[0].linkedGrantGroups?.[0]?.tagKeys).toHaveLength(1);
+    expect(out[0].linkedGrantGroups?.[0]?.tagKeys[0]).toMatch(/^cdm-tag-[a-f0-9]{16}$/);
     expect(out[0].metadata).toEqual(
       expect.objectContaining({ grantRoleId: roleId, grantGroupId: groupId })
     );
-    expect(out[0].linkedGrantGroup?.permissionKeys).toHaveLength(1);
-    expect(out[0].linkedGrantGroup?.permissionKeys[0]).toBe(out[0].permissionRefs[0].permissionKey);
+    expect(out[0].linkedGrantGroups?.[0]?.permissionKeys).toHaveLength(1);
+    expect(out[0].linkedGrantGroups?.[0]?.permissionKeys[0]).toBe(
+      out[0].permissionRefs[0].permissionKey
+    );
   });
 
   it('export emits permissionKey for CDM-imported permissions and falls back to slug+action otherwise', async () => {
@@ -368,7 +357,7 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
         ]),
         getRoleTagsByRoleIds: vi.fn().mockResolvedValue([]),
         getGroupTagsByGroupIds: vi.fn().mockResolvedValue([]),
-        getCdmGroupIdsForRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, groupId]])),
+        getLiveGroupIdsByRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, [groupId]]])),
         getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
         getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([
           {
@@ -403,15 +392,17 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
       action: 'Query',
       condition: null,
     });
-    expect(out[0].linkedGrantGroup).toMatchObject({
+    expect(out[0].linkedGrantGroups?.[0]).toMatchObject({
       grantGroupId: groupId,
       groupName: 'LinkedGroup',
     });
-    expect(out[0].linkedGrantGroup?.permissionKeys).toHaveLength(1);
-    expect(out[0].linkedGrantGroup?.permissionKeys[0]).toBe(out[0].permissionRefs[0].permissionKey);
+    expect(out[0].linkedGrantGroups?.[0]?.permissionKeys).toHaveLength(1);
+    expect(out[0].linkedGrantGroups?.[0]?.permissionKeys[0]).toBe(
+      out[0].permissionRefs[0].permissionKey
+    );
   });
 
-  it('export omits tagKeys / groupTagKeys when empty', async () => {
+  it('export omits tagKeys and linked groups when empty', async () => {
     const roleId = '70000000-0000-4000-8000-000000000777';
     const groupId = '70000000-0000-4000-8000-000000000888';
     const { handler } = buildHandler({
@@ -434,7 +425,7 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
         ]),
         getRoleTagsByRoleIds: vi.fn().mockResolvedValue([]),
         getGroupTagsByGroupIds: vi.fn().mockResolvedValue([]),
-        getCdmGroupIdsForRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, groupId]])),
+        getLiveGroupIdsByRoleIds: vi.fn().mockResolvedValue(new Map([[roleId, [groupId]]])),
         getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
         getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
       },
@@ -443,6 +434,49 @@ describe('RoleTemplateCdmEntity — tag wiring', () => {
     const out = await handler.export({ projectId, scope });
 
     expect(out[0].tagKeys).toBeUndefined();
-    expect(out[0].groupTagKeys).toBeUndefined();
+    expect(out[0].linkedGrantGroups).toHaveLength(1);
+    expect(out[0].linkedGrantGroups?.[0]?.tagKeys).toEqual([]);
+  });
+
+  it('export names every group a role is linked to, sorted by group key, under the importer key when there is one', async () => {
+    const roleId = '70000000-0000-4000-8000-000000000777';
+    const importedGroup = '70000000-0000-4000-8000-0000000000b1';
+    const plainGroup = '70000000-0000-4000-8000-0000000000b2';
+    const { handler } = buildHandler({
+      exportRepo: {
+        getProjectRolesWithPermissions: vi
+          .fn()
+          .mockResolvedValue([
+            { roleId, name: 'Viewer', description: null, permissions: [], metadata: {} },
+          ]),
+        // The repository's order is by group id; the export sorts by key.
+        getLiveGroupIdsByRoleIds: vi
+          .fn()
+          .mockResolvedValue(new Map([[roleId, [importedGroup, plainGroup]]])),
+        getGroupsByIds: vi.fn().mockResolvedValue([
+          {
+            groupId: importedGroup,
+            name: 'Imported',
+            description: null,
+            metadata: {
+              cdmImport: { projectId, kind: 'group', externalKey: 'zz-imported' },
+              cdmSource: { tier: 2 },
+            },
+          },
+          { groupId: plainGroup, name: 'Plain', description: null, metadata: {} },
+        ]),
+      },
+    });
+
+    const out = await handler.export({ projectId, scope });
+
+    expect(out[0].linkedGrantGroups?.map((g) => g.groupKey)).toEqual([
+      buildExternalKey('group', plainGroup),
+      'zz-imported',
+    ]);
+    // The group's own importer metadata travels with it; no `cdmImport` envelope.
+    expect(out[0].linkedGrantGroups?.[1]?.metadata).toEqual({ tier: 2 });
+    // The role carries a `grantGroupId` only when it has exactly one group.
+    expect(out[0].metadata).not.toHaveProperty('grantGroupId');
   });
 });

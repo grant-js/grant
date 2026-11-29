@@ -124,7 +124,16 @@ Each path in the document maps to native Grant edges on import:
 | `roles[].permissions` (no `roles[].groups`) + `users[].roles` | User → Role → Permission         |
 | `users[].permissions`                                         | User → Permission                |
 
-A role may also carry **no permissions at all**: `roles[]` without `permissions` and without `groups` is valid. Import creates the role itself (name, description, tags, metadata) with no `role_permissions`, no group and no permission links; it is a pure label whose permissions can be attached later, for example by a later import or through the API. Export emits it again as a role with an empty `permissions` list, so it survives a round trip. Validation also accepts empty permissions on the group path: when `roles[].groups` is set and those groups carry no permissions, the role has no permissions either, and import creates the role and its paired group with no permission links.
+A role may also carry **no permissions at all**: `roles[]` without `permissions` and without `groups` is valid. Import creates the role itself (name, description, tags, metadata) with no `role_permissions`, no group and no permission links; it is a pure label whose permissions can be attached later, for example by a later import or through the API. Export emits it again as a role with an empty `permissions` list, so it survives a round trip. Validation also accepts empty permissions on the group path: when `roles[].groups` is set and those groups carry no permissions, the role has no permissions either, and import creates the role and its groups with no permission links.
+
+#### Role groups {#role-groups}
+
+`roles[].groups` lists the groups a role is linked to (`role_groups`). Each key must have an entry in `groups[]`; a key with none is **refused**, naming the role and group position (`roles[1].groups[0]: unknown group key '…'`), as `users[].groups` is. Earlier versions ignored such a key silently.
+
+- **One group per key.** Import creates each group from its `groups[]` entry, under the **document's group key** (it used to create one group per role, keyed by the role's key). A group that several roles, or users, name is created once and linked to each.
+- **A group keeps its own data:** name, description, `permissions`, `tags` and `primaryTag`, `searchable` and `metadata`. The role's `metadata` is not copied onto the group.
+- **A role keeps only what its groups do not give it.** A permission of `roles[].permissions` that none of the role's groups carries is linked to the role directly (`role_permissions`). One a group carries stays on the group only, so a group-only user gets what the group says and no more.
+- **Export writes every link.** A role linked to several groups exports all of them in `roles[].groups`, sorted by the groups' keys, and each group once in `groups[]`. Only live links to live groups of the project are exported. An exported group's `metadata` holds its importer `cdmSource` next to `grantGroupId`.
 
 Export emits the same fields. Users may have **roles only**, **direct permissions only**, **direct groups only**, or any combination.
 
@@ -164,13 +173,21 @@ Slugs are normalized (lowercase, hyphenated). Export emits `slug:action` for cat
 
 Every CDM-portable entity has an opaque **`externalKey`**:
 
-| Source           | Rule                                                                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Importer**     | You supply the key; must be unique within its section                                                                                                                       |
-| **Exporter**     | Grant generates stable keys like `cdm-tag-3f2a9b1c…` via `buildExternalKey(kind, …)`. A role, group, user or user API key an earlier import created keeps that import's key |
-| **Traceability** | Original Grant ids live in `metadata.cdmSource` (`grantRoleId`, `grantTagId`, …)—never as cross-references                                                                  |
+| Source           | Rule                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Importer**     | You supply the key; must be unique within its section                                                                                                                                                        |
+| **Exporter**     | A tag, resource, permission, role, group, user or user API key an import created keeps that import's key. Any other row gets a generated key like `cdm-tag-3f2a9b1c…`, built from its kind and Grant id only |
+| **Traceability** | Original Grant ids live in `metadata.cdmSource` (`grantRoleId`, `grantTagId`, …)—never as cross-references                                                                                                   |
 
-An export uses one key per role and per group everywhere it names it: `roles[].key`, `groups[].key`, `roles[].groups` and `users[].roles` / `users[].groups`, so every assignment resolves when the document is imported again.
+An export uses one key per entity everywhere it names it, so every reference resolves when the document is imported again:
+
+- a role: `roles[].key` and `users[].roles`;
+- a group: `groups[].key`, `roles[].groups` and `users[].groups`;
+- a tag: `tags[].key` and every `tags` / `primaryTag` list, in roles, groups, users, resources and permissions;
+- a resource: `resources[].key` and `permissions[].resource`;
+- a permission: `permissions[].key` and the permission lists of roles, groups and users.
+
+**The keys stay the same across exports.** For a tag, resource, permission, role or group, the key is the one the document gave it when an import created the row (`metadata.cdmImport.externalKey`, read only when it is for this project and this kind). A row not made by an import gets a generated key from its kind and Grant id alone. A name, colour, slug or action is never part of it, so renaming a tag, or recolouring it, does not change its key. Keys generated by earlier versions also hashed those fields, so a generated key may differ from the one an older export wrote; an imported row's key never changes.
 
 **Users:** reference an existing account with `userAssignments[].userId`, or define `users[]` and link via `userAssignments[].userKey` → `users[].externalKey`.
 

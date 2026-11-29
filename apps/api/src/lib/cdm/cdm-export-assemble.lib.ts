@@ -10,6 +10,7 @@ import { extractCdmSearchableFromMetadata } from '@/lib/search-document.lib';
 
 import type { CdmDocumentInput } from './cdm-document.schemas';
 import type {
+  CdmExportedGrantGroup,
   CdmProjectUserApiKeyInternal,
   CdmRoleTemplateInternal,
   CdmUserAssignmentInternal,
@@ -26,6 +27,7 @@ type AggregatedGrantGroup = {
   tagKeys: string[];
   primaryGroupTagKey: string | null | undefined;
   searchable?: Record<string, unknown> | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 function aggregateLinkedGrantGroups(
@@ -33,16 +35,7 @@ function aggregateLinkedGrantGroups(
   userAssignments: readonly CdmUserAssignmentInternal[]
 ): Map<string, AggregatedGrantGroup> {
   const byGrantId = new Map<string, AggregatedGrantGroup>();
-  const mergeGroup = (lg: {
-    grantGroupId: string;
-    groupKey: string;
-    groupName: string;
-    groupDescription: string | null;
-    permissionKeys: readonly string[];
-    tagKeys: readonly string[];
-    primaryGroupTagKey?: string | null;
-    searchable?: Record<string, unknown> | null;
-  }) => {
+  const mergeGroup = (lg: CdmExportedGrantGroup) => {
     let agg = byGrantId.get(lg.grantGroupId);
     if (!agg) {
       agg = {
@@ -54,6 +47,7 @@ function aggregateLinkedGrantGroups(
         tagKeys: [...lg.tagKeys],
         primaryGroupTagKey: lg.primaryGroupTagKey,
         searchable: lg.searchable,
+        metadata: lg.metadata,
       };
       byGrantId.set(lg.grantGroupId, agg);
     } else {
@@ -71,7 +65,7 @@ function aggregateLinkedGrantGroups(
   };
 
   for (const rt of roleTemplates) {
-    if (rt.linkedGrantGroup) mergeGroup(rt.linkedGrantGroup);
+    for (const lg of rt.linkedGrantGroups ?? []) mergeGroup(lg);
   }
 
   const roleLinkedGroupKeys = new Set([...byGrantId.values()].map((g) => g.groupKey));
@@ -140,7 +134,7 @@ export function assembleExportedSyncProjectInput(params: {
       tags: [...new Set(g.tagKeys)].sort(),
       primaryTag: g.primaryGroupTagKey ?? null,
       searchable: g.searchable ?? null,
-      metadata: { grantGroupId: g.grantGroupId },
+      metadata: { ...(g.metadata ?? {}), grantGroupId: g.grantGroupId },
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 
@@ -148,7 +142,7 @@ export function assembleExportedSyncProjectInput(params: {
     key: rt.externalKey,
     name: rt.name,
     description: rt.description ?? null,
-    groups: rt.linkedGrantGroup ? [rt.linkedGrantGroup.groupKey] : [],
+    groups: (rt.linkedGrantGroups ?? []).map((g) => g.groupKey),
     permissions: (rt.permissionRefs ?? [])
       .map((r) => serializePermissionRefForCdmDocument(r))
       .filter((s): s is string => Boolean(s)),

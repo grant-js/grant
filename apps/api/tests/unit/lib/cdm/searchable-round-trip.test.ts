@@ -65,16 +65,18 @@ describe('CDM searchable round-trip', () => {
     const assembled = assembleExportedSyncProjectInput({
       roleTemplates: expanded.roleTemplates.map((rt) => ({
         ...rt,
-        linkedGrantGroup: {
-          grantGroupId: 'g1',
-          groupKey: 'group-1',
-          groupName: 'Partner group',
-          groupDescription: null,
-          permissionKeys: ['perm-1'],
-          tagKeys: [],
-          primaryGroupTagKey: null,
-          searchable: { legacyId: 'group-1', partnerId: 'p-1' },
-        },
+        linkedGrantGroups: [
+          {
+            grantGroupId: 'g1',
+            groupKey: 'group-1',
+            groupName: 'Partner group',
+            groupDescription: null,
+            permissionKeys: ['perm-1'],
+            tagKeys: [],
+            primaryGroupTagKey: null,
+            searchable: { legacyId: 'group-1', partnerId: 'p-1' },
+          },
+        ],
       })),
       userAssignments: expanded.userAssignments,
       projectUserApiKeys: [],

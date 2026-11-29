@@ -335,16 +335,17 @@ describe('ProjectExportService', () => {
         permissionRefs: [{ resourceSlug: 'Tag', action: 'Query', permissionId: 'p-1' }],
         metadata: null,
         tagKeys: [tagOpaque],
-        groupTagKeys: [tagOpaque],
-        linkedGrantGroup: {
-          grantGroupId,
-          groupKey,
-          groupName: 'Linked group',
-          groupDescription: null,
-          permissionKeys: [],
-          tagKeys: [tagOpaque],
-          primaryGroupTagKey: null,
-        },
+        linkedGrantGroups: [
+          {
+            grantGroupId,
+            groupKey,
+            groupName: 'Linked group',
+            groupDescription: null,
+            permissionKeys: [],
+            tagKeys: [tagOpaque],
+            primaryGroupTagKey: null,
+          },
+        ],
       },
     ]);
     const userAssignment = stubHandler('userAssignments', [
