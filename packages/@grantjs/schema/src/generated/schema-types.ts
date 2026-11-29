@@ -3720,7 +3720,8 @@ export type RoleCdmInput = {
   metadata?: InputMaybe<Scalars['JSON']['input']>;
   name: Scalars['String']['input'];
   /**
-   * Permission document keys or catalog refs (`resourceSlug:action`). Used for
+   * Permission document keys or catalog refs (`resourceSlug:action`, with a trailing
+   * `?condition={JSON object}` for a permission that has a condition). Used for
    * direct Role → Permission when `groups` is empty.
    */
   permissions?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -3943,7 +3944,12 @@ export type StartProjectExportInput = {
    * Does not change export execution (snapshot is always read-only).
    */
   mode?: InputMaybe<CdmModeInput>;
-  /** Subset of CDM slices to export; omit or empty for a full project export. */
+  /**
+   * Subset of CDM slices to export; omit or empty for a full project export. A subset is
+   * self-contained: it also carries the entries the selected slices reference (a `roles` export
+   * lists the permissions, resources, groups and tags its roles use), so it imports into an empty
+   * project.
+   */
   sections?: InputMaybe<Array<Scalars['String']['input']>>;
   /** CDM document version (only `1` is supported). */
   version: Scalars['Int']['input'];
@@ -3984,6 +3990,13 @@ export type SyncProjectInput = {
 /** Counters and warnings from a completed CDM import. */
 export type SyncProjectResult = {
   __typename?: 'SyncProjectResult';
+  /**
+   * Catalog snapshot rows (resources and permissions an export lists as `cdmExportCatalogSnapshot`)
+   * bound by slug instead of by Grant id: the id names nothing on this instance, as when the
+   * document comes from another one, so the catalog row with the same slug (and action and
+   * condition, for a permission) was linked to the project. Nothing is created for them.
+   */
+  catalogRowsBoundBySlug: Scalars['Int']['output'];
   groupPermissionsLinked: Scalars['Int']['output'];
   groupTagsLinked: Scalars['Int']['output'];
   groupsCreated: Scalars['Int']['output'];
@@ -4658,7 +4671,10 @@ export type UserCdmInput = {
    * `SyncProjectResult` for the counters.
    */
   password?: InputMaybe<CdmPasswordInput>;
-  /** Direct user → permission grants (document keys or catalog `resourceSlug:action` refs). */
+  /**
+   * Direct user → permission grants (document keys or catalog `resourceSlug:action` refs, with a
+   * trailing `?condition={JSON object}` for a permission that has a condition).
+   */
   permissions?: InputMaybe<Array<Scalars['String']['input']>>;
   primaryTag?: InputMaybe<Scalars['String']['input']>;
   /** Role template keys from the `roles` section. */

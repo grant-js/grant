@@ -97,7 +97,7 @@ const roleCdmSchema = z.object({
   groups: z.array(z.string().min(1)).optional(),
   permissions: z.array(z.string().min(1)).optional().openapi({
     description:
-      'Opaque keys matching `permissions[].key` in this document, or catalog grants as `resourceSlug:action` (normalized; slug must not contain `:`).',
+      "Opaque keys matching `permissions[].key` in this document, or catalog grants as `resourceSlug:action` (normalized; slug must not contain `:`), followed by `?condition={JSON object}` when the permission has a condition. A reference resolves only to catalog permissions and the importing project's own.",
   }),
   tags: z.array(z.string().min(1)).optional(),
   primaryTag: z.string().min(1).optional().nullable(),
@@ -154,7 +154,7 @@ const userCdmSchema = z.object({
   groups: z.array(z.string().min(1)).optional(),
   permissions: z.array(z.string().min(1)).optional().openapi({
     description:
-      'Direct permission keys or catalog `resourceSlug:action` strings not already implied by the user roles (see role `permissions`).',
+      'Direct permission keys or catalog `resourceSlug:action` strings (with `?condition={JSON object}` when the permission has a condition) not already implied by the user roles (see role `permissions`).',
   }),
   tags: z.array(z.string().min(1)).optional(),
   primaryTag: z.string().min(1).optional().nullable(),

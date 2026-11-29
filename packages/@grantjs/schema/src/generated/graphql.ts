@@ -1685,6 +1685,7 @@ export type ProjectSyncJobQuery = {
       usersSkippedTombstoned: number;
       usersKeyedFromUnknownId: number;
       usersSkippedLegacyExportEntry: number;
+      catalogRowsBoundBySlug: number;
       usersRenamed: number;
       projectDisplayNamesUpdated: number;
       rolesUpdated: number;
@@ -9514,6 +9515,7 @@ export const ProjectSyncJobDocument = {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'usersSkippedLegacyExportEntry' },
                       },
+                      { kind: 'Field', name: { kind: 'Name', value: 'catalogRowsBoundBySlug' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'usersRenamed' } },
                       {
                         kind: 'Field',

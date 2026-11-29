@@ -86,6 +86,83 @@ describe('cdm-permission-document-ref.lib', () => {
   });
 });
 
+describe('cdm-permission-document-ref.lib: conditions in catalog references', () => {
+  const none = new Map();
+  const condition = { StringEquals: { 'metadata.department': 'sales' }, Alpha: 1 };
+
+  it('serializes a condition after the slug and action, keys sorted at every depth', () => {
+    expect(
+      serializePermissionRefForCdmDocument({ resourceSlug: 'Docs', action: 'Read', condition })
+    ).toBe('docs:read?condition={"Alpha":1,"StringEquals":{"metadata.department":"sales"}}');
+  });
+
+  it('serializes no condition for null, an empty object or no condition at all', () => {
+    for (const c of [null, undefined, {}]) {
+      expect(
+        serializePermissionRefForCdmDocument({ resourceSlug: 'docs', action: 'read', condition: c })
+      ).toBe('docs:read');
+    }
+  });
+
+  it('a reference with a condition parses back to the same condition', () => {
+    const text = serializePermissionRefForCdmDocument({
+      resourceSlug: 'docs',
+      action: 'read',
+      condition,
+    })!;
+    expect(parseCdmPermissionDocumentString(text, none)).toEqual({
+      permissionKey: null,
+      resourceSlug: 'docs',
+      action: 'read',
+      permissionId: null,
+      condition,
+    });
+  });
+
+  it('reads the condition in any key order, with colons and question marks inside it', () => {
+    const ref = parseCdmPermissionDocumentString(
+      'docs:read?condition={"b":"x?condition=y:z","a":{"d":1,"c":2}}',
+      none
+    );
+    expect(ref.condition).toEqual({ a: { c: 2, d: 1 }, b: 'x?condition=y:z' });
+    expect(ref.resourceSlug).toBe('docs');
+    expect(ref.action).toBe('read');
+  });
+
+  it('still parses the earlier form, without a condition', () => {
+    expect(parseCdmPermissionDocumentString('Docs:Read', none)).toMatchObject({
+      resourceSlug: 'docs',
+      action: 'read',
+      condition: null,
+    });
+  });
+
+  it('an empty condition object means none', () => {
+    expect(parseCdmPermissionDocumentString('docs:read?condition={}', none).condition).toBeNull();
+  });
+
+  it.each(['docs:read?condition=nope', 'docs:read?condition=[1]', 'docs:read?condition=null'])(
+    'refuses an invalid condition (%s) without echoing it',
+    (text) => {
+      expect(() => parseCdmPermissionDocumentString(text, none)).toThrow(
+        'permissions[]: "docs:read" has an invalid condition (must be a JSON object)'
+      );
+    }
+  );
+
+  it('a declared key wins over the reference form, even when it contains the separator', () => {
+    const key = 'weird:key?condition={}';
+    const byKey = new Map([[key, { key } as never]]);
+    expect(parseCdmPermissionDocumentString(key, byKey)).toMatchObject({ permissionKey: key });
+  });
+
+  it('canonicalises a reference whose condition keys are in another order', () => {
+    expect(canonicalPermissionDocumentString('Docs:Read?condition={"b":1,"a":2}', none)).toBe(
+      'docs:read?condition={"a":2,"b":1}'
+    );
+  });
+});
+
 describe('expandCdmSyncInput catalog permission strings', () => {
   it('expands role.permissions catalog refs into internal slug+action refs', () => {
     const input: CdmDocumentInput = {
@@ -846,5 +923,79 @@ describe('expandCdmSyncInput roles[].groups', () => {
     expect(() => expandCdmSyncInput(baseInput(['grp-a', 'grp-missing']))).toThrow(
       /roles\[0\]\.groups\[1\]: unknown group key 'grp-missing'/
     );
+  });
+});
+
+describe('expandCdmSyncInput: export traces', () => {
+  const traces = {
+    grantRoleId: 'r',
+    grantGroupId: 'g',
+    grantTagId: 't',
+    grantResourceId: 'res',
+    grantPermissionId: 'p',
+    grantUserId: 'u',
+  };
+  const doc = (): CdmDocumentInput =>
+    ({
+      version: 1,
+      id: null,
+      mode,
+      tags: [{ key: 't1', name: 'T', color: 'blue', metadata: { ...traces, note: 1 } }],
+      resources: [
+        { key: 'r1', slug: 's', name: 'S', actions: ['read'], metadata: { ...traces, note: 2 } },
+        {
+          key: 'r2',
+          slug: 'c',
+          name: 'C',
+          actions: ['read'],
+          metadata: { ...traces, cdmExportCatalogSnapshot: true },
+        },
+      ],
+      permissions: [
+        { key: 'p1', resource: 'r1', action: 'read', name: 'P', metadata: { ...traces, note: 3 } },
+        {
+          key: 'p2',
+          resource: 'r2',
+          action: 'read',
+          name: 'Q',
+          metadata: { ...traces, cdmExportCatalogSnapshot: true },
+        },
+      ],
+      groups: [{ key: 'g1', name: 'G', metadata: { ...traces, note: 4 } }],
+      roles: [{ key: 'ro1', name: 'R', groups: ['g1'], metadata: { ...traces, note: 5 } }],
+      users: [
+        {
+          key: { value: 'u1', findBy: CdmFindBy.Key },
+          name: 'U',
+          roles: ['ro1'],
+          metadata: { ...traces, note: 6 },
+          apiKeys: [{ key: 'k1', name: 'K', metadata: { ...traces, note: 7 } }],
+        },
+      ],
+    }) as unknown as CdmDocumentInput;
+
+  it('drops the traces of every row the import writes and keeps the rest of the metadata', () => {
+    const out = expandCdmSyncInput(doc());
+    expect(out.tags[0]!.metadata).toEqual({ note: 1 });
+    expect(out.resources[0]!.metadata).toEqual({ note: 2 });
+    expect(out.permissions[0]!.metadata).toEqual({ note: 3 });
+    expect(out.groups[0]!.metadata).toEqual({ note: 4 });
+    expect(out.roleTemplates[0]!.metadata).toEqual({ note: 5 });
+    expect(out.provisionedUsers[0]!.metadata).toEqual({ note: 6 });
+    expect(out.userAssignments[0]!.metadata).toEqual({ note: 6 });
+    expect(out.projectUserApiKeys[0]!.metadata).toEqual({ note: 7 });
+  });
+
+  it('keeps the Grant ids of a catalog snapshot row: the binding reads them, nothing stores them', () => {
+    const out = expandCdmSyncInput(doc());
+    expect(out.resources[1]!.metadata).toMatchObject({ grantResourceId: 'res' });
+    expect(out.permissions[1]!.metadata).toMatchObject({ grantPermissionId: 'p' });
+  });
+
+  it('does not change the document it was given', () => {
+    const input = doc();
+    const before = JSON.stringify(input);
+    expandCdmSyncInput(input);
+    expect(JSON.stringify(input)).toBe(before);
   });
 });

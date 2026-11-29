@@ -152,7 +152,17 @@ Replace-import removes existing **CDM-managed** rows for the project, then appli
 | **On edit**        | Changes affect **every** project using that catalog row                                                                                                                   | Scoped to the project’s CDM import envelope     |
 | **Isolation**      | Not isolated per project today                                                                                                                                            | —                                               |
 
-Imports resolve standard grants via **`permissionRefs`** (`resourceSlug` + `action` [+ `condition`]). An export's `resources` / `permissions` arrays list **every row linked to the project** (`project_resources` / `project_permissions`): the project's own definitions and the catalog rows it uses, not the whole system catalog. A catalog row is flagged `cdmExportCatalogSnapshot` and bound by its Grant id on import (`grantResourceId` / `grantPermissionId`), so such a document imports cleanly only on the instance it came from; carrying one to another instance by slug is a later change.
+Imports resolve standard grants via **`permissionRefs`** (`resourceSlug` + `action` [+ `condition`]). An export's `resources` / `permissions` arrays list **every row linked to the project** (`project_resources` / `project_permissions`): the project's own definitions and the catalog rows it uses, not the whole system catalog. A catalog row is flagged `cdmExportCatalogSnapshot` and is **bound**, never created, on import. See [Catalog snapshot rows on another instance](#catalog-snapshot-binding).
+
+### Catalog snapshot rows on another instance {#catalog-snapshot-binding}
+
+Catalog ids are per instance, so a snapshot row binds like this, in order:
+
+1. **By Grant id.** `metadata.grantResourceId` / `grantPermissionId` binds when that id is a **catalog row** of this instance (a row with no `cdmImport` marker) with the same resource slug (and, for a permission, the same action).
+2. **By slug.** Otherwise the catalog row with the same slug binds: for a resource its slug, for a permission its resource slug + action + `condition`. The import result counts each of these in `catalogRowsBoundBySlug` (a document from another Grant instance has no matching ids, so every snapshot row counts).
+3. **Neither.** The import is refused before anything is written, with `resources[<index>]: no catalog resource on this instance matches this row` (or `permissions[<index>]: …`), naming the position only. A slug shared by several catalog resources, or a slug + action + condition matched by several permissions, is refused the same way. An import **never creates** catalog rows from a document.
+
+A custom resource or permission another project's import made carries that project's marker, so it is not a catalog row and never binds, by id or by slug. A row made in the UI has no marker and counts as a catalog row.
 
 ::: info
 **Strict per-project catalog isolation** (forking global permissions so edits never leak across projects) is not shipped. Treat catalog rows as **instance-wide** until a portable-catalog mode exists. See [Future: portable catalog](#future-portable-catalog) below.
@@ -162,12 +172,17 @@ Imports resolve standard grants via **`permissionRefs`** (`resourceSlug` + `acti
 
 Each `roles[].permissions` or `users[].permissions` entry is either:
 
-| Form         | Example                                      | When                                     |
-| ------------ | -------------------------------------------- | ---------------------------------------- |
-| Document key | Matches `permissions[].key` in the same file | Custom permission defined in CDM         |
-| Catalog ref  | `project:update`                             | Slug + action; slug must not contain `:` |
+| Form                       | Example                                                                | When                                                                    |
+| -------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Document key               | Matches `permissions[].key` in the same file                           | Custom permission defined in CDM                                        |
+| Catalog ref                | `project:update`                                                       | Slug + action; slug must not contain `:`                                |
+| Catalog ref with condition | `docs:read?condition={"StringEquals":{"metadata.department":"sales"}}` | The permission has a `condition`; the JSON object follows `?condition=` |
 
-Slugs are normalized (lowercase, hyphenated). Export emits `slug:action` for catalog-backed grants even when `resources` / `permissions` sections are empty.
+Slugs are normalized (lowercase, hyphenated). A reference without `?condition=` names the permission with **no** condition (the only form documents written before this format existed use, so they parse as before); one with it names the permission whose condition equals the JSON object, whatever the key order. Export writes the condition in a canonical form (keys sorted).
+
+A reference resolves **only to catalog permissions and to the importing project's own** custom permissions: another project's custom permission is never a candidate, whatever its slug and action. If more than one candidate has the same slug, action and condition, the import is refused.
+
+An export lists a permission as a `permissions[]` entry, referenced by its key, whenever the project links it: a permission whose resource the project does not link has that resource listed in `resources[]` too. A permission the project does not link is referenced by slug + action + condition.
 
 ## External keys {#identity-contract-opaque-external-keys}
 
@@ -249,7 +264,7 @@ A key with a `clientSecret` whose `externalKey` names a CDM key of the project i
 
 ### Counters {#merge-counters}
 
-The import result adds `rolesUpdated`, `groupsUpdated`, `tagsUpdated`, `resourcesUpdated`, `permissionsUpdated` and `projectUserApiKeysUpdated`: the rows matched by key (or adopted) and actually rewritten. The existing `…Created` counters count only the rows that were created, and the `…Linked` counters only links that were added.
+The import result adds `rolesUpdated`, `groupsUpdated`, `tagsUpdated`, `resourcesUpdated`, `permissionsUpdated` and `projectUserApiKeysUpdated`: the rows matched by key (or adopted) and actually rewritten. The existing `…Created` counters count only the rows that were created, and the `…Linked` counters only links that were added. `catalogRowsBoundBySlug` counts the catalog snapshot rows that [bound by slug](#catalog-snapshot-binding) because their Grant id named nothing on this instance.
 
 ## Provisioned users
 
@@ -422,6 +437,20 @@ The export dialog **enqueues a job**. It does not change live data—the worker 
 - Selecting every section = full export (same as omitting `sections` filter).
 - Exporting **users** without **roles** is valid when users have direct `permissions` or `groups` assignments.
 
+#### Partial exports are self-contained {#partial-exports}
+
+Every combination the dialog offers (and any `sections` list over REST or GraphQL) exports a document that imports into an **empty project** with no reference left dangling. The sections you pick are the entries the file is _about_; the file also carries the entries those reference, so nothing is refused:
+
+| Entry      | Pulls in                                           |
+| ---------- | -------------------------------------------------- |
+| Role       | its groups, its permissions (keys), its tags       |
+| Group      | its permissions, its tags                          |
+| User       | its roles, direct groups, direct permissions, tags |
+| Permission | its resource, its tags                             |
+| Resource   | its tags                                           |
+
+So a **roles**-only file also lists the permissions, resources, groups and tags its roles use, and a **users**-only file the roles, groups, permissions, resources and tags its users use. A permission's `groups` list is cut down to the groups that are in the file. A permission reference that is a slug (catalog ref) names no entry and is left as it is. The **groups** section still exports the roles as well, as before, since a group is exported through the roles that link it. Users are only read when **Users** is selected.
+
 ### Re-import options {#export-reimport-defaults}
 
 Values are stored in the job payload and copied into the artifact’s **`mode`** block. They describe how a **future import** of this file should behave—they do **not** run merge/replace during export.
@@ -568,8 +597,13 @@ CDM-managed rows carry:
 | Field                | Role                                                                                                 |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `metadata.cdmImport` | `projectId`, `kind`, `externalKey`, and for API keys `secretFingerprint` (HMAC only; never exported) |
-| `metadata.cdmSource` | Trace ids (`grantRoleId`, `grantUserId`, …) and importer-owned JSON                                  |
+| `metadata.cdmSource` | Importer-owned JSON (the `metadata` the document gave the row). Never the Grant id traces below      |
 
+### Grant id traces {#metadata-traces}
+
+An export writes the row's Grant id into its `metadata` (`grantRoleId`, `grantGroupId`, `grantTagId`, `grantResourceId`, `grantPermissionId`) and, for older exports, `grantUserId`. They say where a row came from on the instance that exported it and mean nothing on another one. An import **never stores them**: they are dropped from the `metadata` of every role, group, tag, user, API key and custom resource or permission it writes. The one place that still reads `grantResourceId` / `grantPermissionId` is the [catalog snapshot binding](#catalog-snapshot-binding), from the document, without storing it.
+
+Because the traces are not stored, a merge of a project's own export finds every row it made already saying what the document says: it rewrites none of them. (Rows an older import stored traces on are rewritten once, by the first merge that names them.) A row the document names with nothing but its trace has no importer metadata, exactly as the row it was exported from.
 A permission's `groups`, `tags` and `primaryTag` are **not** copied into its metadata on import: the pivots (`group_permissions`, `permission_tags`) are their only source, and an export reads them from there. An export also drops those three fields from a permission's `metadata`, so rows written by earlier imports, whose copies had gone stale, come out clean and no longer name tags or groups the document does not define.
 
 For a `findBy: email` or `findBy: key` user the import also writes this project's `metadata.cdmImport` (`kind: 'user'`, the user's external key) on the **project membership row**, whether it created the identity or reused an existing one. The project-scoped `users` read merges the global user's metadata with the membership row's (the row wins), so a project that imported a user always sees its own marker, even when the identity pre-existed and its global metadata carries none or another project's. The global metadata of a reused identity is never changed. The `findBy: key` and `findBy: email` lookups of an earlier import's user (`findUserIdByCdmImport`) read both places: the global user's marker first, then the live membership row's of this project, for a live user only. A marker on another project's row never matches.
@@ -577,6 +611,17 @@ For a `findBy: email` or `findBy: key` user the import also writes this project'
 **`user.deleted` and `project.user_removed` webhook events** name the user's import key for the receiving project in `data.before.externalKeys`. The key is the membership row's marker `externalKey`, or, when that is an e-mail address (an identity keyed by `findBy: email` always is), the importer-declared `metadata.legacy.id` of the user (stored under `cdmSource.legacy.id`): an importer that wants a deleted or removed user to be nameable from the event declares its own id there. Nothing else under `cdmSource` is read, and a value that looks like an e-mail address is never emitted. See [External keys of a removed user](./events-webhooks-notifications.md#external-keys-of-a-removed-user).
 
 Contributor details: [CDM README](https://github.com/logusgraphics/grant-platform/blob/main/apps/api/src/lib/cdm/README.md) in the API tree.
+
+## Portability between instances {#portability}
+
+A document from one Grant instance imports into another when:
+
+- its **catalog snapshot rows** find a catalog row there ([by slug](#catalog-snapshot-binding)): the other instance needs the same catalog resources and permissions. It never creates them, so seed or create them first;
+- its **permission references** by slug name catalog permissions that exist there;
+- its **users** are keyed (`findBy: key`) or named by ids that [do not exist there](#unknown-user-id), which import as keyed users;
+- the file is [self-contained](#partial-exports), which every export is.
+
+What does not travel: the Grant ids in `metadata` (traces, ignored), project passwords and API-key secrets (see their sections), and any custom resource or permission another project's import made on the source (it is listed with its own key and created, not bound).
 
 ## Future: portable catalog {#future-portable-catalog}
 

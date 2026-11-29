@@ -346,7 +346,7 @@ export class ProjectImportService implements IProjectImportService {
       const refs = handler.collectPermissionRefs(slice);
       for (const r of refs) allRefs.push(r);
     }
-    const resolvedByKey = await resolveAllPermissionRefs(this.importRepo, allRefs, tx);
+    const resolvedByKey = await resolveAllPermissionRefs(this.importRepo, allRefs, projectId, tx);
 
     const result: SyncProjectResult = {
       projectId,
@@ -374,6 +374,7 @@ export class ProjectImportService implements IProjectImportService {
       usersSkippedTombstoned: 0,
       usersKeyedFromUnknownId,
       usersSkippedLegacyExportEntry,
+      catalogRowsBoundBySlug: 0,
       usersRenamed: 0,
       projectDisplayNamesUpdated: 0,
       tagsCreated: 0,

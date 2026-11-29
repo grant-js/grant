@@ -933,9 +933,11 @@ export class ProjectExportRepository {
   }
 
   /**
-   * All resources linked to the project via `project_resources`, including
-   * catalog (seed) resources. Used for CDM export when the resources section is
-   * selected; CDM-only teardown still uses the sync repository.
+   * The resources an export names: every one linked to the project via `project_resources`
+   * (catalog and CDM), plus the live resource of every permission linked to the project via
+   * `project_permissions` even when the resource itself is not linked, so a permission an
+   * export lists always has its resource in the document. Used when the resources section is
+   * selected and by the permissions export; CDM-only teardown still uses the sync repository.
    */
   public async getProjectLinkedResourcesForExport(
     projectId: string,
@@ -952,12 +954,35 @@ export class ProjectExportRepository {
         metadata: resources.metadata,
       })
       .from(resources)
-      .innerJoin(projectResources, eq(projectResources.resourceId, resources.id))
       .where(
         and(
-          eq(projectResources.projectId, projectId),
-          isNull(projectResources.deletedAt),
-          isNull(resources.deletedAt)
+          isNull(resources.deletedAt),
+          or(
+            inArray(
+              resources.id,
+              dbInstance
+                .select({ id: projectResources.resourceId })
+                .from(projectResources)
+                .where(
+                  and(eq(projectResources.projectId, projectId), isNull(projectResources.deletedAt))
+                )
+            ),
+            inArray(
+              resources.id,
+              dbInstance
+                .select({ id: permissions.resourceId })
+                .from(permissions)
+                .innerJoin(projectPermissions, eq(projectPermissions.permissionId, permissions.id))
+                .where(
+                  and(
+                    eq(projectPermissions.projectId, projectId),
+                    isNull(projectPermissions.deletedAt),
+                    isNull(permissions.deletedAt),
+                    isNotNull(permissions.resourceId)
+                  )
+                )
+            )
+          )
         )
       );
 
@@ -973,8 +998,10 @@ export class ProjectExportRepository {
 
   /**
    * All permissions linked to the project via `project_permissions`, including
-   * catalog permissions. Joins `resources` for the resource slug used in export
-   * cross-references.
+   * catalog permissions, whose resource is live. Joins `resources` for the resource slug used in
+   * export cross-references. A permission with no live resource is left out here, for every
+   * reader (the permissions export and the role, group and user references to it), so no
+   * reference names a permission the document does not carry.
    */
   public async getProjectLinkedPermissionsForExport(
     projectId: string,
@@ -994,12 +1021,13 @@ export class ProjectExportRepository {
       })
       .from(permissions)
       .innerJoin(projectPermissions, eq(projectPermissions.permissionId, permissions.id))
-      .leftJoin(resources, eq(resources.id, permissions.resourceId))
+      .innerJoin(resources, eq(resources.id, permissions.resourceId))
       .where(
         and(
           eq(projectPermissions.projectId, projectId),
           isNull(projectPermissions.deletedAt),
-          isNull(permissions.deletedAt)
+          isNull(permissions.deletedAt),
+          isNull(resources.deletedAt)
         )
       );
 

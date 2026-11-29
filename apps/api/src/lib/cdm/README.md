@@ -38,8 +38,16 @@ opaque and unique within the document. Grant ids live in metadata for traceabili
 
 ```
 metadata.cdmImport = { projectId, kind, externalKey }
-metadata.cdmSource = { ...importer JSON, grantTagId / grantRoleId / ... }
+metadata.cdmSource = { ...importer JSON }
 ```
+
+The Grant ids an export writes next to each row (`grantRoleId`, `grantGroupId`, `grantTagId`,
+`grantResourceId`, `grantPermissionId`, `grantUserId`: `CDM_EXPORT_TRACE_KEYS`) are traces and are **not
+stored**: `expandCdmSyncInput` runs every document `metadata` through `stripCdmExportTraces`, the one
+place that drops them (top level only; `null` when nothing else was there). Catalog snapshot rows of
+`resources[]` / `permissions[]` keep theirs in the expanded input, because the binding below reads them;
+they are bound, never written. A first merge of a project's own export therefore rewrites no row (it used
+to write the ids into every `cdmSource`). Rows an older import stored traces on are rewritten once.
 
 `handlerKind` on the port matches `metadata.cdmImport.kind` for teardown lookup.
 
@@ -166,7 +174,8 @@ Apply no longer creates a row its key already names in the project. The lookup i
   and one warning per kind says how many (`<kind>: N duplicate row(s) for M key(s) ...`, never a key, name or id).
 - **By adoption** (roles, groups, tags only). Else a live row of the project with **no** `cdmImport` marker
   whose `buildExternalKey(kind, id)` is the key. Looked up only when a key starts with `cdm-<kind>-`.
-  Resources and permissions do not adopt: a row made outside CDM is a catalog snapshot and binds by id.
+  Resources and permissions do not adopt: a row made outside CDM is a catalog snapshot and binds (see "Catalog
+  snapshot rows and permission references").
 
 What a match gets (merge and replace alike; in a replace, teardown has already removed every marked row, so
 only adopted rows can match):
@@ -308,6 +317,52 @@ bare duplicate then re-imported as a new user every cycle. Every export read of 
 reads them back from metadata, and `PermissionCdmEntity.export` strips the three fields from
 `cdmSource`, so rows written by earlier imports export clean. (Resources still fall back to
 `metadata.tags` / `primaryTag` in the assembler; they were never written there by an import.)
+
+## Catalog snapshot rows and permission references
+
+A row an export flags `cdmExportCatalogSnapshot` (any resource or permission with no `cdmImport` marker for
+the exported project) is bound, never created (`isCdmCatalogRow` = no marker at all):
+
+- **Resource** (`ResourceCdmEntity.apply`): `getResourceById(grantResourceId)` (then the old revive of a
+  soft-deleted row of this project) binds when the row is a catalog row, or one this project's import made, with
+  the document's slug. Otherwise `ProjectImportRepository.listCatalogResourcesBySlug` (oldest first): exactly one
+  binds and counts `catalogRowsBoundBySlug`; none or several throw `ValidationError('resources[<index>]: …')`.
+- **Permission** (`PermissionCdmEntity.apply`): `ProjectImportRepository.resolvePermission` with
+  `catalogOnly: true` and the Grant id as a preference. The id binds when it is a catalog permission of that
+  resource slug and action (`boundBySlug: false`); otherwise slug + action + condition binds
+  (`boundBySlug: true`, counted). The sentinel errors become `ValidationError('permissions[<index>]: …')`.
+  Messages name the position only: no key, id or slug.
+
+`catalogRowsBoundBySlug` is wired like `usersKeyedFromUnknownId`: GraphQL type and job operation, generated
+code, `normalizeSyncJobResult`, `compactResultSummary`, the REST zod schema and OpenAPI test list, the
+unit-test result fixtures and the web result card (`en`, `de`).
+
+`resolvePermission(params)` (also used for every `slug:action` reference, via `resolveSinglePermissionRef(importRepo,
+ref, projectId, tx)`) only considers permissions with no `cdmImport` marker or one for `params.projectId`, so
+another project's custom permission is never matched. Conditions compare with `isSameJson` (key order does not
+matter; `null` and `{}` both mean none).
+
+**Reference format** (`cdm-permission-document-ref.lib.ts`): a declared `permissions[].key`, or
+`resourceSlug:action`, optionally followed by `?condition=<JSON object>`. `serializePermissionRefForCdmDocument`
+writes the condition with keys sorted; `parseCdmPermissionDocumentString` reads it and refuses a non-object
+condition by naming `resourceSlug:action` only. Documents with no `?condition=` parse as before.
+
+**Export side.** `getProjectLinkedPermissionsForExport` returns only permissions with a live resource, and
+`getProjectLinkedResourcesForExport` also returns the resource of every linked permission, so a permission is
+always exported with its resource and every role, group and user key points at an exported permission. The
+role, group and user handlers fall back to a `slug:action` reference (with condition) only for a permission
+the project does not link.
+
+## Partial exports
+
+`ProjectExportService.exportProjectCdm` with `sections` reads the handlers those sections can reference
+(`exportHandlersForSections`; users only for the users section), assembles the complete document, then
+`restrictCdmExportToSections` (`cdm-export-closure.lib.ts`) keeps the entries of the selected sections plus
+everything they reference: role to groups, permission keys and tags; group to permissions and tags; user to
+roles, groups, permission keys and tags; permission to its resource and tags; resource to tags. A permission's
+`groups` list is the one reference not followed (it is cut to the kept groups). The groups section keeps the
+roles too, as it always did. No section combination is refused: the closure always exists. A full export
+(`includeAll`) skips the restriction. Postgres test: one case per combination the dialog offers (47).
 
 ## Round-trip test
 

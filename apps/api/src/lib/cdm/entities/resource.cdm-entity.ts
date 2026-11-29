@@ -12,6 +12,7 @@ import type { ResourceCdmInput } from '@grantjs/schema';
 import {
   buildCdmImportMetadata,
   CDM_EXPORT_CATALOG_SNAPSHOT_KEY,
+  isCdmCatalogRow,
   isCdmCatalogSnapshotMetadata,
   isProjectCdmImportKind,
   mergeCdmImporterMetadata,
@@ -41,7 +42,9 @@ const RESOURCE_INPUT_KEY = 'resources' as const;
  *
  * Export includes every resource linked to the project (catalog + CDM).
  * Catalog rows carry `metadata.cdmExportCatalogSnapshot` so apply binds to
- * existing entities instead of creating duplicates.
+ * existing entities instead of creating duplicates: by `grantResourceId` when that id is a
+ * catalog row of this instance with the same slug, else by the catalog row with the same slug
+ * (counted in `catalogRowsBoundBySlug`), else the import is refused naming the position.
  *
  * Order = 2: runs before {@link PermissionCdmEntity} (4), so permissions can
  * resolve `resourceKey` against `produced.resourceIds` populated here. Runs
@@ -106,7 +109,7 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
 
   public async apply(ctx: CdmApplyContext, input: readonly ResourceCdmInput[]): Promise<void> {
     const tx = ctx.tx as Transaction;
-    // One batched lookup for the custom resources (catalog snapshot rows bind by id below).
+    // One batched lookup for the custom resources (catalog snapshot rows bind to the catalog below).
     const matches = await matchCdmRowsByKey(this.importRepo, {
       kind: 'resource',
       projectId: ctx.projectId,
@@ -116,17 +119,18 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
       result: ctx.result,
       tx,
     });
-    for (const row of input) {
+    for (const [index, row] of input.entries()) {
       const key = row.key?.trim() ?? '';
       if (isCdmCatalogSnapshotMetadata(row.metadata)) {
         const grantResourceId = readGrantResourceIdFromCdmExportMetadata(row.metadata);
-        if (!grantResourceId) {
-          throw new ValidationError(
-            `resources[${key}]: catalog snapshot rows require metadata.grantResourceId`
-          );
-        }
-        let existing = await this.resources.getResourceById(grantResourceId, tx);
-        if (!existing) {
+        const slugNorm = (row.slug ?? '').trim().toLowerCase();
+        // The Grant id binds when it is a catalog row of this instance with the document's slug.
+        // The id of another instance names nothing here (or a different row), so the catalog row
+        // with the same slug binds instead and is counted. Neither: refused, naming the position.
+        let existing = grantResourceId
+          ? await this.resources.getResourceById(grantResourceId, tx)
+          : null;
+        if (!existing && grantResourceId) {
           const revivedFromTombstone =
             await this.importRepo.reviveCdmResourceAndProjectLinkForProject(
               grantResourceId,
@@ -137,12 +141,35 @@ export class ResourceCdmEntity implements ICdmEntityHandler<ResourceCdmInput, Re
             existing = await this.resources.getResourceById(grantResourceId, tx);
           }
         }
-        if (!existing) {
-          throw new NotFoundError('Resource');
+        if (existing && existing.slug.trim().toLowerCase() !== slugNorm) {
+          existing = null;
         }
-        const slugNorm = (row.slug ?? '').trim().toLowerCase();
-        if (existing.slug.trim().toLowerCase() !== slugNorm) {
-          throw new ValidationError(`resources[${key}]: slug does not match the catalog resource`);
+        // A row an import of this project made (one revived above) binds too; any other
+        // project's custom resource is not a catalog row.
+        if (
+          existing &&
+          !isCdmCatalogRow(existing.metadata) &&
+          !isProjectCdmImportKind(existing.metadata, ctx.projectId, 'resource')
+        ) {
+          existing = null;
+        }
+        if (!existing) {
+          const bySlug = await this.importRepo.listCatalogResourcesBySlug(slugNorm, tx);
+          if (bySlug.length > 1) {
+            throw new ValidationError(
+              `resources[${index}]: more than one catalog resource on this instance has this slug`
+            );
+          }
+          if (bySlug.length === 0) {
+            throw new ValidationError(
+              `resources[${index}]: no catalog resource on this instance matches this row`
+            );
+          }
+          existing = await this.resources.getResourceById(bySlug[0].id, tx);
+          if (!existing) {
+            throw new NotFoundError('Resource');
+          }
+          ctx.result.catalogRowsBoundBySlug += 1;
         }
         try {
           await this.projectResources.addProjectResource(

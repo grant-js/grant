@@ -36,12 +36,15 @@ import {
   readCdmApiKeyExternalKey,
   readCdmApiKeySecretFingerprint,
 } from '@/lib/cdm/cdm-api-key-fingerprint.lib';
+import { isSameJson } from '@/lib/cdm/cdm-key-match.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
 
 /** Resolved permission row for CDM linking (group_permissions, project_permissions). */
 export type ResolvedCdmPermission = {
   id: string;
   resourceId: string | null;
+  /** True when no Grant id bound it (none given, or not a candidate here) and slug + action + condition did. */
+  boundBySlug?: boolean;
 };
 
 /** The kinds of row a merge matches by importer key (and the three it can adopt). */
@@ -291,53 +294,39 @@ export class ProjectImportRepository {
   }
 
   /**
-   * Resolve a permission by resource slug + action (case-insensitive) and optional condition / id.
+   * Resolve a permission by resource slug + action (case-insensitive) and condition, limited to
+   * the rows an import of `projectId` may name: catalog rows (no `cdmImport` marker) and the
+   * rows this project's own imports made. A custom permission of another project is never a
+   * candidate, whatever its slug and action. With `catalogOnly` (a catalog snapshot row) only
+   * catalog rows are.
    *
-   * Throws bare sentinel `Error`s (`PERMISSION_NOT_FOUND`, `PERMISSION_REF_MISMATCH`,
-   * `PERMISSION_CONDITION_MISMATCH`, `PERMISSION_AMBIGUOUS`) rather than domain exceptions:
-   * `lib/cdm/permission-ref.lib.ts` catches them and re-throws domain errors carrying the
-   * caller's ref context. Keep the strings in sync with that mapper.
+   * `permissionId` is a preference: when that id is a candidate with the same resource slug and
+   * action it wins (`boundBySlug: false`); otherwise, because the id means nothing on this
+   * instance (or none was given), the slug + action + condition lookup answers and says so
+   * (`boundBySlug: true`).
+   *
+   * Throws bare sentinel `Error`s (`PERMISSION_NOT_FOUND`, `PERMISSION_CONDITION_MISMATCH`,
+   * `PERMISSION_AMBIGUOUS`) rather than domain exceptions: `lib/cdm/permission-ref.lib.ts`
+   * catches them and re-throws domain errors carrying the caller's ref context. Keep the
+   * strings in sync with that mapper.
    */
   public async resolvePermission(
     params: {
+      projectId: string;
       resourceSlug: string;
       action: string;
       permissionId?: string | null;
       condition?: Record<string, unknown> | null;
+      catalogOnly?: boolean;
     },
     transaction?: Transaction
   ): Promise<ResolvedCdmPermission> {
     const db = transaction ?? this.db;
     const slugNorm = params.resourceSlug.trim();
     const actionNorm = params.action.trim();
-
-    if (params.permissionId) {
-      const row = await db
-        .select({
-          p: permissions,
-          slug: resources.slug,
-        })
-        .from(permissions)
-        .innerJoin(resources, eq(permissions.resourceId, resources.id))
-        .where(
-          and(
-            eq(permissions.id, params.permissionId),
-            isNull(permissions.deletedAt),
-            isNull(resources.deletedAt)
-          )
-        )
-        .limit(1);
-      if (row.length === 0) {
-        throw new Error('PERMISSION_NOT_FOUND');
-      }
-      const slugMatch =
-        row[0].slug.trim().toLowerCase() === slugNorm.toLowerCase() &&
-        row[0].p.action.trim().toLowerCase() === actionNorm.toLowerCase();
-      if (!slugMatch) {
-        throw new Error('PERMISSION_REF_MISMATCH');
-      }
-      return { id: row[0].p.id, resourceId: row[0].p.resourceId };
-    }
+    const allowed = params.catalogOnly
+      ? sql`${permissions.metadata}->'cdmImport' IS NULL`
+      : sql`(${permissions.metadata}->'cdmImport' IS NULL OR ${permissions.metadata}->'cdmImport'->>'projectId' = ${params.projectId})`;
 
     const candidates = await db
       .select({
@@ -350,10 +339,18 @@ export class ProjectImportRepository {
         and(
           isNull(permissions.deletedAt),
           isNull(resources.deletedAt),
+          allowed,
           sql`lower(${resources.slug}) = lower(${slugNorm})`,
           sql`lower(${permissions.action}) = lower(${actionNorm})`
         )
       );
+
+    if (params.permissionId) {
+      const byId = candidates.find((c) => c.p.id === params.permissionId);
+      if (byId) {
+        return { id: byId.p.id, resourceId: byId.p.resourceId, boundBySlug: false };
+      }
+    }
 
     if (candidates.length === 0) {
       throw new Error('PERMISSION_NOT_FOUND');
@@ -367,19 +364,45 @@ export class ProjectImportRepository {
     if (matches.length > 1) {
       throw new Error('PERMISSION_AMBIGUOUS');
     }
-    return { id: matches[0].p.id, resourceId: matches[0].p.resourceId };
+    return {
+      id: matches[0].p.id,
+      resourceId: matches[0].p.resourceId,
+      boundBySlug: true,
+    };
   }
 
+  /** Condition equality that ignores object key order (jsonb reorders keys, a document may not). */
   private conditionMatches(
     stored: unknown,
     requested: Record<string, unknown> | null | undefined
   ): boolean {
-    if (requested === undefined || requested === null) {
-      return (
-        stored == null || (typeof stored === 'object' && Object.keys(stored as object).length === 0)
-      );
-    }
-    return JSON.stringify(stored ?? null) === JSON.stringify(requested);
+    const isNone = (c: unknown) =>
+      c == null || (typeof c === 'object' && Object.keys(c as object).length === 0);
+    if (isNone(requested)) return isNone(stored);
+    return isSameJson(stored, requested);
+  }
+
+  /**
+   * The live catalog resources (no `cdmImport` marker) whose slug is `slug`, case-insensitive,
+   * oldest first. A catalog snapshot row of a document that names no Grant id on this instance
+   * binds to the one it returns; more than one is ambiguous and the caller refuses.
+   */
+  public async listCatalogResourcesBySlug(
+    slug: string,
+    transaction?: Transaction
+  ): Promise<Array<{ id: string; slug: string }>> {
+    const db = transaction ?? this.db;
+    return db
+      .select({ id: resources.id, slug: resources.slug })
+      .from(resources)
+      .where(
+        and(
+          isNull(resources.deletedAt),
+          sql`${resources.metadata}->'cdmImport' IS NULL`,
+          sql`lower(${resources.slug}) = lower(${slug.trim()})`
+        )
+      )
+      .orderBy(asc(resources.createdAt), asc(resources.id));
   }
 
   /**

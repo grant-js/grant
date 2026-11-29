@@ -128,7 +128,8 @@ input RoleCdmInput {
   """
   groups: [String!]
   """
-  Permission document keys or catalog refs (`resourceSlug:action`). Used for
+  Permission document keys or catalog refs (`resourceSlug:action`, with a trailing
+  `?condition={JSON object}` for a permission that has a condition). Used for
   direct Role → Permission when `groups` is empty.
   """
   permissions: [String!]
@@ -182,7 +183,8 @@ input UserCdmInput {
   """
   groups: [String!]
   """
-  Direct user → permission grants (document keys or catalog `resourceSlug:action` refs).
+  Direct user → permission grants (document keys or catalog `resourceSlug:action` refs, with a
+  trailing `?condition={JSON object}` for a permission that has a condition).
   """
   permissions: [String!]
   tags: [String!]

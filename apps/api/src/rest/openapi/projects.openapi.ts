@@ -371,6 +371,16 @@ created: a generated \`cdm-user-\` key, \`metadata.grantUserId\`, and no roles, 
 API keys or password. The import skips them: no user, marker or membership is written.
 \`usersSkippedLegacyExportEntry\` counts them and one warning reports the count, without keys.
 
+### Catalog rows from another instance
+
+An export lists the catalog resources and permissions a project uses as \`cdmExportCatalogSnapshot\`
+rows and an import binds them, never creating one. A row binds by its Grant id when that id is a catalog
+row of this instance, else by the catalog row with the same slug (a permission: the same resource slug,
+action and condition); \`catalogRowsBoundBySlug\` counts these. A row neither finds is refused, naming
+its position in \`resources[]\` or \`permissions[]\`. A permission reference in a role or user is a
+document key or \`resourceSlug:action\`, with \`?condition={JSON object}\` when the permission has a
+condition; it resolves only to catalog permissions and the importing project's own.
+
 ### Merge matches by key
 
 A merge looks every role, group, tag, custom resource, custom permission and project-user API key up

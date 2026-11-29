@@ -104,6 +104,7 @@ function normalizeSyncJobResult(raw: unknown): SyncProjectResult | null {
     usersSkippedTombstoned: Number(r.usersSkippedTombstoned ?? 0),
     usersKeyedFromUnknownId: Number(r.usersKeyedFromUnknownId ?? 0),
     usersSkippedLegacyExportEntry: Number(r.usersSkippedLegacyExportEntry ?? 0),
+    catalogRowsBoundBySlug: Number(r.catalogRowsBoundBySlug ?? 0),
     usersRenamed: Number(r.usersRenamed ?? 0),
     projectDisplayNamesUpdated: Number(r.projectDisplayNamesUpdated ?? 0),
     tagsCreated: Number(r.tagsCreated ?? 0),

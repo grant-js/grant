@@ -68,6 +68,48 @@ export function isCdmCatalogSnapshotMetadata(metadata: unknown): boolean {
   return false;
 }
 
+/**
+ * The Grant ids an export writes into `metadata` next to each row it names. They trace a row
+ * back to the instance it came from and mean nothing on another one, so an import never stores
+ * them: the one place that drops them is {@link stripCdmExportTraces}, applied to every
+ * document metadata object when the document is expanded. Only the catalog snapshot binding
+ * still reads `grantResourceId` / `grantPermissionId`, from the document, and does not persist them.
+ */
+export const CDM_EXPORT_TRACE_KEYS = [
+  'grantRoleId',
+  'grantGroupId',
+  'grantTagId',
+  'grantResourceId',
+  'grantPermissionId',
+  'grantUserId',
+] as const;
+
+/**
+ * `metadata` without the export traces ({@link CDM_EXPORT_TRACE_KEYS}), top level only. Returns
+ * the input itself when it carries none (`null`, `undefined` and non-objects included), and
+ * `null` when the traces were all it carried: a row an export names with nothing but its Grant
+ * id has no importer metadata, exactly as the row the document was exported from.
+ */
+export function stripCdmExportTraces<T>(metadata: T): T {
+  const m = readMetadataRecord(metadata);
+  if (!m || !CDM_EXPORT_TRACE_KEYS.some((k) => Object.prototype.hasOwnProperty.call(m, k))) {
+    return metadata;
+  }
+  const out: Record<string, unknown> = { ...m };
+  for (const k of CDM_EXPORT_TRACE_KEYS) delete out[k];
+  return (Object.keys(out).length > 0 ? out : null) as T;
+}
+
+/**
+ * True when a persisted resource or permission row is a catalog row (seeded, or made in the UI)
+ * rather than one a CDM import made for some project: it carries no `cdmImport` marker.
+ * Catalog snapshot rows of a document bind to these, by Grant id or else by slug.
+ */
+export function isCdmCatalogRow(metadata: unknown): boolean {
+  const m = readMetadataRecord(metadata);
+  return m == null || m[CDM_IMPORT_METADATA_KEY] == null;
+}
+
 export function readGrantResourceIdFromCdmExportMetadata(metadata: unknown): string | null {
   return readGrantEntityIdFromCdmExportMetadata(metadata, 'grantResourceId');
 }

@@ -4,14 +4,17 @@ import {
   buildCdmImportMetadata,
   CDM_API_KEY_SECRET_FINGERPRINT_KEY,
   CDM_EXPORT_CATALOG_SNAPSHOT_KEY,
+  CDM_EXPORT_TRACE_KEYS,
   CDM_IMPORT_METADATA_KEY,
   CDM_SOURCE_METADATA_KEY,
   extractProjectUserMetadataForCdmExport,
+  isCdmCatalogRow,
   isCdmCatalogSnapshotMetadata,
   isProjectCdmImportKind,
   mergeCdmImporterMetadata,
   readGrantPermissionIdFromCdmExportMetadata,
   readGrantResourceIdFromCdmExportMetadata,
+  stripCdmExportTraces,
 } from '@/constants/cdm-import.constants';
 import { ValidationError } from '@/lib/errors';
 
@@ -160,5 +163,58 @@ describe('CDM catalog snapshot metadata helpers', () => {
       })
     ).toBe('r2');
     expect(readGrantPermissionIdFromCdmExportMetadata({ grantPermissionId: 'p1' })).toBe('p1');
+  });
+});
+
+describe('stripCdmExportTraces', () => {
+  it('drops each of the six grant*Id traces and keeps every other key', () => {
+    const metadata = Object.fromEntries([
+      ...CDM_EXPORT_TRACE_KEYS.map((k) => [k, `${k}-value`]),
+      ['owner', 'team'],
+      ['nested', { grantRoleId: 'kept: only the top level is a trace' }],
+    ]);
+    expect(stripCdmExportTraces(metadata)).toEqual({
+      owner: 'team',
+      nested: { grantRoleId: 'kept: only the top level is a trace' },
+    });
+    expect(CDM_EXPORT_TRACE_KEYS).toEqual([
+      'grantRoleId',
+      'grantGroupId',
+      'grantTagId',
+      'grantResourceId',
+      'grantPermissionId',
+      'grantUserId',
+    ]);
+  });
+
+  it('returns null when the traces were all there was: the row had no importer metadata', () => {
+    expect(stripCdmExportTraces({ grantTagId: 'x' })).toBeNull();
+  });
+
+  it('returns what has no trace as it is, empty objects, null and undefined included', () => {
+    const plain = { owner: 'team' };
+    expect(stripCdmExportTraces(plain)).toBe(plain);
+    const empty = {};
+    expect(stripCdmExportTraces(empty)).toBe(empty);
+    expect(stripCdmExportTraces(null)).toBeNull();
+    expect(stripCdmExportTraces(undefined)).toBeUndefined();
+  });
+
+  it('does not change its input', () => {
+    const input = { grantRoleId: 'x', owner: 'team' };
+    stripCdmExportTraces(input);
+    expect(input).toEqual({ grantRoleId: 'x', owner: 'team' });
+  });
+});
+
+describe('isCdmCatalogRow', () => {
+  it('is a row with no cdmImport marker', () => {
+    expect(isCdmCatalogRow({})).toBe(true);
+    expect(isCdmCatalogRow(null)).toBe(true);
+    expect(isCdmCatalogRow({ cdmSource: { a: 1 } })).toBe(true);
+  });
+
+  it('is not a row an import of some project made', () => {
+    expect(isCdmCatalogRow(buildCdmImportMetadata('p', 'resource', 'k'))).toBe(false);
   });
 });

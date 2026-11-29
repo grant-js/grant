@@ -73,6 +73,7 @@ function createCtx(): CdmApplyContext {
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
     usersSkippedLegacyExportEntry: 0,
+    catalogRowsBoundBySlug: 0,
     rolesUpdated: 0,
     groupsUpdated: 0,
     tagsUpdated: 0,

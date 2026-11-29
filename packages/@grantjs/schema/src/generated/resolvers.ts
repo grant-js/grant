@@ -3525,6 +3525,7 @@ export type SyncProjectResultResolvers<
   ParentType extends ResolversParentTypes['SyncProjectResult'] =
     ResolversParentTypes['SyncProjectResult'],
 > = ResolversObject<{
+  catalogRowsBoundBySlug?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   groupPermissionsLinked?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   groupTagsLinked?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   groupsCreated?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
