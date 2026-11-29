@@ -37,6 +37,7 @@ import type { ProjectImportRepository } from '@/repositories/project-import.repo
 import { clientSecretSchema } from '@/services/cdm.schemas';
 
 import type { CdmProjectUserApiKeyInternal } from '../cdm-internal.types';
+import { isSameJson, resolveCdmConflict } from '../cdm-key-match.lib';
 import { buildExternalKey } from '../identity.lib';
 
 const INPUT_KEY = 'projectUserApiKeys' as const;
@@ -131,11 +132,7 @@ export class ProjectUserApiKeyCdmEntity implements ICdmEntityHandler<
       return;
     }
 
-    if (prepared.length === 0) {
-      return;
-    }
-    await this.createKeys(ctx, prepared, tx);
-    ctx.result.projectUserApiKeysCreated += prepared.length;
+    await this.applyMerge(ctx, prepared, withoutSecret, tx);
   }
 
   /**
@@ -305,6 +302,104 @@ export class ProjectUserApiKeyCdmEntity implements ICdmEntityHandler<
     }
     ctx.result.projectUserApiKeysDeleted += classified.delete.length;
 
+    await this.applyClassified(ctx, classified, prepared, tx);
+  }
+
+  /**
+   * Merge: a key with a secret whose `externalKey` names a CDM key of the project is that key,
+   * not a new one. It is kept (the secret is the one it holds) or rotated, by the same rule a
+   * replace uses, and never deleted. A key without a match is created. A key without a secret
+   * keeps its existing behaviour (see {@link keepOrSkipKeysWithoutSecret}). For every key
+   * matched by `externalKey` the importer's `cdmSource` metadata on the project link is
+   * rewritten when it differs (`mode.onConflict` can skip or refuse a match). The key's name,
+   * description and expiry are not written: no import path updates them.
+   */
+  private async applyMerge(
+    ctx: CdmApplyContext,
+    prepared: readonly PreparedApiKey[],
+    withoutSecret: readonly PreparedApiKey[],
+    tx: Transaction
+  ): Promise<void> {
+    const keyed = [...prepared, ...withoutSecret].filter((item) => item.row.externalKey?.trim());
+    const byKey = new Map<string, CdmExistingApiKeyFingerprint>();
+    if (keyed.length > 0) {
+      let duplicateRows = 0;
+      const duplicatedKeys = new Set<string>();
+      for (const row of await this.importRepo.listCdmProjectUserApiKeysForReplace(
+        ctx.projectId,
+        tx
+      )) {
+        const key = row.externalKey?.trim() ?? '';
+        if (key === '') continue;
+        if (byKey.has(key)) {
+          duplicateRows += 1;
+          duplicatedKeys.add(key);
+        } else {
+          byKey.set(key, row);
+        }
+      }
+      if (duplicateRows > 0) {
+        ctx.result.warnings.push(
+          `projectUserApiKeys: ${duplicateRows} duplicate row(s) for ${duplicatedKeys.size} key(s) in this project; ` +
+            'each key matched its oldest row and nothing was deleted'
+        );
+      }
+    }
+
+    const matchedOf = (item: PreparedApiKey) => byKey.get(item.row.externalKey?.trim() ?? '');
+    const skipped = new Set<PreparedApiKey>();
+    const rewrite: { item: PreparedApiKey; existing: CdmExistingApiKeyFingerprint }[] = [];
+    for (const item of keyed) {
+      const existing = matchedOf(item);
+      if (!existing) continue;
+      const proceed = resolveCdmConflict(
+        ctx,
+        { id: existing.apiKeyId, row: {}, adopted: false },
+        `projectUserApiKeys[${item.documentIndex}]`
+      );
+      if (proceed) rewrite.push({ item, existing });
+      else skipped.add(item);
+    }
+
+    // Import metadata first: the rotate step below writes its fingerprint onto what it finds.
+    const updates = rewrite.flatMap(({ item, existing }) => {
+      const { cdmSource: _previous, ...rest } = existing.metadata ?? {};
+      const metadata = mergeCdmImporterMetadata(rest, item.row.metadata ?? undefined);
+      if (isSameJson(existing.metadata ?? {}, metadata)) return [];
+      byKey.set(item.row.externalKey!.trim(), { ...existing, metadata });
+      return [{ apiKeyId: existing.apiKeyId, projectId: ctx.projectId, metadata }];
+    });
+    await this.importRepo.updateCdmProjectUserApiKeyMetadata(updates, tx);
+    ctx.result.projectUserApiKeysUpdated += updates.length;
+
+    const toCreate = prepared.filter((item) => !matchedOf(item));
+    const toClassify = prepared.filter((item) => matchedOf(item) && !skipped.has(item));
+    if (toClassify.length > 0) {
+      const classified = classifyCdmApiKeyReplace(
+        toClassify.map((item) => ({
+          classifyKey: item.classifyKey,
+          externalKey: item.row.externalKey?.trim() ?? null,
+          secret: item.secret,
+          documentIndex: item.documentIndex,
+        })),
+        [...byKey.values()],
+        config.cdm.apiKeyFingerprintHmacSecret
+      );
+      await this.applyClassified(ctx, { ...classified, delete: [] }, toClassify, tx);
+    }
+    if (toCreate.length > 0) {
+      await this.createKeys(ctx, toCreate, tx);
+      ctx.result.projectUserApiKeysCreated += toCreate.length;
+    }
+  }
+
+  /** Rotates, keeps and creates the keys a classification names (the delete part is the caller's). */
+  private async applyClassified(
+    ctx: CdmApplyContext,
+    classified: ReturnType<typeof classifyCdmApiKeyReplace>,
+    prepared: readonly PreparedApiKey[],
+    tx: Transaction
+  ): Promise<void> {
     const preparedByClassifyKey = new Map(prepared.map((item) => [item.classifyKey, item]));
 
     const rotateItems = classified.rotate.map((row) => {

@@ -58,8 +58,9 @@ import {
 } from '@/lib/cdm';
 import type { CdmDocumentInput } from '@/lib/cdm/cdm-document.schemas';
 import type { CdmEntityBuilder } from '@/lib/cdm/cdm-entity-builder';
+import { type CdmTagPivotPort, syncTagPivots } from '@/lib/cdm/cdm-key-match.lib';
 import type { ExpandedCdmSyncPayload } from '@/lib/cdm/expand-cdm-sync-input.lib';
-import { ConfigurationError, ConflictError, ValidationError } from '@/lib/errors';
+import { ConfigurationError, ValidationError } from '@/lib/errors';
 import { runWithEventSuppression } from '@/lib/events';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import { ProjectExportRepository } from '@/repositories/project-export.repository';
@@ -365,6 +366,12 @@ export class ProjectImportService implements IProjectImportService {
       usersRenamed: 0,
       projectDisplayNamesUpdated: 0,
       tagsCreated: 0,
+      rolesUpdated: 0,
+      groupsUpdated: 0,
+      tagsUpdated: 0,
+      resourcesUpdated: 0,
+      permissionsUpdated: 0,
+      projectUserApiKeysUpdated: 0,
       projectTagsLinked: 0,
       roleTagsLinked: 0,
       groupTagsLinked: 0,
@@ -425,6 +432,8 @@ export class ProjectImportService implements IProjectImportService {
       assignmentUserIds,
       skippedUserKeys: new Set<string>(),
       modeStrategy: expanded.mode?.strategy ?? CdmModeStrategy.Merge,
+      onConflict: expanded.mode?.onConflict ?? null,
+      skippedRowIds: new Set<string>(),
     };
 
     for (const handler of this.handlers) {
@@ -509,54 +518,94 @@ export class ProjectImportService implements IProjectImportService {
     };
   }
 
+  /**
+   * Links the tags a document names on its resources and permissions, additively and through
+   * {@link syncTagPivots}: a pivot the row lacks is added, a primary flag that differs is set, a
+   * tag the document does not list stays. A row a merge skipped (`onConflict: skip`) is left alone.
+   */
   private async linkResourceAndPermissionTagPivots(
     expanded: ExpandedCdmSyncPayload,
     ctx: CdmApplyContext,
     tx: Transaction
   ): Promise<void> {
     const { produced } = ctx;
+    const resourcePort: CdmTagPivotPort = {
+      add: async (resourceId, tagId, isPrimary) => {
+        await this.resourceTags.addResourceTag({ resourceId, tagId, isPrimary }, tx);
+      },
+      setPrimary: async (resourceId, tagId, isPrimary) => {
+        await this.resourceTags.updateResourceTag({ resourceId, tagId, isPrimary }, tx);
+      },
+    };
+    const permissionPort: CdmTagPivotPort = {
+      add: async (permissionId, tagId, isPrimary) => {
+        await this.permissionTags.addPermissionTag({ permissionId, tagId, isPrimary }, tx);
+      },
+      setPrimary: async (permissionId, tagId, isPrimary) => {
+        await this.permissionTags.updatePermissionTag({ permissionId, tagId, isPrimary }, tx);
+      },
+    };
+    const desiredTags = (
+      owner: string,
+      tags: readonly string[] | null | undefined,
+      primaryTag: string | null | undefined
+    ) =>
+      (tags ?? [])
+        .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+        .map((t) => t.trim())
+        .map((tk) => {
+          const tagId = produced.tagIds.get(tk);
+          if (!tagId) {
+            throw new ValidationError(`${owner}: unknown tagKey '${tk}'`);
+          }
+          return { tagId, isPrimary: tk === (primaryTag?.trim() ?? '') };
+        });
+
+    // Owners with tags in the document, and what they carry already, in one query per kind.
+    const resourceWork: Array<{ id: string; desired: ReturnType<typeof desiredTags> }> = [];
     for (const row of expanded.resources) {
       const r = row as ResourceCdmInput;
       const key = r.key?.trim() ?? '';
       const resourceId = produced.resourceIds.get(key);
-      if (!resourceId) continue;
-      const tagKeys = (r.tags ?? []).filter(
-        (t): t is string => typeof t === 'string' && t.trim() !== ''
+      if (!resourceId || ctx.skippedRowIds?.has(resourceId)) continue;
+      const desired = desiredTags(`resources[${key}]`, r.tags, r.primaryTag);
+      if (desired.length > 0) resourceWork.push({ id: resourceId, desired });
+    }
+    if (resourceWork.length > 0) {
+      const existing = await this.resourceTags.getResourceTagsByResourceIds(
+        resourceWork.map((w) => w.id),
+        tx
       );
-      for (const tagKey of tagKeys) {
-        const tk = tagKey.trim();
-        const tagId = produced.tagIds.get(tk);
-        if (!tagId) {
-          throw new ValidationError(`resources[${key}]: unknown tagKey '${tk}'`);
-        }
-        const isPrimary = tk === (r.primaryTag?.trim() ?? '');
-        try {
-          await this.resourceTags.addResourceTag({ resourceId, tagId, isPrimary }, tx);
-        } catch (e) {
-          if (!(e instanceof ConflictError)) throw e;
-        }
+      for (const w of resourceWork) {
+        await syncTagPivots(
+          resourcePort,
+          w.id,
+          w.desired,
+          existing.filter((e) => e.resourceId === w.id)
+        );
       }
     }
+    const permissionWork: Array<{ id: string; desired: ReturnType<typeof desiredTags> }> = [];
     for (const row of expanded.permissions) {
       const p = row as PermissionCdmInput;
       const key = p.key?.trim() ?? '';
       const permissionId = produced.permissionIds.get(key);
-      if (!permissionId) continue;
-      const tagKeys = (p.tags ?? []).filter(
-        (t): t is string => typeof t === 'string' && t.trim() !== ''
+      if (!permissionId || ctx.skippedRowIds?.has(permissionId)) continue;
+      const desired = desiredTags(`permissions[${key}]`, p.tags, p.primaryTag);
+      if (desired.length > 0) permissionWork.push({ id: permissionId, desired });
+    }
+    if (permissionWork.length > 0) {
+      const existing = await this.permissionTags.getPermissionTagsByPermissionIds(
+        permissionWork.map((w) => w.id),
+        tx
       );
-      for (const tagKey of tagKeys) {
-        const tk = tagKey.trim();
-        const tagId = produced.tagIds.get(tk);
-        if (!tagId) {
-          throw new ValidationError(`permissions[${key}]: unknown tagKey '${tk}'`);
-        }
-        const isPrimary = tk === (p.primaryTag?.trim() ?? '');
-        try {
-          await this.permissionTags.addPermissionTag({ permissionId, tagId, isPrimary }, tx);
-        } catch (e) {
-          if (!(e instanceof ConflictError)) throw e;
-        }
+      for (const w of permissionWork) {
+        await syncTagPivots(
+          permissionPort,
+          w.id,
+          w.desired,
+          existing.filter((e) => e.permissionId === w.id)
+        );
       }
     }
   }

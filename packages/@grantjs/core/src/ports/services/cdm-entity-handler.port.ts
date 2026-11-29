@@ -2,6 +2,7 @@
 import type {
   CdmHandlerInputKey,
   CdmModeStrategy,
+  CdmOnConflict,
   GroupCdmInput,
   Scope,
   SyncProjectResult,
@@ -114,6 +115,16 @@ export interface CdmApplyContext {
    * Omitted or `merge` keeps today's create-all path.
    */
   modeStrategy?: CdmModeStrategy;
+  /**
+   * What a merge does with a row whose key names a row of the project already
+   * (`mode.onConflict`; omitted or null = `update`). A replace ignores it.
+   */
+  onConflict?: CdmOnConflict | null;
+  /**
+   * Ids of matched rows a merge left as they were under `onConflict: skip`. The steps that
+   * would still write to a matched row (tag pivots) leave these alone.
+   */
+  skippedRowIds?: Set<string>;
 }
 
 export interface CdmExportContext {

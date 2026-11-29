@@ -83,6 +83,34 @@ type SyncProjectResult {
   resourcesCreated: Int!
   permissionsCreated: Int!
   tagsCreated: Int!
+  """
+  Roles an import matched by key in a merge (or adopted from a row made outside CDM) and
+  rewrote in place instead of creating a second one. Only a row whose name, description or
+  metadata differed is counted and written.
+  """
+  rolesUpdated: Int!
+  """
+  Groups matched by key and updated in place. Counted like `rolesUpdated`.
+  """
+  groupsUpdated: Int!
+  """
+  Tags matched by key and updated in place. Counted like `rolesUpdated`.
+  """
+  tagsUpdated: Int!
+  """
+  Custom resources matched by key and updated in place. Counted like `rolesUpdated`.
+  """
+  resourcesUpdated: Int!
+  """
+  Custom permissions matched by key and updated in place. Counted like `rolesUpdated`.
+  """
+  permissionsUpdated: Int!
+  """
+  Project-user API keys matched by `externalKey` in a merge whose import metadata was
+  rewritten. The secret, name, description and expiry are not changed by this (see
+  `projectUserApiKeysRotated` for a secret).
+  """
+  projectUserApiKeysUpdated: Int!
   projectTagsLinked: Int!
   roleTagsLinked: Int!
   groupTagsLinked: Int!

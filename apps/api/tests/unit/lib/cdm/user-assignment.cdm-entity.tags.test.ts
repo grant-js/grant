@@ -44,6 +44,12 @@ function baseResult(): SyncProjectResult {
     passwordsSkippedExisting: 0,
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
+    rolesUpdated: 0,
+    groupsUpdated: 0,
+    tagsUpdated: 0,
+    resourcesUpdated: 0,
+    permissionsUpdated: 0,
+    projectUserApiKeysUpdated: 0,
     usersRenamed: 0,
     projectDisplayNamesUpdated: 0,
     tagsCreated: 0,
@@ -80,7 +86,10 @@ function buildHandler(deps?: {
     addUserRole?: ReturnType<typeof vi.fn>;
     addUserRolesForCdmImport?: ReturnType<typeof vi.fn>;
   };
-  userTags?: { addUserTag: ReturnType<typeof vi.fn> };
+  userTags?: {
+    addUserTag: ReturnType<typeof vi.fn>;
+    getUserTagsByUserIds?: ReturnType<typeof vi.fn>;
+  };
 }) {
   const exportRepo = deps?.exportRepo ?? {
     getProjectUsersWithRoleIds: vi.fn().mockResolvedValue([]),
@@ -105,7 +114,11 @@ function buildHandler(deps?: {
     addUserRolesForCdmImport: vi.fn().mockResolvedValue([]),
     ...deps?.userRoles,
   };
-  const userTags = deps?.userTags ?? { addUserTag: vi.fn().mockResolvedValue(undefined) };
+  const userTags = {
+    addUserTag: vi.fn().mockResolvedValue(undefined),
+    getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
+    ...deps?.userTags,
+  };
   const builder = { createRoleWithGroup: vi.fn() };
   return {
     handler: new UserAssignmentCdmEntity(

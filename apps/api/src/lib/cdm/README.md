@@ -122,8 +122,9 @@ Grant id alone, never from a mutable field. Every place that writes a key or a r
 the five section handlers, the role, group and user permission refs, the `tags` lists of every
 section (`cdmTagKeyById` maps a project's tags once; `mapOwnerIdToExportedTagFields` reads that map
 for `resource_tags` / `permission_tags`) and `permissions[].resource`. Users keep their own rule below.
-Two rows that carry the same importer key (a merge import run twice creates duplicates) export the same
-key; `validateSyncInput` refuses such a document, as it does for roles.
+Two rows that carry the same importer key (projects merged before merge matched by key can hold
+several) export the same key; `validateSyncInput` refuses such a document, as it does for roles. A merge no
+longer makes more (see "Merge by key"), and matches the oldest one when it meets them.
 
 `users.roles` listings are **not** collapsed at expand. Apply writes each unique
 `(user, role)` pair once (`addUserRolesForCdmImport`) and still increments
@@ -152,6 +153,53 @@ is not deleted); a key with no match is counted in
 `projectUserApiKeysSkippedNoSecret`. Hash prep and apply number document keys
 the same way (every key, with or without a secret), so anonymous classify keys
 line up.
+
+## Merge by key
+
+Apply no longer creates a row its key already names in the project. The lookup is
+`matchCdmRowsByKey` (`cdm-key-match.lib.ts`), one batched query per kind
+(`ProjectImportRepository.listCdmKeyedRows` for the marker, `listUnmarkedProjectRows` for adoption):
+
+- **By marker.** The live row linked to the project (`project_roles`, `project_groups`, `project_tags`,
+  `project_resources`, `project_permissions`) with `metadata.cdmImport` = this project, this kind, this key.
+  Several rows with one key: the oldest (`created_at`, then id) matches, the rest stay, nothing is deleted,
+  and one warning per kind says how many (`<kind>: N duplicate row(s) for M key(s) ...`, never a key, name or id).
+- **By adoption** (roles, groups, tags only). Else a live row of the project with **no** `cdmImport` marker
+  whose `buildExternalKey(kind, id)` is the key. Looked up only when a key starts with `cdm-<kind>-`.
+  Resources and permissions do not adopt: a row made outside CDM is a catalog snapshot and binds by id.
+
+What a match gets (merge and replace alike; in a replace, teardown has already removed every marked row, so
+only adopted rows can match):
+
+| Kind       | Update through                                                                                                                                      | Links added (never removed)                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| tag        | `TagService.updateTag`                                                                                                                              | (`project_tags` row is the match condition)          |
+| resource   | `ResourceService.updateResource`                                                                                                                    | tags (`syncTagPivots`, in `ProjectImportService`)    |
+| permission | `PermissionService.updatePermission`                                                                                                                | tags (`syncTagPivots`, in `ProjectImportService`)    |
+| role       | `RoleService.updateRole` (`CdmMergeSupport.updateRole`)                                                                                             | direct permissions, `role_groups`, tags              |
+| group      | `GroupService.updateGroup` (`CdmMergeSupport.updateGroup`)                                                                                          | permissions, tags (both in `ensureCdmDocumentGroup`) |
+| API key    | none for name/description/expiry; pivot metadata through `updateCdmProjectUserApiKeyMetadata`; secret kept or rotated by `classifyCdmApiKeyReplace` |                                                      |
+
+`CdmEntityBuilder` only creates, so the link additions the builder has no primitive for live in
+`CdmMergeSupport` (`cdm-merge-links.lib.ts`): it reads what the row has, adds what is missing, and has no
+remove method. **A merge is additive**; replace is what makes a project match the document. A row is written
+only when its name, description or metadata differ (`isSameJson`), and only then counted in `…Updated`.
+`buildMatchedCdmMetadata` writes the marker (this is what adopts a row), replaces `cdmSource` with the
+document's metadata and `searchable`, and keeps top-level keys set outside CDM.
+
+Tag pivots go through `syncTagPivots`: add the missing ones, move the primary flag (the owner has one
+primary: when the document names one, another primary pivot of the owner loses the flag), never unlink. Users'
+tags use it too: before, a merge threw `ConflictError` for a user that already had the tag.
+
+**`mode.onConflict`** is read once, by `cdmConflictAction` / `resolveCdmConflict`, into
+`CdmApplyContext.onConflict`: `update` (also omitted/null) rewrites, `skip` leaves the matched row alone and
+records its id in `CdmApplyContext.skippedRowIds` (the tag-pivot step reads it), `fail` throws a
+`ValidationError` naming the position. A replace always reads it as `update`. Users are not matched by this.
+
+**Rollback.** A rollback snapshot is a replayable export (`project-sync.job.ts` captures it before the import
+and never reads it back); replaying it is a new import chosen by the operator. Nothing in the job changed.
+Replay as merge now updates in place instead of copying every row; replay as replace adopts the rows made
+outside CDM instead of copying them.
 
 ## User identity paths
 

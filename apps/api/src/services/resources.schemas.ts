@@ -46,6 +46,7 @@ export const updateResourceParamsSchema = z.object({
     description: descriptionSchema.nullable().optional(),
     actions: z.array(actionSchema).nullable().optional(),
     isActive: z.boolean().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
     tagIds: z.array(idSchema).nullable().optional(),
     primaryTagId: z
       .union([idSchema, z.literal(''), z.null()])

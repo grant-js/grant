@@ -27,6 +27,8 @@ import type {
   CdmPermissionRefInternal,
   CdmRoleTemplateInternal,
 } from '../cdm-internal.types';
+import { resolveCdmConflict, syncTagPivots } from '../cdm-key-match.lib';
+import type { CdmMergeSupport } from '../cdm-merge-links.lib';
 import { isSyntheticCdmRoleMetadata } from '../cdm-synthetic.lib';
 
 const ROLE_TEMPLATE_INPUT_KEY = 'roleTemplates' as const;
@@ -54,7 +56,9 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
     private readonly builder: CdmEntityBuilder,
     private readonly roleTags: IRoleTagService,
     private readonly groupTags: IGroupTagService,
-    private readonly roleGroups: IRoleGroupService
+    private readonly roleGroups: IRoleGroupService,
+    /** Matches roles and groups by key on apply; without it every role and group is created. */
+    private readonly merge?: CdmMergeSupport
   ) {}
 
   /**
@@ -136,7 +140,21 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
     input: readonly CdmRoleTemplateInternal[]
   ): Promise<void> {
     const tx = ctx.tx as Transaction;
+    // One batched lookup. A key that names a role of the project (its own import marker, or a
+    // role made outside CDM that an export names by its generated key) is that role, not a new one.
+    const matches = this.merge
+      ? await this.merge.matchRows(
+          'role',
+          ctx,
+          input.map((t) => t.externalKey)
+        )
+      : new Map();
     for (const tmpl of input) {
+      const match = matches.get(tmpl.externalKey);
+      if (match) {
+        ctx.produced.roleIdsByKey.set(tmpl.externalKey, match.id);
+        if (!resolveCdmConflict(ctx, match, `roleTemplates[${tmpl.externalKey}]`)) continue;
+      }
       const perms = tmpl.permissionRefs.map((r) => this.lookupRef(ctx, r));
       // The role's groups first, each created once under its document group key (a group two
       // roles name is shared). What a group carries itself stays on the group; the role keeps
@@ -145,7 +163,7 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
       const groupPermissionIds = new Set<string>();
       for (const dg of tmpl.documentGroups ?? []) {
         const { groupId } = await ensureCdmDocumentGroup(
-          { builder: this.builder, groupTags: this.groupTags },
+          { builder: this.builder, groupTags: this.groupTags, merge: this.merge },
           ctx,
           {
             groupKey: dg.groupKey,
@@ -159,38 +177,81 @@ export class RoleTemplateCdmEntity implements ICdmEntityHandler<
           groupPermissionIds.add(this.lookupRef(ctx, ref).id);
         }
       }
-      const { roleId, counts } = await this.builder.createRoleWithDirectPermissions(
-        ctx.projectId,
-        ctx.scope,
-        tmpl.externalKey,
-        tmpl.name,
-        tmpl.description ?? null,
-        'role',
-        perms.filter((p) => !groupPermissionIds.has(p.id)),
-        tmpl.metadata,
-        tx,
-        tmpl.searchable
-      );
-      for (const groupId of groupIds) {
-        await this.roleGroups.addRoleGroup({ roleId, groupId }, tx);
-        ctx.result.roleGroupsLinked += 1;
-      }
-      ctx.produced.roleIdsByKey.set(tmpl.externalKey, roleId);
-      ctx.result.rolesCreated += 1;
-      ctx.result.groupPermissionsLinked += counts.groupPermissions;
-      ctx.result.projectRolesLinked += counts.projectRoles;
-      ctx.result.projectGroupsLinked += counts.projectGroups;
-      ctx.result.projectPermissionsLinked += counts.projectPermissions;
-      ctx.result.projectResourcesLinked += counts.projectResources;
+      const directPerms = perms.filter((p) => !groupPermissionIds.has(p.id));
 
-      for (const tagKey of tmpl.tagKeys ?? []) {
+      let roleId: string;
+      if (match && this.merge) {
+        roleId = match.id;
+        await this.merge.updateRole(ctx, match, {
+          key: tmpl.externalKey,
+          name: this.builder.truncateName(tmpl.name.trim()),
+          description: tmpl.description ?? null,
+          importerMetadata: tmpl.metadata,
+          searchable: tmpl.searchable,
+        });
+        // Additive: the links the document lists and the role lacks. Nothing is removed.
+        await this.merge.linkRolePermissions(ctx, roleId, directPerms);
+        for (const groupId of groupIds) {
+          if (await this.merge.ensureRoleGroup(ctx, roleId, groupId)) {
+            ctx.result.roleGroupsLinked += 1;
+          }
+        }
+      } else {
+        const { roleId: createdRoleId, counts } =
+          await this.builder.createRoleWithDirectPermissions(
+            ctx.projectId,
+            ctx.scope,
+            tmpl.externalKey,
+            tmpl.name,
+            tmpl.description ?? null,
+            'role',
+            directPerms,
+            tmpl.metadata,
+            tx,
+            tmpl.searchable
+          );
+        roleId = createdRoleId;
+        for (const groupId of groupIds) {
+          await this.roleGroups.addRoleGroup({ roleId, groupId }, tx);
+          ctx.result.roleGroupsLinked += 1;
+        }
+        ctx.produced.roleIdsByKey.set(tmpl.externalKey, roleId);
+        ctx.result.rolesCreated += 1;
+        ctx.result.groupPermissionsLinked += counts.groupPermissions;
+        ctx.result.projectRolesLinked += counts.projectRoles;
+        ctx.result.projectGroupsLinked += counts.projectGroups;
+        ctx.result.projectPermissionsLinked += counts.projectPermissions;
+        ctx.result.projectResourcesLinked += counts.projectResources;
+      }
+
+      const desiredTags = (tmpl.tagKeys ?? []).map((tagKey) => {
         const tagId = ctx.produced.tagIds.get(tagKey);
         if (!tagId) {
           throw new ValidationError(
             `roleTemplates[${tmpl.externalKey}]: unknown tagKey '${tagKey}'; must appear in the tags section`
           );
         }
-        const isPrimary = tagKey === (tmpl.primaryRoleTagKey ?? '');
+        return { tagId, isPrimary: tagKey === (tmpl.primaryRoleTagKey ?? '') };
+      });
+      if (match && this.merge) {
+        if (desiredTags.length > 0) {
+          ctx.result.roleTagsLinked += await syncTagPivots(
+            {
+              add: async (ownerId, tagId, isPrimary) => {
+                await this.roleTags.addRoleTag({ roleId: ownerId, tagId, isPrimary }, tx);
+              },
+              setPrimary: async (ownerId, tagId, isPrimary) => {
+                await this.roleTags.updateRoleTag({ roleId: ownerId, tagId, isPrimary }, tx);
+              },
+            },
+            roleId,
+            desiredTags,
+            await this.roleTags.getRoleTags({ roleId }, tx)
+          );
+        }
+        continue;
+      }
+      for (const { tagId, isPrimary } of desiredTags) {
         await this.roleTags.addRoleTag({ roleId, tagId, isPrimary }, tx);
         ctx.result.roleTagsLinked += 1;
       }

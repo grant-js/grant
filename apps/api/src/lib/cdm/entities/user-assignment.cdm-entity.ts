@@ -23,6 +23,8 @@ import type { CdmEntityBuilder } from '../cdm-entity-builder';
 import { cdmExportKey, cdmTagKeyById } from '../cdm-export-key.lib';
 import { extractCdmSourceMetadata } from '../cdm-export-metadata.lib';
 import type { CdmPermissionRefInternal, CdmUserAssignmentInternal } from '../cdm-internal.types';
+import { syncTagPivots } from '../cdm-key-match.lib';
+import type { CdmMergeSupport } from '../cdm-merge-links.lib';
 import { isSyntheticCdmRoleMetadata } from '../cdm-synthetic.lib';
 
 const USER_ASSIGNMENT_INPUT_KEY = 'userAssignments' as const;
@@ -50,7 +52,9 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
     private readonly projectUsers: IProjectUserService,
     private readonly userRoles: IUserRoleService,
     private readonly userTags: IUserTagService,
-    private readonly groupTags: IGroupTagService
+    private readonly groupTags: IGroupTagService,
+    /** Matches the document groups a user is in by key; without it each is created. */
+    private readonly merge?: CdmMergeSupport
   ) {}
 
   public validateInput(input: readonly CdmUserAssignmentInternal[]): void {
@@ -134,6 +138,20 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
     const tx = ctx.tx as Transaction;
     const roleAssignments: { userId: string; roleId: string }[] = [];
 
+    // What the tagged users carry already, in one query: a merge (or a replace, which leaves the
+    // users) can meet a user that has the tag, so a tag is linked only when it is missing.
+    const taggedUserIds = input
+      .filter(
+        (ua) =>
+          (ua.tagKeys?.length ?? 0) > 0 &&
+          !(ua.userKey != null && ctx.skippedUserKeys.has(ua.userKey))
+      )
+      .map((ua) => resolveAssignmentUserId(ua, ctx));
+    const existingUserTags =
+      taggedUserIds.length > 0
+        ? await this.userTags.getUserTagsByUserIds([...new Set(taggedUserIds)], tx)
+        : [];
+
     for (const ua of input) {
       // The provision step skipped this user (a deletion tombstone covers the key): no
       // membership, role, group, permission or tag is written for them, and it is not an
@@ -169,7 +187,7 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
       const linkedDirectGroupIds: string[] = [];
       for (const dg of directGroups) {
         const { groupId } = await ensureCdmDocumentGroup(
-          { builder: this.builder, groupTags: this.groupTags },
+          { builder: this.builder, groupTags: this.groupTags, merge: this.merge },
           ctx,
           {
             groupKey: dg.groupKey,
@@ -270,16 +288,29 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
         ctx.result.userRolesAssigned += 1;
       }
 
-      for (const tagKey of ua.tagKeys ?? []) {
+      const desiredTags = (ua.tagKeys ?? []).map((tagKey) => {
         const tagId = ctx.produced.tagIds.get(tagKey);
         if (!tagId) {
           throw new ValidationError(
             `userAssignments[${effectiveUserId}]: unknown tagKey '${tagKey}'; must appear in the tags section`
           );
         }
-        const isPrimary = tagKey === (ua.primaryUserTagKey ?? '');
-        await this.userTags.addUserTag({ userId: effectiveUserId, tagId, isPrimary }, tx);
-        ctx.result.userTagsLinked += 1;
+        return { tagId, isPrimary: tagKey === (ua.primaryUserTagKey ?? '') };
+      });
+      if (desiredTags.length > 0) {
+        ctx.result.userTagsLinked += await syncTagPivots(
+          {
+            add: async (userId, tagId, isPrimary) => {
+              await this.userTags.addUserTag({ userId, tagId, isPrimary }, tx);
+            },
+            setPrimary: async (userId, tagId, isPrimary) => {
+              await this.userTags.updateUserTag({ userId, tagId, isPrimary }, tx);
+            },
+          },
+          effectiveUserId,
+          desiredTags,
+          existingUserTags.filter((e) => e.userId === effectiveUserId)
+        );
       }
     }
 

@@ -534,6 +534,27 @@ const syncProjectResultSchema = z.object({
   userTagsLinked: z.number(),
   resourcesCreated: z.number(),
   permissionsCreated: z.number(),
+  rolesUpdated: z.number().openapi({
+    description:
+      'Roles a merge matched by key (or adopted from a row made outside CDM) and rewrote in place instead of creating a second one. Only a row whose name, description or metadata differed is counted and written.',
+  }),
+  groupsUpdated: z.number().openapi({
+    description: 'Groups matched by key and updated in place. Counted like rolesUpdated.',
+  }),
+  tagsUpdated: z.number().openapi({
+    description: 'Tags matched by key and updated in place. Counted like rolesUpdated.',
+  }),
+  resourcesUpdated: z.number().openapi({
+    description: 'Custom resources matched by key and updated in place. Counted like rolesUpdated.',
+  }),
+  permissionsUpdated: z.number().openapi({
+    description:
+      'Custom permissions matched by key and updated in place. Counted like rolesUpdated.',
+  }),
+  projectUserApiKeysUpdated: z.number().openapi({
+    description:
+      'Project-user API keys matched by externalKey in a merge whose import metadata was rewritten. The secret, name, description and expiry are not changed by this (see projectUserApiKeysRotated for a secret).',
+  }),
   warnings: z.array(z.string()),
 });
 

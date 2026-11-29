@@ -1686,6 +1686,12 @@ export type ProjectSyncJobQuery = {
       usersKeyedFromUnknownId: number;
       usersRenamed: number;
       projectDisplayNamesUpdated: number;
+      rolesUpdated: number;
+      groupsUpdated: number;
+      tagsUpdated: number;
+      resourcesUpdated: number;
+      permissionsUpdated: number;
+      projectUserApiKeysUpdated: number;
       warnings: Array<string>;
     } | null;
   };
@@ -9508,6 +9514,12 @@ export const ProjectSyncJobDocument = {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'projectDisplayNamesUpdated' },
                       },
+                      { kind: 'Field', name: { kind: 'Name', value: 'rolesUpdated' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'groupsUpdated' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'tagsUpdated' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'resourcesUpdated' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'permissionsUpdated' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'projectUserApiKeysUpdated' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'warnings' } },
                     ],
                   },

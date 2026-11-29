@@ -67,6 +67,7 @@ export const updatePermissionParamsSchema = z.object({
     action: nonEmptyActionSchema.nullable().optional(),
     resourceId: idSchema.nullable().optional(),
     condition: permissionConditionSchema.nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   }),
 });
 

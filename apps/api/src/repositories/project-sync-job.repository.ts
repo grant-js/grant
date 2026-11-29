@@ -112,6 +112,12 @@ function normalizeSyncJobResult(raw: unknown): SyncProjectResult | null {
     userTagsLinked: Number(r.userTagsLinked ?? 0),
     resourcesCreated: Number(r.resourcesCreated ?? 0),
     permissionsCreated: Number(r.permissionsCreated ?? 0),
+    rolesUpdated: Number(r.rolesUpdated ?? 0),
+    groupsUpdated: Number(r.groupsUpdated ?? 0),
+    tagsUpdated: Number(r.tagsUpdated ?? 0),
+    resourcesUpdated: Number(r.resourcesUpdated ?? 0),
+    permissionsUpdated: Number(r.permissionsUpdated ?? 0),
+    projectUserApiKeysUpdated: Number(r.projectUserApiKeysUpdated ?? 0),
     warnings: Array.isArray(r.warnings) ? (r.warnings as string[]) : [],
   };
 }

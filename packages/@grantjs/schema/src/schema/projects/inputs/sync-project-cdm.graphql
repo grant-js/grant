@@ -3,6 +3,12 @@ enum CdmModeStrategy {
   replace
 }
 
+"""
+What a merge does with a role, group, tag, custom resource or custom permission whose key
+already names a row of the project. `update` (the default) rewrites the row in place, `skip`
+leaves it as it is, `fail` refuses the import. A replace import ignores it: it rebuilds
+every row the document names.
+"""
 enum CdmOnConflict {
   fail
   skip

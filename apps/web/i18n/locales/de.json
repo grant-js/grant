@@ -4590,7 +4590,12 @@
         "exportNotApplicable": "Export-Jobs liefern keine Import-Zähler. Laden Sie das generierte CDM nach Abschluss über den Tab „Exportiertes CDM“ herunter.",
         "notAvailable": "Ergebnisse sind verfügbar, sobald der Job abgeschlossen ist.",
         "rolesCreated": "Rollen erstellt",
+        "rolesUpdated": "Rollen aktualisiert",
         "groupsCreated": "Gruppen erstellt",
+        "groupsUpdated": "Gruppen aktualisiert",
+        "tagsUpdated": "Tags aktualisiert",
+        "resourcesUpdated": "Ressourcen aktualisiert",
+        "permissionsUpdated": "Berechtigungen aktualisiert",
         "roleGroupsLinked": {
           "left": "Rollen",
           "right": "Gruppen"
@@ -4620,6 +4625,7 @@
         "usersKeyedFromUnknownId": "Als Schlüssel-Benutzer importiert (unbekannte Benutzer-ID)",
         "userRolesAssigned": "Nutzerrollen zugewiesen",
         "projectUserApiKeysCreated": "Benutzer-API-Schlüssel erstellt",
+        "projectUserApiKeysUpdated": "Benutzer-API-Schlüssel aktualisiert",
         "projectUserApiKeysSkippedNoSecret": "Benutzer-API-Schlüssel übersprungen (kein Geheimnis)"
       },
       "payload": {

@@ -41,6 +41,12 @@ function baseResult(): SyncProjectResult {
     passwordsSkippedExisting: 0,
     usersSkippedTombstoned: 0,
     usersKeyedFromUnknownId: 0,
+    rolesUpdated: 0,
+    groupsUpdated: 0,
+    tagsUpdated: 0,
+    resourcesUpdated: 0,
+    permissionsUpdated: 0,
+    projectUserApiKeysUpdated: 0,
     usersRenamed: 0,
     projectDisplayNamesUpdated: 0,
     tagsCreated: 0,
@@ -82,10 +88,16 @@ function buildHandler(deps?: {
   projectPermissions?: { addProjectPermission: ReturnType<typeof vi.fn> };
   resources?: { getResourceById: ReturnType<typeof vi.fn> };
 }) {
-  const importRepo = deps?.importRepo ?? {
+  const importRepoMethods = deps?.importRepo ?? {
     listCdmPermissionIdsForProject: vi.fn().mockResolvedValue([]),
     bulkSoftDeleteCdmPermissions: vi.fn().mockResolvedValue(undefined),
     resolvePermission: vi.fn(),
+  };
+  // What a merge asks first: which keys already name a row of the project (none here).
+  const importRepo = {
+    listCdmKeyedRows: vi.fn().mockResolvedValue([]),
+    listUnmarkedProjectRows: vi.fn().mockResolvedValue([]),
+    ...importRepoMethods,
   };
   const exportRepo = deps?.exportRepo ?? {
     getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
