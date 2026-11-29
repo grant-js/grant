@@ -93,6 +93,28 @@ describe('credentialFingerprint', () => {
 });
 
 describe('ProjectUserCredentialExportService.exportCredentials', () => {
+  it('adds the caller facts to the summary audit row, which never holds a hash', async () => {
+    const { service, logExport } = createService([row(withCredential, HASH_A)]);
+
+    await service.exportCredentials({
+      projectId,
+      userIds: [withCredential],
+      kinds: [CredentialKind.Password],
+      auditMetadata: { source: 'cdm-export', syncJobId: 'job-1' },
+    });
+
+    expect(logExport).toHaveBeenCalledTimes(1);
+    expect(logExport.mock.calls[0][0]).toEqual({
+      source: 'cdm-export',
+      syncJobId: 'job-1',
+      projectId,
+      userCount: 1,
+      credentialCount: 1,
+      kinds: [CredentialKind.Password],
+    });
+    expect(JSON.stringify(logExport.mock.calls)).not.toContain(HASH_A);
+  });
+
   it('reads once, returns request order with null for a member without a credential', async () => {
     const { service, findHashesForExport } = createService([
       row(other, HASH_C),

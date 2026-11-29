@@ -3929,10 +3929,26 @@ export enum SortOrder {
  */
 export type StartProjectExportInput = {
   /**
+   * Opt-in, default false; requires `includeUserEmails`. Writes the project password hash of each
+   * exported email user as `password: { algorithm, hash }`, the shape an import accepts. The file
+   * then contains secrets-equivalent hashes: treat it like a credential export. Requires the
+   * `ProjectUser:ExportCredentials` permission (refused with a Forbidden error otherwise; nothing
+   * is dropped silently), writes an audit row with counts only, and the finished job's snapshot can
+   * only be downloaded by a caller who holds that permission.
+   */
+  includePasswordHashes?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
    * When `users` are exported, whether to emit CDM-managed project user API key rows
    * (identity only). Omit = default true (full export behaviour).
    */
   includeUserApiKeys?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Opt-in, default false. When `users` are exported, a user who has an Email sign-in method is
+   * written as `key: { value: <address>, findBy: email }`, so an import on another instance can
+   * rebuild the identity. The file then contains personal data (email addresses): treat it like
+   * a credential export. Needs no permission beyond the export itself.
+   */
+  includeUserEmails?: InputMaybe<Scalars['Boolean']['input']>;
   /**
    * Optional stable idempotency / display name (same column as import `SyncProjectInput.id`).
    * When set, an active job for the same `(project, operation=EXPORT, jobName)` is returned

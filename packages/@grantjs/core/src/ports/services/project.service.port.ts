@@ -542,6 +542,21 @@ export interface IProjectExportService {
        * Default true when omitted (full rollback snapshot includes key identities).
        */
       includeUserApiKeys?: boolean;
+      /**
+       * Opt-in, default false: key every user who has an Email sign-in method as
+       * `findBy: 'email'` with that address, so an import on another instance can rebuild the
+       * identity. The file then holds personal data. Authorization is the caller's.
+       */
+      includeUserEmails?: boolean;
+      /**
+       * Opt-in, default false, and only with `includeUserEmails`: write each exported email
+       * user's project password hash as `password: { algorithm, hash }`. A credential export:
+       * the caller must have established `ProjectUser:ExportCredentials` first. Writes one
+       * summary audit row (counts only), through the credential export service.
+       */
+      includePasswordHashes?: boolean;
+      /** Correlates the credential-export audit row with the sync job that produced it. */
+      syncJobId?: string;
       /** Embedded in exported CDM `mode` for re-import; defaults to merge when omitted. */
       mode?: {
         strategy: 'merge' | 'replace';
@@ -566,6 +581,10 @@ export interface ProjectSyncJobExportPayload {
   sections?: readonly string[];
   /** Default true when omitted (matches export service defaults). */
   includeUserApiKeys?: boolean;
+  /** Opt-in, default false: users with an Email method export as `findBy: email`. */
+  includeUserEmails?: boolean;
+  /** Opt-in, default false: project password hashes (requires `ProjectUser:ExportCredentials`). */
+  includePasswordHashes?: boolean;
   /** Embedded in exported CDM `mode` for re-import; does not affect snapshot execution. */
   mode?: {
     strategy: 'merge' | 'replace';

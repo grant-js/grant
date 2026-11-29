@@ -9,9 +9,11 @@ import type { LucideIcon } from 'lucide-react';
 import {
   AlertCircle,
   CopyCheck,
+  Fingerprint,
   Group,
   KeyRound,
   Loader2,
+  Mail,
   Package,
   Shield,
   Tag,
@@ -210,6 +212,9 @@ export function ProjectSyncJobExportDialog() {
   const [roles, setRoles] = useState(true);
   const [users, setUsers] = useState(true);
   const [includeUserApiKeys, setIncludeUserApiKeys] = useState(true);
+  // Identities are opt-in: the file then holds personal data (and, with hashes, credentials).
+  const [includeUserEmails, setIncludeUserEmails] = useState(false);
+  const [includePasswordHashes, setIncludePasswordHashes] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const { startExport } = useStartProjectExport();
@@ -229,6 +234,8 @@ export function ProjectSyncJobExportDialog() {
       setRoles(true);
       setUsers(true);
       setIncludeUserApiKeys(true);
+      setIncludeUserEmails(false);
+      setIncludePasswordHashes(false);
       setSubmitting(false);
     }
   }, [open]);
@@ -251,6 +258,23 @@ export function ProjectSyncJobExportDialog() {
     setUsers(checked);
     if (!checked) {
       setIncludeUserApiKeys(true);
+      setIncludeUserEmails(false);
+      setIncludePasswordHashes(false);
+    }
+  }, []);
+
+  const onIncludeUserEmailsChecked = useCallback((checked: boolean) => {
+    setIncludeUserEmails(checked);
+    // A hash only travels with the address it belongs to.
+    if (!checked) {
+      setIncludePasswordHashes(false);
+    }
+  }, []);
+
+  const onIncludePasswordHashesChecked = useCallback((checked: boolean) => {
+    setIncludePasswordHashes(checked);
+    if (checked) {
+      setIncludeUserEmails(true);
     }
   }, []);
 
@@ -315,6 +339,8 @@ export function ProjectSyncJobExportDialog() {
           ...(trimmedJobName !== '' ? { jobName: trimmedJobName } : {}),
           sections: sections != null ? [...sections] : undefined,
           includeUserApiKeys: users && includeUserApiKeys === false ? false : undefined,
+          includeUserEmails: users && includeUserEmails ? true : undefined,
+          includePasswordHashes: users && includePasswordHashes ? true : undefined,
           mode: buildExportMode({ strategy, onConflict, confirmDestructive }),
         },
       });
@@ -340,7 +366,9 @@ export function ProjectSyncJobExportDialog() {
     cdmVersion,
     confirmDestructive,
     groups,
+    includePasswordHashes,
     includeUserApiKeys,
+    includeUserEmails,
     jobName,
     onConflict,
     permissions,
@@ -416,6 +444,28 @@ export function ProjectSyncJobExportDialog() {
                 icon={KeyRound}
                 title={t('sections.userApiKeys')}
                 hint={t('sections.userApiKeysHint')}
+                nested
+              />
+
+              <CdmExportSectionRow
+                id="cdm-export-user-emails"
+                checked={includeUserEmails}
+                disabled={!users}
+                onCheckedChange={onIncludeUserEmailsChecked}
+                icon={Mail}
+                title={t('sections.userEmails')}
+                hint={t('sections.userEmailsHint')}
+                nested
+              />
+
+              <CdmExportSectionRow
+                id="cdm-export-password-hashes"
+                checked={includePasswordHashes}
+                disabled={!users}
+                onCheckedChange={onIncludePasswordHashesChecked}
+                icon={Fingerprint}
+                title={t('sections.passwordHashes')}
+                hint={t('sections.passwordHashesHint')}
                 nested
               />
 

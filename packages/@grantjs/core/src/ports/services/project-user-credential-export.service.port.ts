@@ -49,7 +49,13 @@ export interface IProjectUserCredentialExportService {
    * secret), so a failed audit write fails the export.
    */
   exportCredentials(
-    params: { projectId: string; userIds: readonly string[]; kinds: readonly CredentialKind[] },
+    params: {
+      projectId: string;
+      userIds: readonly string[];
+      kinds: readonly CredentialKind[];
+      /** Extra non-secret facts for the summary audit row (for example the sync job id). */
+      auditMetadata?: Record<string, unknown>;
+    },
     transaction?: unknown
   ): Promise<ProjectUserCredentialExport>;
 

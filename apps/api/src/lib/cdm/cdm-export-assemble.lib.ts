@@ -1,5 +1,6 @@
 import {
   CdmFindBy,
+  CdmPasswordAlgorithm,
   type PermissionCdmInput,
   type ResourceCdmInput,
   type SyncProjectInput,
@@ -98,6 +99,17 @@ function permissionKeyToGroupKeysFromGrantGroups(
 }
 
 /**
+ * What an opt-in identity export knows about a user, by Grant user id: the address of the
+ * user's Email sign-in method and, only when hashes were asked for, the project password
+ * credential. Both are personal data or credentials: they go into the document the caller
+ * downloads and nowhere else (no log, no audit row, no job column other than the snapshot).
+ */
+export interface CdmExportedUserIdentity {
+  email: string;
+  password?: { algorithm: 'bcrypt'; hash: string } | null;
+}
+
+/**
  * Maps handler export slices into the public {@link SyncProjectInput}
  * shape (roles, users, groups, resources, permissions, tags).
  * Shared by {@link ProjectExportService} and integration tests so the
@@ -111,6 +123,12 @@ export function assembleExportedSyncProjectInput(params: {
   resourcesSlice: readonly ResourceCdmInput[];
   permissionsSlice: readonly PermissionCdmInput[];
   tagsSlice: readonly TagCdmInput[];
+  /**
+   * Opt-in identities by Grant user id. A user listed here is exported as
+   * `key: { value: <address>, findBy: 'email' }` (plus `password` when present) instead of its
+   * importer key or id; every other user is exported exactly as without it.
+   */
+  identities?: ReadonlyMap<string, CdmExportedUserIdentity>;
 }): Pick<CdmDocumentInput, 'roles' | 'users' | 'groups' | 'resources' | 'permissions' | 'tags'> {
   const {
     roleTemplates,
@@ -120,7 +138,15 @@ export function assembleExportedSyncProjectInput(params: {
     resourcesSlice,
     permissionsSlice,
     tagsSlice,
+    identities,
   } = params;
+
+  const identityOf = (userId: string | null | undefined): CdmExportedUserIdentity | undefined =>
+    userId != null && identities != null ? identities.get(userId) : undefined;
+  const identityFields = (identity: CdmExportedUserIdentity | undefined) =>
+    identity?.password != null
+      ? { password: { algorithm: CdmPasswordAlgorithm.Bcrypt, hash: identity.password.hash } }
+      : {};
 
   const grantGroupsById = aggregateLinkedGrantGroups(roleTemplates, userAssignments);
   const permissionKeyToGroupKeys = permissionKeyToGroupKeysFromGrantGroups(grantGroupsById);
@@ -152,39 +178,45 @@ export function assembleExportedSyncProjectInput(params: {
     metadata: rt.metadata ?? null,
   }));
 
-  const usersOut: SyncProjectInput['users'] = userAssignments.map((ua) => ({
-    key: ua.userId
-      ? { value: ua.userId, findBy: CdmFindBy.Id }
-      : { value: ua.userKey ?? '', findBy: CdmFindBy.Key },
-    name: ua.name?.trim() ? ua.name : (ua.userKey ?? ua.userId ?? 'user'),
-    roles: ua.roleTemplateKeys ?? [],
-    groups: ua.directGroupKeys ?? [],
-    permissions: (ua.directPermissionRefs ?? [])
-      .map((r) => serializePermissionRefForCdmDocument(r))
-      .filter((s): s is string => Boolean(s)),
-    tags: ua.tagKeys ?? [],
-    primaryTag: ua.primaryUserTagKey ?? null,
-    apiKeys: projectUserApiKeys
-      .filter((k) =>
-        ua.userId ? k.userId === ua.userId : ua.userKey != null && k.userKey === ua.userKey
-      )
-      .map((k) => ({
-        key: k.externalKey ?? null,
-        clientId: k.clientId ?? null,
-        clientSecret: null,
-        name: k.name ?? null,
-        description: k.description ?? null,
-        expiresAt:
-          k.expiresAt == null
-            ? undefined
-            : k.expiresAt instanceof Date
-              ? k.expiresAt
-              : new Date(String(k.expiresAt)),
-        metadata: k.metadata ?? null,
-      })),
-    metadata: ua.metadata ?? null,
-    searchable: ua.searchable ?? extractCdmSearchableFromMetadata(ua.metadata ?? undefined),
-  }));
+  const usersOut: SyncProjectInput['users'] = userAssignments.map((ua) => {
+    const identity = identityOf(ua.exportUserId ?? ua.userId);
+    return {
+      key: identity
+        ? { value: identity.email, findBy: CdmFindBy.Email }
+        : ua.userId
+          ? { value: ua.userId, findBy: CdmFindBy.Id }
+          : { value: ua.userKey ?? '', findBy: CdmFindBy.Key },
+      ...identityFields(identity),
+      name: ua.name?.trim() ? ua.name : (ua.userKey ?? ua.userId ?? 'user'),
+      roles: ua.roleTemplateKeys ?? [],
+      groups: ua.directGroupKeys ?? [],
+      permissions: (ua.directPermissionRefs ?? [])
+        .map((r) => serializePermissionRefForCdmDocument(r))
+        .filter((s): s is string => Boolean(s)),
+      tags: ua.tagKeys ?? [],
+      primaryTag: ua.primaryUserTagKey ?? null,
+      apiKeys: projectUserApiKeys
+        .filter((k) =>
+          ua.userId ? k.userId === ua.userId : ua.userKey != null && k.userKey === ua.userKey
+        )
+        .map((k) => ({
+          key: k.externalKey ?? null,
+          clientId: k.clientId ?? null,
+          clientSecret: null,
+          name: k.name ?? null,
+          description: k.description ?? null,
+          expiresAt:
+            k.expiresAt == null
+              ? undefined
+              : k.expiresAt instanceof Date
+                ? k.expiresAt
+                : new Date(String(k.expiresAt)),
+          metadata: k.metadata ?? null,
+        })),
+      metadata: ua.metadata ?? null,
+      searchable: ua.searchable ?? extractCdmSearchableFromMetadata(ua.metadata ?? undefined),
+    };
+  });
 
   // A provisioned user the assignment export already names (with its roles) is not emitted
   // again. Matched by Grant user id, not by key: an assignment is exported by key or by id, and
@@ -202,8 +234,12 @@ export function assembleExportedSyncProjectInput(params: {
     if (p.userId != null ? assignedUserIds.has(p.userId) : assignedKeys.has(p.externalKey)) {
       continue;
     }
+    const identity = identityOf(p.userId);
     usersOut.push({
-      key: { value: p.externalKey, findBy: CdmFindBy.Key },
+      key: identity
+        ? { value: identity.email, findBy: CdmFindBy.Email }
+        : { value: p.externalKey, findBy: CdmFindBy.Key },
+      ...identityFields(identity),
       name: p.name,
       roles: [],
       groups: [],

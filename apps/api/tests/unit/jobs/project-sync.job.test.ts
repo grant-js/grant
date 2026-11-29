@@ -99,6 +99,8 @@ function buildExportExecData(
     cancelRequested: boolean;
     sections?: string[];
     includeUserApiKeys?: boolean;
+    includeUserEmails?: boolean;
+    includePasswordHashes?: boolean;
     mode?: {
       strategy: 'merge' | 'replace';
       onConflict?: string | null;
@@ -118,6 +120,12 @@ function buildExportExecData(
       ...(overrides.sections != null ? { sections: overrides.sections } : {}),
       ...(overrides.includeUserApiKeys !== undefined
         ? { includeUserApiKeys: overrides.includeUserApiKeys }
+        : {}),
+      ...(overrides.includeUserEmails !== undefined
+        ? { includeUserEmails: overrides.includeUserEmails }
+        : {}),
+      ...(overrides.includePasswordHashes !== undefined
+        ? { includePasswordHashes: overrides.includePasswordHashes }
         : {}),
       ...(overrides.mode != null ? { mode: overrides.mode } : {}),
     },
@@ -568,6 +576,43 @@ describe('ProjectSyncJob worker', () => {
       expect.objectContaining({ mode: exportMode }),
       expect.objectContaining({ __mockTx: true })
     );
+  });
+
+  it('export job: identity options come from the payload and are off when absent', async () => {
+    mocks.exportProjectCdm.mockResolvedValue(emptyCanonicalPayload());
+
+    mocks.loadForExecution.mockResolvedValue(buildExportExecData());
+    await buildJobInstance(mocks).apply(enqueueScope, jobRecordId);
+    expect(mocks.exportProjectCdm).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        includeUserEmails: false,
+        includePasswordHashes: false,
+        syncJobId: jobRecordId,
+      }),
+      expect.anything()
+    );
+
+    mocks.loadForExecution.mockResolvedValue(
+      buildExportExecData({ includeUserEmails: true, includePasswordHashes: true })
+    );
+    await buildJobInstance(mocks).apply(enqueueScope, jobRecordId);
+    expect(mocks.exportProjectCdm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeUserEmails: true, includePasswordHashes: true }),
+      expect.anything()
+    );
+  });
+
+  it('import job: the rollback snapshot never asks for identities', async () => {
+    mocks.loadForExecution.mockResolvedValue(buildExecData());
+    mocks.importProjectCdm.mockResolvedValue(buildSyncResult());
+
+    await buildJobInstance(mocks).apply(enqueueScope, jobRecordId);
+
+    expect(mocks.exportProjectCdm).toHaveBeenCalledTimes(1);
+    expect(mocks.exportProjectCdm.mock.calls[0][0]).toMatchObject({
+      includeUserEmails: false,
+      includePasswordHashes: false,
+    });
   });
 
   it('captures a pre-sync snapshot inside the same transaction, before syncProject runs', async () => {

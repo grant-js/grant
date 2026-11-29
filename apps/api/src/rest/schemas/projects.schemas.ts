@@ -380,6 +380,14 @@ export const startProjectExportJobRequestSchema = z
       description:
         'When users are exported, include `users[].apiKeys` rows (identity only). Default true when omitted.',
     }),
+    includeUserEmails: z.boolean().optional().openapi({
+      description:
+        'Opt-in, default false. When users are exported, a user who has an Email sign-in method is written as `key: { value: <address>, findBy: "email" }`, so an import on another instance can rebuild the identity. The file then contains personal data (email addresses): treat it like a credential export. Needs no permission beyond the export itself.',
+    }),
+    includePasswordHashes: z.boolean().optional().openapi({
+      description:
+        'Opt-in, default false; requires `includeUserEmails`. Writes the project password hash of each exported email user as `password: { algorithm, hash }`, the shape an import accepts. The file then contains secrets-equivalent hashes: treat it like a credential export. Requires the `ProjectUser:ExportCredentials` permission (refused with 403 otherwise, nothing is dropped silently), writes an audit row with counts only, and the finished job can only be downloaded by a caller who holds that permission.',
+    }),
     mode: cdmModeSchema.optional().openapi({
       description:
         'Re-import defaults embedded in the exported CDM `mode` block; does not affect export execution.',
@@ -395,6 +403,15 @@ export const startProjectExportJobRequestSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message,
+      });
+    }
+  })
+  .superRefine((data, ctx) => {
+    if (data.includePasswordHashes === true && data.includeUserEmails !== true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['includePasswordHashes'],
+        message: 'includePasswordHashes requires includeUserEmails',
       });
     }
   });

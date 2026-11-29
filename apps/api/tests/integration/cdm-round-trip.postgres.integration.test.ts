@@ -35,6 +35,8 @@ import {
   projects,
   projectTags,
   projectUserApiKeys,
+  projectUserCredentialAuditLogs,
+  projectUserCredentials,
   projectUsers,
   resources,
   roleGroups,
@@ -47,6 +49,7 @@ import {
   users,
 } from '@grantjs/database';
 import { CdmFindBy, CdmOnConflict, type Scope, Tenant } from '@grantjs/schema';
+import { genSaltSync, hashSync } from 'bcrypt';
 import { and, eq, inArray, isNull, like, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -150,7 +153,8 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
 
   const exportOf = (
     projectId: string,
-    sections?: readonly ('roles' | 'users' | 'groups' | 'resources' | 'permissions' | 'tags')[]
+    sections?: readonly ('roles' | 'users' | 'groups' | 'resources' | 'permissions' | 'tags')[],
+    identities?: { includeUserEmails?: boolean; includePasswordHashes?: boolean }
   ): Promise<ExportedDoc> =>
     asProject(
       projectId,
@@ -160,6 +164,7 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
             projectId,
             scope: scopeOf(projectId),
             ...(sections ? { sections: sections as never } : {}),
+            ...identities,
           },
           tx as never
         ) as Promise<ExportedDoc>
@@ -301,12 +306,21 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
       .delete(projectUserApiKeys)
       .where(inArray(projectUserApiKeys.projectId, cleanupProjects));
     await db.delete(apiKeys).where(like(apiKeys.name, `%${tag}`));
+    await db
+      .delete(projectUserCredentials)
+      .where(inArray(projectUserCredentials.projectId, cleanupProjects));
     await db.delete(projectUsers).where(inArray(projectUsers.projectId, cleanupProjects));
     await db.delete(roles).where(like(roles.name, `%${tag}`));
     await db.delete(groups).where(like(groups.name, `%${tag}`));
     await db.delete(tags).where(like(tags.name, `%${tag}`));
     await db.delete(permissions).where(like(permissions.name, `%${tag}`));
     await db.delete(resources).where(like(resources.name, `%${tag}`));
+    // Users an import created from an address carry no tagged name: find them by that address.
+    const byAddress = await db
+      .select({ userId: userAuthenticationMethods.userId })
+      .from(userAuthenticationMethods)
+      .where(like(userAuthenticationMethods.providerId, `%-${tag}@example.test`));
+    cleanupUsers.push(...byAddress.map((r) => r.userId));
     await db
       .delete(userAuthenticationMethods)
       .where(like(userAuthenticationMethods.providerId, `%-${tag}@example.test`));
@@ -1712,12 +1726,198 @@ describe.skipIf(!url)('CDM round trip on PostgreSQL', () => {
       expect(named).toHaveLength(1);
     });
 
-    it.fails('[E5] an email user exports as findBy email', () => {
+    it('[E5] an email user exports as findBy email', async () => {
+      const on = await exportOf(projectA, undefined, { includeUserEmails: true });
       expect(
-        e1.users.some(
+        on.users.some(
           (u) => u.key.findBy === CdmFindBy.Email && u.key.value === emailOf('email-user')
         )
       ).toBe(true);
+    });
+  });
+
+  describe('E5: opt-in user identities', () => {
+    const throwawayHash = (label: string) =>
+      hashSync(`throwaway-${label}-${tag}`, genSaltSync(4, 'a'));
+    const renamed = (doc: unknown) =>
+      JSON.parse(JSON.stringify(doc).replaceAll('round-trip-', 'round-trip-copy-')) as typeof doc;
+
+    let source: string;
+    let emailUserId: string;
+    let hashes: Map<string, string>;
+    let withIdentities: ExportedDoc;
+    let withHashes: ExportedDoc;
+
+    const userId = async (address: string): Promise<string> => {
+      const [row] = await db
+        .select({ userId: userAuthenticationMethods.userId })
+        .from(userAuthenticationMethods)
+        .where(eq(userAuthenticationMethods.providerId, address));
+      return row.userId;
+    };
+    const storedHashes = async (projectId: string) =>
+      new Map(
+        (
+          await db
+            .select({
+              userId: projectUserCredentials.userId,
+              hash: projectUserCredentials.hash,
+            })
+            .from(projectUserCredentials)
+            .where(
+              and(
+                eq(projectUserCredentials.projectId, projectId),
+                isNull(projectUserCredentials.deletedAt)
+              )
+            )
+        ).map((r) => [r.userId, r.hash] as const)
+      );
+    const emailUsers = (doc: ExportedDoc) =>
+      doc.users.filter((u) => u.key.findBy === CdmFindBy.Email);
+
+    beforeAll(async () => {
+      source = await seedProject('identities');
+      emailUserId = await userId(emailOf('email-user'));
+      hashes = new Map([
+        [emailOf('email-user'), throwawayHash('email-user')],
+        [emailOf('existing-linked'), throwawayHash('linked')],
+      ]);
+      await db.insert(projectUserCredentials).values(
+        [...hashes].map(([address, hash]) => ({
+          projectId: source,
+          userId: address === emailOf('email-user') ? emailUserId : linkedUserId,
+          hash,
+          source: 'admin-set' as const,
+        }))
+      );
+      withIdentities = await exportOf(source, undefined, { includeUserEmails: true });
+      withHashes = await exportOf(source, undefined, {
+        includeUserEmails: true,
+        includePasswordHashes: true,
+      });
+    }, 120_000);
+
+    it('is off by default: no email key is added and no password is written', async () => {
+      const off = await exportOf(source);
+      expect(emailUsers(off)).toEqual([]);
+      expect(off.users.some((u) => u.password != null)).toBe(false);
+      // The addresses a user was never keyed under stay out of the file.
+      const text = JSON.stringify(off);
+      expect(text).not.toContain(emailOf('existing-linked'));
+      expect(text).not.toContain(emailOf('existing-by-id'));
+      for (const hash of hashes.values()) expect(text).not.toContain(hash);
+    });
+
+    it('keys every user with an Email method by its address, and the others as before', () => {
+      expect(userKeys(withIdentities as never)).toEqual(
+        [
+          `key:${FULL_COVERAGE_KEYS.users.ada}`,
+          `key:${FULL_COVERAGE_KEYS.users.grace}`,
+          `key:${FULL_COVERAGE_KEYS.users.bare}`,
+          `email:${emailOf('email-user')}`,
+          // Matched through grantUserId and named by id: both have an Email method.
+          `email:${emailOf('existing-linked')}`,
+          `email:${emailOf('existing-by-id')}`,
+        ].sort()
+      );
+      // Without the hash option no credential is read or written.
+      expect(withIdentities.users.some((u) => u.password != null)).toBe(false);
+      for (const hash of hashes.values())
+        expect(JSON.stringify(withIdentities)).not.toContain(hash);
+    });
+
+    it('writes the stored project hash, as the import accepts it, only with the hash option', () => {
+      const passwords = new Map(
+        emailUsers(withHashes).map((u) => [u.key.value, u.password] as const)
+      );
+      for (const [address, hash] of hashes) {
+        expect(passwords.get(address)).toEqual({ algorithm: 'bcrypt', hash });
+      }
+      // A user without a project credential gets no password field.
+      expect(passwords.get(emailOf('existing-by-id'))).toBeUndefined();
+      expect(withHashes.users.filter((u) => u.password != null)).toHaveLength(hashes.size);
+    });
+
+    it('writes one audit row of counts for the hash export, never a hash or an address', async () => {
+      const rows = await db
+        .select({
+          action: projectUserCredentialAuditLogs.action,
+          metadata: projectUserCredentialAuditLogs.metadata,
+        })
+        .from(projectUserCredentialAuditLogs)
+        .where(
+          and(
+            eq(projectUserCredentialAuditLogs.action, 'export'),
+            sql`(${projectUserCredentialAuditLogs.metadata})::jsonb ->> 'projectId' = ${source}`
+          )
+        );
+      // One for the hash export above; the other exports of this project asked for none.
+      expect(rows).toHaveLength(1);
+      expect(JSON.parse(String(rows[0].metadata))).toMatchObject({
+        projectId: source,
+        kinds: ['PASSWORD'],
+        source: 'cdm-export',
+        credentialCount: hashes.size,
+      });
+      const text = JSON.stringify(rows);
+      expect(text).not.toContain('example.test');
+      for (const hash of hashes.values()) expect(text).not.toContain(hash);
+    });
+
+    it('the rollback snapshot call (identity options off) holds no identity', async () => {
+      const snapshot = await exportOf(source, undefined, {
+        includeUserEmails: false,
+        includePasswordHashes: false,
+      });
+      expect(emailUsers(snapshot)).toEqual([]);
+      expect(snapshot.users.some((u) => u.password != null)).toBe(false);
+      const text = JSON.stringify(snapshot);
+      for (const hash of hashes.values()) expect(text).not.toContain(hash);
+      expect(text).not.toContain(emailOf('existing-linked'));
+    });
+
+    it('round trip on the same instance: same identities, same hashes, identical re-export', async () => {
+      const target = await createProject('identities-same');
+      await importInto(target, asReplaceImport(withHashes));
+      const again = await exportOf(target, undefined, {
+        includeUserEmails: true,
+        includePasswordHashes: true,
+      });
+
+      expect(normaliseCdmExport(again)).toEqual(normaliseCdmExport(withHashes));
+      expect(userKeys(again as never)).toEqual(userKeys(withHashes as never));
+      const stored = await storedHashes(target);
+      expect(stored.get(emailUserId)).toBe(hashes.get(emailOf('email-user')));
+      expect(stored.get(linkedUserId)).toBe(hashes.get(emailOf('existing-linked')));
+      // The marker and the next export stay stable: a second cycle changes nothing.
+      await importInto(target, asReplaceImport(again));
+      const third = await exportOf(target, undefined, {
+        includeUserEmails: true,
+        includePasswordHashes: true,
+      });
+      expect(normaliseCdmExport(third)).toEqual(normaliseCdmExport(again));
+    });
+
+    it('rebuilds the identities where none exist: new users with the address and the hash', async () => {
+      // A second instance has none of these accounts: the same document under other addresses.
+      const foreign = renamed(withHashes) as ExportedDoc;
+      const target = await createProject('identities-foreign');
+      const result = await importInto(target, asReplaceImport(foreign));
+      expect(result.usersCreated ?? 0).toBeGreaterThan(0);
+
+      const emailUserCopy = await userId(
+        emailOf('email-user').replace('round-trip-', 'round-trip-copy-')
+      );
+      expect(emailUserCopy).not.toBe(emailUserId);
+      const stored = await storedHashes(target);
+      expect(stored.get(emailUserCopy)).toBe(hashes.get(emailOf('email-user')));
+      expect(stored.size).toBe(hashes.size);
+
+      const again = await exportOf(target, undefined, {
+        includeUserEmails: true,
+        includePasswordHashes: true,
+      });
+      expect(normaliseCdmExport(again)).toEqual(normaliseCdmExport(foreign));
     });
   });
 });

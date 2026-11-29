@@ -297,6 +297,12 @@ export interface IUserAuthenticationMethodRepository extends IEntityExistence {
   ): Promise<UserAuthenticationMethod | null>;
 
   findByEmail(email: string, transaction?: unknown): Promise<UserAuthenticationMethod | null>;
+
+  /**
+   * The address of each user's live Email method (the oldest if there are several). Users
+   * without one are absent.
+   */
+  getEmailsByUserIds(userIds: string[], transaction?: unknown): Promise<Map<string, string>>;
 }
 
 export interface IUserMfaFactorRecord {

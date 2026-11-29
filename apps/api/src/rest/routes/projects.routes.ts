@@ -13,6 +13,7 @@ import { ProjectSortInput } from '@grantjs/schema';
 import { Response, Router } from 'express';
 
 import { authorizeRestRoute, requireEmailThenMfaRest } from '@/lib/authorization';
+import { assertMayExportCredentials } from '@/lib/authorization/export-credentials-gate.lib';
 import { AuthenticationError } from '@/lib/errors';
 import { resolveSyncJobEnqueuedById } from '@/lib/resolve-sync-job-enqueued-by.lib';
 import { validate } from '@/middleware/validation.middleware';
@@ -191,11 +192,24 @@ export function createProjectsRouter(fallback?: RequestContext): Router {
       res: Response
     ) => {
       const { id } = req.params;
-      const { scope, version, jobName, sections, includeUserApiKeys, mode } = req.body;
+      const {
+        scope,
+        version,
+        jobName,
+        sections,
+        includeUserApiKeys,
+        includeUserEmails,
+        includePasswordHashes,
+        mode,
+      } = req.body;
 
       const enqueuedById = resolveSyncJobEnqueuedById(requestContext(req, fallback).user);
       if (!enqueuedById) {
         throw new AuthenticationError('Authenticated user required to start an export job');
+      }
+      // Checked when the export is requested, like the credential export itself.
+      if (includePasswordHashes === true) {
+        await assertMayExportCredentials(requestContext(req, fallback).handlers.auth);
       }
 
       const job: ProjectSyncJob = await requestContext(
@@ -209,6 +223,8 @@ export function createProjectsRouter(fallback?: RequestContext): Router {
           jobName: jobName ?? undefined,
           sections: sections ?? undefined,
           includeUserApiKeys: includeUserApiKeys ?? undefined,
+          includeUserEmails: includeUserEmails ?? undefined,
+          includePasswordHashes: includePasswordHashes ?? undefined,
           mode: mode ?? undefined,
         },
         enqueuedById,
@@ -319,14 +335,19 @@ export function createProjectsRouter(fallback?: RequestContext): Router {
       const { id, jobId } = req.params;
       const { scopeId, tenant } = req.query;
 
-      const { snapshot } = await requestContext(
-        req,
-        fallback
-      ).handlers.projects.getProjectSyncJobSnapshot({
-        id,
-        jobId,
-        scope: { id: scopeId, tenant },
-      });
+      const context = requestContext(req, fallback);
+      const { snapshot, holdsPasswordHashes } =
+        await context.handlers.projects.getProjectSyncJobSnapshot({
+          id,
+          jobId,
+          scope: { id: scopeId, tenant },
+        });
+      // An export that carries password hashes is stored with the job, which `ProjectSyncJob:Query`
+      // alone can read: reading it needs the permission that exporting hashes needs.
+      if (holdsPasswordHashes) {
+        await assertMayExportCredentials(context.handlers.auth);
+        res.setHeader('Cache-Control', 'no-store');
+      }
 
       const filename = `cdm-snapshot-${jobId}.json`;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

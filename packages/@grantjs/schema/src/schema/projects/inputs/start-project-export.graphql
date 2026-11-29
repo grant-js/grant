@@ -27,6 +27,22 @@ input StartProjectExportInput {
   """
   includeUserApiKeys: Boolean
   """
+  Opt-in, default false. When `users` are exported, a user who has an Email sign-in method is
+  written as `key: { value: <address>, findBy: email }`, so an import on another instance can
+  rebuild the identity. The file then contains personal data (email addresses): treat it like
+  a credential export. Needs no permission beyond the export itself.
+  """
+  includeUserEmails: Boolean
+  """
+  Opt-in, default false; requires `includeUserEmails`. Writes the project password hash of each
+  exported email user as `password: { algorithm, hash }`, the shape an import accepts. The file
+  then contains secrets-equivalent hashes: treat it like a credential export. Requires the
+  `ProjectUser:ExportCredentials` permission (refused with a Forbidden error otherwise; nothing
+  is dropped silently), writes an audit row with counts only, and the finished job's snapshot can
+  only be downloaded by a caller who holds that permission.
+  """
+  includePasswordHashes: Boolean
+  """
   Embedded in the exported CDM document `mode` block for re-import.
   Does not change export execution (snapshot is always read-only).
   """

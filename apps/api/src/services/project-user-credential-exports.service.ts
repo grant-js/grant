@@ -37,10 +37,15 @@ export class ProjectUserCredentialExportService implements IProjectUserCredentia
   ) {}
 
   async exportCredentials(
-    params: { projectId: string; userIds: readonly string[]; kinds: readonly CredentialKind[] },
+    params: {
+      projectId: string;
+      userIds: readonly string[];
+      kinds: readonly CredentialKind[];
+      auditMetadata?: Record<string, unknown>;
+    },
     transaction?: Transaction
   ): Promise<ProjectUserCredentialExport> {
-    const { projectId, userIds, kinds } = params;
+    const { projectId, userIds, kinds, auditMetadata } = params;
     const includePassword = kinds.includes(CredentialKind.Password);
     const includeApiKeySecrets = kinds.includes(CredentialKind.ApiKeySecret);
 
@@ -68,6 +73,7 @@ export class ProjectUserCredentialExportService implements IProjectUserCredentia
     // summary row, then one API-key row per exported secret.
     await this.audit.logExport(
       {
+        ...auditMetadata,
         projectId,
         userCount: userIds.length,
         credentialCount: rows.length + exportedSecrets.length,
