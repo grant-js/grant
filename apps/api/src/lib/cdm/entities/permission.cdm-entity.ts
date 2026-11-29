@@ -206,7 +206,7 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
         p.resourceSlug ?? '',
         p.action
       );
-      const cdmSource = extractCdmSourceMetadata(p.metadata);
+      const cdmSource = stripPivotDerivedMetadata(extractCdmSourceMetadata(p.metadata));
       const catalogSnapshot = !isProjectCdmImportKind(p.metadata, ctx.projectId, 'permission');
       const metadata: Record<string, unknown> = {
         ...(cdmSource ?? {}),
@@ -230,6 +230,22 @@ export class PermissionCdmEntity implements ICdmEntityHandler<
       ];
     });
   }
+}
+
+/**
+ * Earlier imports copied the permission's `groups`, `tags` and `primaryTag` into
+ * `metadata.cdmSource`. The pivots are the only source of them, so an export drops the copies,
+ * which also cleans rows written by those imports.
+ */
+const PIVOT_DERIVED_METADATA_KEYS = ['groups', 'tags', 'primaryTag'] as const;
+
+function stripPivotDerivedMetadata(
+  metadata: Record<string, unknown> | null
+): Record<string, unknown> | null {
+  if (metadata == null) return null;
+  const out = { ...metadata };
+  for (const k of PIVOT_DERIVED_METADATA_KEYS) delete out[k];
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 function extractCdmSourceMetadata(

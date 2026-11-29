@@ -152,19 +152,10 @@ export class ProjectUserApiKeyCdmEntity implements ICdmEntityHandler<
    */
   public async export(ctx: CdmExportContext): Promise<readonly CdmProjectUserApiKeyInternal[]> {
     const tx = ctx.tx as Transaction | undefined;
-    const [rows, provisionedUsers] = await Promise.all([
+    const [rows, userImporterKeys] = await Promise.all([
       this.exportRepo.getProjectUserApiKeysForCdmExport(ctx.projectId, tx),
-      this.exportRepo.getProjectCdmProvisionedUsers(ctx.projectId, tx),
+      this.exportRepo.getProjectUserImporterKeys(ctx.projectId, tx),
     ]);
-    const provisionKeyByUserId = new Map<string, string>();
-    for (const p of provisionedUsers) {
-      const imp = p.metadata['cdmImport'] as { externalKey?: string } | undefined;
-      const ext = imp?.externalKey;
-      provisionKeyByUserId.set(
-        p.userId,
-        ext && ext.length > 0 ? ext : buildExternalKey('user', p.userId, p.name)
-      );
-    }
 
     const derivedKeyApiKeyIds = rows
       .filter((row) => {
@@ -193,7 +184,7 @@ export class ProjectUserApiKeyCdmEntity implements ICdmEntityHandler<
       }
       const externalKey =
         importerExternalKey ?? buildExternalKey('apikey', identity!.clientId, identity!.userId);
-      const userKey = provisionKeyByUserId.get(userId);
+      const userKey = userImporterKeys.get(userId);
       const base = {
         clientId,
         name: name ?? undefined,

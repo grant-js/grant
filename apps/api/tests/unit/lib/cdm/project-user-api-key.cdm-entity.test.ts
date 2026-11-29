@@ -83,7 +83,7 @@ function buildHandler(deps?: {
   exportRepo?: {
     getProjectUserApiKeysForCdmExport: ReturnType<typeof vi.fn>;
     getProjectUserApiKeyExportIdentities: ReturnType<typeof vi.fn>;
-    getProjectCdmProvisionedUsers: ReturnType<typeof vi.fn>;
+    getProjectUserImporterKeys: ReturnType<typeof vi.fn>;
   };
   apiKeys?: {
     createApiKeysForCdmImport: ReturnType<typeof vi.fn>;
@@ -102,7 +102,7 @@ function buildHandler(deps?: {
   const exportRepo = deps?.exportRepo ?? {
     getProjectUserApiKeysForCdmExport: vi.fn().mockResolvedValue([]),
     getProjectUserApiKeyExportIdentities: vi.fn().mockResolvedValue(new Map()),
-    getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+    getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
   };
   const apiKeys = {
     createApiKeysForCdmImport: vi.fn(),
@@ -427,7 +427,7 @@ describe('ProjectUserApiKeyCdmEntity', () => {
       exportRepo: {
         getProjectUserApiKeysForCdmExport,
         getProjectUserApiKeyExportIdentities: vi.fn().mockResolvedValue(new Map()),
-        getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
       },
     });
 
@@ -469,7 +469,7 @@ describe('ProjectUserApiKeyCdmEntity', () => {
       exportRepo: {
         getProjectUserApiKeysForCdmExport,
         getProjectUserApiKeyExportIdentities,
-        getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
       },
     });
 
@@ -507,7 +507,7 @@ describe('ProjectUserApiKeyCdmEntity', () => {
       exportRepo: {
         getProjectUserApiKeysForCdmExport,
         getProjectUserApiKeyExportIdentities: vi.fn().mockResolvedValue(new Map()),
-        getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
       },
     });
 
@@ -846,7 +846,7 @@ describe('ProjectUserApiKeyCdmEntity keys without clientSecret', () => {
     return {
       getProjectUserApiKeysForCdmExport: vi.fn().mockResolvedValue(rows),
       getProjectUserApiKeyExportIdentities: vi.fn().mockResolvedValue(new Map()),
-      getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+      getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
     };
   }
 

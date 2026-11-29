@@ -192,11 +192,22 @@ export function assembleExportedSyncProjectInput(params: {
     searchable: ua.searchable ?? extractCdmSearchableFromMetadata(ua.metadata ?? undefined),
   }));
 
-  const assignedProvisionKeys = new Set(
+  // A provisioned user the assignment export already names (with its roles) is not emitted
+  // again. Matched by Grant user id, not by key: an assignment is exported by key or by id, and
+  // the id is the one fact both slices carry. Without an id on the provisioned row the key is
+  // the fallback.
+  const assignedUserIds = new Set(
+    userAssignments
+      .map((ua) => ua.exportUserId ?? ua.userId)
+      .filter((id): id is string => Boolean(id))
+  );
+  const assignedKeys = new Set(
     userAssignments.map((ua) => ua.userKey).filter((k): k is string => Boolean(k))
   );
   for (const p of provisionedUsers) {
-    if (assignedProvisionKeys.has(p.externalKey)) continue;
+    if (p.userId != null ? assignedUserIds.has(p.userId) : assignedKeys.has(p.externalKey)) {
+      continue;
+    }
     usersOut.push({
       key: { value: p.externalKey, findBy: CdmFindBy.Key },
       name: p.name,
@@ -228,24 +239,16 @@ export function assembleExportedSyncProjectInput(params: {
     };
   });
 
+  // Tags, primary tag and groups come from the pivots only (`permission_tags`, `group_permissions`):
+  // never from permission metadata, which an earlier import may have filled with stale copies.
   const permissions: SyncProjectInput['permissions'] = permissionsSlice.map((p) => {
-    const md = p.metadata as Record<string, unknown> | null | undefined;
-    const fromFieldTags = Array.isArray(p.tags) ? p.tags : [];
-    const fromMetaTags = (Array.isArray(md?.tags) ? (md.tags as string[]) : []) ?? [];
-    const tags = fromFieldTags.length > 0 ? fromFieldTags : fromMetaTags;
-    const primaryFromField =
+    const tags = Array.isArray(p.tags) ? p.tags : [];
+    const primaryTag =
       typeof p.primaryTag === 'string' && p.primaryTag.trim() !== '' ? p.primaryTag : null;
-    const primaryFromMeta =
-      (typeof md?.primaryTag === 'string' && md.primaryTag.trim() !== '' ? md.primaryTag : null) ??
-      null;
-    const primaryTag = primaryFromField ?? primaryFromMeta;
     const pk = p.key?.trim() ?? '';
-    const fromMetaGroups = (Array.isArray(md?.groups) ? (md.groups as string[]) : []) ?? [];
     const fromFieldGroups = Array.isArray(p.groups) ? p.groups : [];
     const fromGrantGroups = pk ? [...(permissionKeyToGroupKeys.get(pk) ?? [])] : [];
-    const groupsMerged = Array.from(
-      new Set([...fromFieldGroups, ...fromMetaGroups, ...fromGrantGroups])
-    ).sort();
+    const groupsMerged = Array.from(new Set([...fromFieldGroups, ...fromGrantGroups])).sort();
     return {
       ...p,
       groups: groupsMerged,

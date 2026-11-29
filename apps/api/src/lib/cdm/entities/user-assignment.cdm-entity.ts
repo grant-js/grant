@@ -23,11 +23,7 @@ import type { ProjectExportRepository } from '@/repositories/project-export.repo
 import type { ResolvedCdmPermission } from '@/repositories/project-import.repository';
 
 import type { CdmEntityBuilder } from '../cdm-entity-builder';
-import {
-  cdmExportGroupKey,
-  cdmExportRoleKey,
-  resolveCdmExportExternalKey,
-} from '../cdm-export-key.lib';
+import { cdmExportGroupKey, cdmExportRoleKey } from '../cdm-export-key.lib';
 import type { CdmPermissionRefInternal, CdmUserAssignmentInternal } from '../cdm-internal.types';
 import { isSyntheticCdmRoleMetadata } from '../cdm-synthetic.lib';
 import { buildExternalKey } from '../identity.lib';
@@ -441,11 +437,11 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
     }
 
     const userIds = rows.map((u) => u.userId);
-    const [directPerms, directGroups, userTagAssoc, provisionedUsers] = await Promise.all([
+    const [directPerms, directGroups, userTagAssoc, userImporterKeys] = await Promise.all([
       this.exportRepo.getProjectUserDirectPermissions(ctx.projectId, userIds, tx),
       this.exportRepo.getProjectUserDirectGroups(ctx.projectId, userIds, tx),
       this.exportRepo.getUserTagsByUserIds(userIds, tx),
-      this.exportRepo.getProjectCdmProvisionedUsers(ctx.projectId, tx),
+      this.exportRepo.getProjectUserImporterKeys(ctx.projectId, tx),
     ]);
 
     const directGroupIds = [...new Set(directGroups.map((g) => g.groupId))];
@@ -539,14 +535,6 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
       directGroupKeysByUserId.set(row.userId, arr);
     }
 
-    const provisionKeyByUserId = new Map<string, string>();
-    for (const p of provisionedUsers) {
-      provisionKeyByUserId.set(
-        p.userId,
-        resolveCdmExportExternalKey('user', p.userId, p.name, p.metadata)
-      );
-    }
-
     const tagKeysByUserId = new Map<string, string[]>();
     const primaryUserTagKeyByUserId = new Map<string, string>();
     for (const a of userTagAssoc) {
@@ -619,10 +607,11 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
         .map((key) => exportDocumentGroupByKey.get(key))
         .filter((g): g is NonNullable<typeof g> => Boolean(g));
       const tagKeys = (tagKeysByUserId.get(u.userId) ?? []).slice().sort();
-      const userKey = provisionKeyByUserId.get(u.userId);
+      const userKey = userImporterKeys.get(u.userId);
       const primaryUserTagKey = primaryUserTagKeyByUserId.get(u.userId);
       const exportedMetadata = extractProjectUserMetadataForCdmExport(u.metadata);
       const base = {
+        exportUserId: u.userId,
         name: u.name ?? undefined,
         roleTemplateKeys,
         directGroupKeys: directGroupKeys.length > 0 ? directGroupKeys : undefined,

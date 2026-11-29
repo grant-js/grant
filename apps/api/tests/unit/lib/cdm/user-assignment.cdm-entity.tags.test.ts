@@ -63,7 +63,7 @@ function buildHandler(deps?: {
     getUserTagsByUserIds: ReturnType<typeof vi.fn>;
     getProjectRolesWithPermissions: ReturnType<typeof vi.fn>;
     getProjectTagDefinitions: ReturnType<typeof vi.fn>;
-    getProjectCdmProvisionedUsers: ReturnType<typeof vi.fn>;
+    getProjectUserImporterKeys: ReturnType<typeof vi.fn>;
     getProjectLinkedPermissionsForExport?: ReturnType<typeof vi.fn>;
     getProjectUserDirectPermissions?: ReturnType<typeof vi.fn>;
     getProjectUserDirectGroups?: ReturnType<typeof vi.fn>;
@@ -87,7 +87,7 @@ function buildHandler(deps?: {
     getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
     getProjectRolesWithPermissions: vi.fn().mockResolvedValue([]),
     getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
-    getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+    getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
     getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
     getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
     getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
@@ -223,7 +223,7 @@ describe('UserAssignmentCdmEntity — tag wiring', () => {
           { tagId: tagA, name: 'Alpha', color: '#fff', isPrimary: false, metadata: {} },
           { tagId: tagB, name: 'Beta', color: '#000', isPrimary: false, metadata: {} },
         ]),
-        getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
         getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
         getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
         getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
@@ -261,7 +261,7 @@ describe('UserAssignmentCdmEntity — tag wiring', () => {
             { roleId, name: 'Viewer', description: null, permissions: [], metadata: {} },
           ]),
         getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
-        getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
         getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
         getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
         getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
@@ -274,5 +274,40 @@ describe('UserAssignmentCdmEntity — tag wiring', () => {
     const out = await handler.export({ projectId, scope });
 
     expect(out[0].tagKeys).toBeUndefined();
+  });
+
+  it('export keys a user by its importer key and carries the user id, or exports by id without one', async () => {
+    const roleId = '70000000-0000-4000-8000-000000000777';
+    const keyedId = '80000000-0000-4000-8000-000000000001';
+    const plainId = '80000000-0000-4000-8000-000000000002';
+    const { handler } = buildHandler({
+      exportRepo: {
+        getProjectUsersWithRoleIds: vi.fn().mockResolvedValue([
+          { userId: keyedId, roleIds: [roleId], metadata: {} },
+          { userId: plainId, roleIds: [roleId], metadata: {} },
+        ]),
+        getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
+        getProjectRolesWithPermissions: vi
+          .fn()
+          .mockResolvedValue([
+            { roleId, name: 'Viewer', description: null, permissions: [], metadata: {} },
+          ]),
+        getProjectTagDefinitions: vi.fn().mockResolvedValue([]),
+        getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map([[keyedId, 'ada-key']])),
+        getProjectLinkedPermissionsForExport: vi.fn().mockResolvedValue([]),
+        getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
+        getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
+        getGroupsByIds: vi.fn().mockResolvedValue([]),
+        getGroupPermissionIdsByGroupIds: vi.fn().mockResolvedValue([]),
+        getGroupTagsByGroupIds: vi.fn().mockResolvedValue([]),
+      },
+    });
+
+    const out = await handler.export({ projectId, scope });
+
+    expect(out[0]).toMatchObject({ userKey: 'ada-key', exportUserId: keyedId });
+    expect(out[0].userId).toBeUndefined();
+    expect(out[1]).toMatchObject({ userId: plainId, exportUserId: plainId });
+    expect(out[1].userKey).toBeUndefined();
   });
 });

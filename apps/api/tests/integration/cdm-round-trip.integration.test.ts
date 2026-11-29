@@ -42,6 +42,7 @@ import {
   validateSyncInput,
 } from '@/lib/cdm/cdm-document.schemas';
 import { ProjectUserApiKeyCdmEntity } from '@/lib/cdm/entities/project-user-api-key.cdm-entity';
+import { UserProvisionCdmEntity } from '@/lib/cdm/entities/user-provision.cdm-entity';
 
 const projectAId = 'aaaa0000-0000-4000-8000-000000000001';
 const projectBId = 'bbbb0000-0000-4000-8000-000000000002';
@@ -160,6 +161,7 @@ function buildExportRepoForProjectA() {
     getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
     getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
     getUserTagsByUserIds: vi.fn().mockResolvedValue([{ ownerId: userId, tagId: A.tagId }]),
+    getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
     getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
   };
 }
@@ -194,7 +196,17 @@ function buildHandlers(exportRepo: ReturnType<typeof buildExportRepoForProjectA>
     {} as never,
     {} as never
   );
-  return { resource, permission, tag, roleTemplate, userAssignment };
+  // The real provisioned-user export, so the assembler sees what a live project gives it.
+  const userProvision = new UserProvisionCdmEntity(
+    exportRepo as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never
+  );
+  return { resource, permission, tag, roleTemplate, userAssignment, userProvision };
 }
 
 async function exportProjectA(
@@ -202,20 +214,22 @@ async function exportProjectA(
   apiKeyEntity?: ProjectUserApiKeyCdmEntity
 ): Promise<CdmDocumentInput> {
   const ctx: CdmExportContext = { projectId: projectAId, scope: scopeA };
-  const [resources, permissions, tags, roleTemplates, userAssignments] = await Promise.all([
-    handlers.resource.export(ctx),
-    handlers.permission.export(ctx),
-    handlers.tag.export(ctx),
-    handlers.roleTemplate.export(ctx),
-    handlers.userAssignment.export(ctx),
-  ]);
+  const [resources, permissions, tags, roleTemplates, userAssignments, provisionedUsers] =
+    await Promise.all([
+      handlers.resource.export(ctx),
+      handlers.permission.export(ctx),
+      handlers.tag.export(ctx),
+      handlers.roleTemplate.export(ctx),
+      handlers.userAssignment.export(ctx),
+      handlers.userProvision.export(ctx),
+    ]);
   const projectUserApiKeys = apiKeyEntity ? await apiKeyEntity.export(ctx) : [];
 
   const assembled = assembleExportedSyncProjectInput({
     roleTemplates,
     userAssignments,
     projectUserApiKeys,
-    provisionedUsers: [],
+    provisionedUsers,
     resourcesSlice: resources ?? [],
     permissionsSlice: permissions ?? [],
     tagsSlice: tags ?? [],
@@ -660,6 +674,41 @@ describe('CDM round-trip integration', () => {
     expect([...linkedGroupIds].sort()).toEqual([B.groupId, B.directGroupId].sort());
   });
 
+  it('a CDM-created user exports once, under its importer key: no bare duplicate, and it re-imports', async () => {
+    const strayId = 'a0000000-0000-4000-8000-0000000000f9';
+    const marker = (key: string) => ({
+      [CDM_IMPORT_METADATA_KEY]: { projectId: projectAId, kind: 'user', externalKey: key },
+    });
+    const base = buildExportRepoForProjectA();
+    const exportRepo = {
+      ...base,
+      // Assigned user: created by an import (global marker) under `ada-key`.
+      getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map([[userId, 'ada-key']])),
+      getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([
+        { userId, name: 'Ada Example', metadata: marker('ada-key'), membershipMetadata: {} },
+        // Provisioned but never assigned: legitimately a bare entry, still under its own key.
+        {
+          userId: strayId,
+          name: 'Bare Example',
+          metadata: marker('bare-key'),
+          membershipMetadata: {},
+        },
+      ]),
+    };
+
+    const exported = await exportProjectA(buildHandlers(exportRepo));
+
+    expect(exported.users.map((u) => u.key)).toEqual([
+      { value: 'ada-key', findBy: 'key' },
+      { value: 'bare-key', findBy: 'key' },
+    ]);
+    expect(exported.users[0]?.roles).toHaveLength(1);
+    expect(JSON.stringify(exported)).not.toMatch(/cdm-user-/);
+
+    const parsed = parseCdmDocument(JSON.parse(JSON.stringify(exported)));
+    expect(() => validateSyncInput(parsed, { redactUserKeys: true })).not.toThrow();
+  });
+
   it('user API keys export without secrets, and the export imports again: kept where the key exists, skipped elsewhere', async () => {
     const importedKeyId = 'a0000000-0000-4000-8000-0000000000f1';
     const nativeKeyId = 'a0000000-0000-4000-8000-0000000000f2';
@@ -812,6 +861,7 @@ describe('CDM round-trip integration', () => {
       getProjectUserDirectPermissions: vi.fn().mockResolvedValue([]),
       getProjectUserDirectGroups: vi.fn().mockResolvedValue([]),
       getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
+      getProjectUserImporterKeys: vi.fn().mockResolvedValue(new Map()),
       getProjectCdmProvisionedUsers: vi.fn().mockResolvedValue([]),
     };
     const handlers = buildHandlers(exportRepo as never);
