@@ -20,6 +20,10 @@ export interface ChipPopoverProps {
   contentClassName?: string;
   /** What the popover shows. */
   children: ReactNode;
+  /** A tooltip for the chip, e.g. the full meaning of a short label. */
+  title?: string;
+  /** The plain chip's look; a lighter outline sets "nothing here" apart from a chip that opens. */
+  plainVariant?: 'secondary' | 'outline';
 }
 
 /**
@@ -33,6 +37,8 @@ export function ChipPopover({
   onOpen,
   contentClassName,
   children,
+  title,
+  plainVariant = 'secondary',
 }: ChipPopoverProps) {
   const [open, setOpen] = useState(false);
   const openTimer = useRef<number | null>(null);
@@ -61,7 +67,15 @@ export function ChipPopover({
   };
 
   if (!hasContent) {
-    return <Badge variant="secondary">{label}</Badge>;
+    return (
+      <Badge
+        variant={plainVariant}
+        title={title}
+        className={plainVariant === 'outline' ? 'text-muted-foreground' : undefined}
+      >
+        {label}
+      </Badge>
+    );
   }
 
   return (
@@ -83,6 +97,7 @@ export function ChipPopover({
           onMouseLeave={hideSoon}
           onFocus={show}
           aria-haspopup="dialog"
+          title={title}
         >
           <Badge variant="secondary" className="cursor-pointer">
             {label}
