@@ -1,5 +1,14 @@
 # @grantjs/client
 
+## 1.35.0
+
+### Patch Changes
+
+- Updated dependencies [3a4e4ba]
+- Updated dependencies [71a6106]
+- Updated dependencies [823153a]
+  - @grantjs/schema@1.35.0
+
 ## 1.34.0
 
 ### Patch Changes

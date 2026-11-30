@@ -1,5 +1,31 @@
 # grant-api
 
+## 1.35.0
+
+### Minor Changes
+
+- 823153a: The relationship lists a detail page pages through take the matching list's search and sort: `Group.users`, `Group.roles`, `Role.users`, `Permission.users` and `Permission.groups` accept optional `search: String` and `sort` (`UserSortInput`, `RoleSortInput`, `GroupSortInput`), passed to the users, roles and groups lists, so they search and sort exactly as those lists do (a user search matches the project's display name and email). Without `sort` they stay sorted by name. `Group.userCount`, `Group.roleCount`, `Role.userCount`, `Permission.userCount` and `Permission.groupCount` accept an optional `search`, so a searched list knows its total. A searched count tells who matches, so it is checked like its list (`User:Query`, `Role:Query`, `Group:Query`); without `search` a count resolves as before. Both arguments are additive; existing queries are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [3a4e4ba]
+- Updated dependencies [71a6106]
+- Updated dependencies [823153a]
+  - @grantjs/schema@1.35.0
+  - @grantjs/core@1.0.0
+  - @grantjs/jobs@1.0.0
+  - @grantjs/analytics@1.0.0
+  - @grantjs/cache@1.0.0
+  - @grantjs/constants@1.0.0
+  - @grantjs/database@1.0.0
+  - @grantjs/email@1.0.0
+  - @grantjs/errors@1.0.0
+  - @grantjs/logger@1.0.0
+  - @grantjs/secrets@1.0.0
+  - @grantjs/storage@1.0.0
+  - @grantjs/telemetry@1.0.0
+  - @grantjs/webhooks@1.0.0
+
 ## 1.34.0
 
 ### Minor Changes
