@@ -4,14 +4,7 @@
  * the link lands on the card instead of the top of the page. The anchor is the relation's own
  * name, whatever the card is titled (a group's Users chip lands on its Members card at `#users`).
  */
-export const RELATION_ANCHORS = [
-  'users',
-  'roles',
-  'groups',
-  'permissions',
-  'tags',
-  'api-keys',
-] as const;
+const RELATION_ANCHORS = ['users', 'roles', 'groups', 'permissions', 'tags', 'api-keys'] as const;
 
 export type RelationAnchor = (typeof RELATION_ANCHORS)[number];
 
