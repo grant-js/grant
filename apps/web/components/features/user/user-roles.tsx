@@ -259,7 +259,7 @@ export function UserRoles({ user }: UserRolesProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="roles" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -267,6 +267,7 @@ export function UserRoles({ user }: UserRolesProps) {
 
   return (
     <FeatureModuleCard
+      anchor="roles"
       title={t('title')}
       description={t('description')}
       titleAdornment={

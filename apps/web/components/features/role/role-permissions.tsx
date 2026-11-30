@@ -329,7 +329,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="permissions" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -337,6 +337,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
 
   return (
     <FeatureModuleCard
+      anchor="permissions"
       title={t('title')}
       description={t('description')}
       titleAdornment={

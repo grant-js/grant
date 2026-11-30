@@ -240,7 +240,7 @@ export function UserTags({ user }: UserTagsProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="tags" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -248,6 +248,7 @@ export function UserTags({ user }: UserTagsProps) {
 
   return (
     <FeatureModuleCard
+      anchor="tags"
       title={t('title')}
       description={t('description')}
       collapsible

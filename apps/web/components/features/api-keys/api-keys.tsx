@@ -43,6 +43,7 @@ export function ApiKeys({ scope: scopeProp }: ApiKeysProps) {
 
   return (
     <FeatureModuleCard
+      anchor="api-keys"
       title={t('title')}
       description={t('description')}
       collapsible

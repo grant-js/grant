@@ -112,6 +112,23 @@ The permission page lists the permission's **Groups** and **Users**, the group p
 
 ![The Roles card on a group's page](./relationship-cards-group-roles.jpg)
 
+### Linking to a relationship card
+
+A count chip's preview lists the first ten; with more, **View all** opens the entity's page at the card for that relation, not at the top. Every relationship card on the user, role, group and permission pages has an anchor named after its relation, so a link or a pasted URL can point at it:
+
+| Anchor         | Card                                            |
+| -------------- | ----------------------------------------------- |
+| `#users`       | the Users card (on a group's page, **Members**) |
+| `#roles`       | the Roles card                                  |
+| `#groups`      | the Groups card                                 |
+| `#permissions` | the Permissions card                            |
+| `#tags`        | the Tags card                                   |
+| `#api-keys`    | the API keys card on a user's page              |
+
+The page scrolls the card to just below the sticky header once it has rendered, and opens it if it was collapsed. Back, forward and a change of the hash do the same.
+
+![A group's Members card, reached from the Users chip's View all](./relationship-anchor-group-members.jpg)
+
 ### Users in relationship lists
 
 Names are not unique, so wherever a relationship lists users (a Users chip's preview, a Users or Members card) each user shows as their name with their email muted beside it. The email is the address of the user's Email sign-in method; a user without one shows the name alone. Emails come with the same field as the names, so a viewer who may not list users sees neither.

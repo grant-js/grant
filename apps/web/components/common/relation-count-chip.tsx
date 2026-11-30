@@ -9,6 +9,7 @@ import { type RelationPreviewTarget, useRelationPreview } from '@/hooks/common';
 import { Link } from '@/i18n/navigation';
 import { type EntitySegment, getEntityDetailUrl } from '@/lib/entity-detail-url';
 import { comparePermissionLabels } from '@/lib/permission-label';
+import { relationAnchorHref } from '@/lib/relation-anchor';
 import { translateNameKey } from '@/lib/translate-or-raw';
 
 import { ChipPopover } from './chip-popover';
@@ -32,6 +33,14 @@ const RELATION_SEGMENT: Partial<Record<RelationPreviewTarget['relation'], Entity
   permissions: 'permissions',
   users: 'users',
 };
+
+/** "View all" lands on the detail page's card for the relation, not at the top of the page. */
+function withAnchor(
+  href: string | null,
+  relation: RelationPreviewTarget['relation']
+): string | null {
+  return href ? relationAnchorHref(href, relation) : null;
+}
 
 interface PreviewItem {
   id: string;
@@ -198,7 +207,7 @@ export function RelationCountChip({
   const relationSegment = RELATION_SEGMENT[relation];
   const viewAllHref =
     Math.max(count, preview.items?.length ?? 0) > RELATION_PREVIEW_LIMIT
-      ? detailUrl(ENTITY_SEGMENT[entity], entityId)
+      ? withAnchor(detailUrl(ENTITY_SEGMENT[entity], entityId), relation)
       : null;
 
   return (
