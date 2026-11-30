@@ -85,7 +85,8 @@ Users, roles, groups and permissions report how many of each related entity they
 
 The lists behind the counts are `Permission.groups`, `Permission.users`, `Group.users`, `Group.roles`, `Role.users`, `User.groups` and `User.permissions`, each taking `page` and `limit` and sorted by name.
 
-- **Authorization:** each is checked like the list it comes from: `users` needs `User:Query`, `groups` needs `Group:Query`, `roles` needs `Role:Query` and `permissions` needs `Permission:Query`. Without that permission the field is an authorization error, while the count still resolves.
+- **Search and sort:** `Permission.groups`, `Permission.users`, `Group.users`, `Group.roles` and `Role.users`, the lists the detail pages' cards page through, also take the matching list's `search` and `sort` (`UserSortInput`, `GroupSortInput`, `RoleSortInput`), with the same meaning as on the `users`, `groups` and `roles` queries: a user search matches the project's display name and email. Their counts take `search` too, so a searched list knows its total: `Group.users(search: "ada")` pages through `Group.userCount(search: "ada")` users.
+- **Authorization:** each is checked like the list it comes from: `users` needs `User:Query`, `groups` needs `Group:Query`, `roles` needs `Role:Query` and `permissions` needs `Permission:Query`. Without that permission the field is an authorization error, while the count still resolves. A count with `search` tells who matches, so it is checked like its list; without `search` it resolves as before.
 - **In the web app:** the counts are chips that list the first ten on hover, focus or tap. A viewer who may not list users sees the count and _Not available_.
 
 ![The permission list's Groups and Users chips, with a permission's users open](./relationship-counts-permissions.jpg)

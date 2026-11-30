@@ -5,17 +5,21 @@ type Role implements Auditable {
   metadata: JSON!
   groups: [Group!]
   """
-  Users the role is assigned to directly in the request's scope, sorted by name. `page` and
-  `limit` page them as in the users list (by default the lists' page size). Requires
-  `User:Query`, the users list's own permission; without it the field is an authorization error.
+  Users the role is assigned to directly in the request's scope, sorted by name unless `sort`
+  says otherwise. `page`, `limit`, `search` and `sort` work as in the users list (by default
+  the lists' page size). Requires `User:Query`, the users list's own permission; without it
+  the field is an authorization error.
   """
-  users(page: Int, limit: Int): [User!]
+  users(page: Int, limit: Int, search: String, sort: UserSortInput): [User!]
   rolePermissions: [RolePermission!]
   tags: [Tag!]
   primaryTag: Tag
   groupCount: Int!
-  "Users the role is assigned to directly in the request's scope."
-  userCount: Int!
+  """
+  Users the role is assigned to directly in the request's scope. With `search`, only those the
+  users list's search matches; a searched count requires `User:Query`, like the `users` field.
+  """
+  userCount(search: String): Int!
   permissionCount: Int!
   tagCount: Int!
   createdAt: Date!

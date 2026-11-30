@@ -979,36 +979,56 @@ export type Group = Auditable & {
   permissionCount: Scalars['Int']['output'];
   permissions?: Maybe<Array<Permission>>;
   primaryTag?: Maybe<Tag>;
-  /** Roles of the request's scope that include the group. */
+  /**
+   * Roles of the request's scope that include the group. With `search`, only those the roles
+   * list's search matches; a searched count requires `Role:Query`, like the `roles` field.
+   */
   roleCount: Scalars['Int']['output'];
   /**
-   * Roles of the request's scope that include the group, sorted by name. `page` and `limit` page
-   * them as in the roles list (by default the lists' page size). Requires `Role:Query`, the roles
-   * list's own permission; without it the field is an authorization error.
+   * Roles of the request's scope that include the group, sorted by name unless `sort` says
+   * otherwise. `page`, `limit`, `search` and `sort` work as in the roles list (by default the
+   * lists' page size). Requires `Role:Query`, the roles list's own permission; without it the
+   * field is an authorization error.
    */
   roles?: Maybe<Array<Role>>;
   tagCount: Scalars['Int']['output'];
   tags?: Maybe<Array<Tag>>;
   updatedAt: Scalars['Date']['output'];
-  /** Users the group is assigned to directly in the request's scope, not through a role. */
+  /**
+   * Users the group is assigned to directly in the request's scope, not through a role. With
+   * `search`, only those the users list's search matches; a searched count requires
+   * `User:Query`, like the `users` field.
+   */
   userCount: Scalars['Int']['output'];
   /**
    * Users the group is assigned to directly in the request's scope, not through a role, sorted
-   * by name. `page` and `limit` page them as in the users list (by default the lists' page
-   * size). Requires `User:Query`, the users list's own permission; without it the field is an
-   * authorization error.
+   * by name unless `sort` says otherwise. `page`, `limit`, `search` and `sort` work as in the
+   * users list (by default the lists' page size). Requires `User:Query`, the users list's own
+   * permission; without it the field is an authorization error.
    */
   users?: Maybe<Array<User>>;
+};
+
+export type GroupRoleCountArgs = {
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type GroupRolesArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sort?: InputMaybe<RoleSortInput>;
+};
+
+export type GroupUserCountArgs = {
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type GroupUsersArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sort?: InputMaybe<UserSortInput>;
 };
 
 export type GroupCdmInput = {
@@ -2302,12 +2322,16 @@ export type Permission = Auditable & {
   createdAt: Scalars['Date']['output'];
   deletedAt?: Maybe<Scalars['Date']['output']>;
   description?: Maybe<Scalars['String']['output']>;
-  /** Groups of the request's scope that hold the permission. */
+  /**
+   * Groups of the request's scope that hold the permission. With `search`, only those the groups
+   * list's search matches; a searched count requires `Group:Query`, like the `groups` field.
+   */
   groupCount: Scalars['Int']['output'];
   /**
-   * Groups of the request's scope that hold the permission, sorted by name. `page` and `limit`
-   * page them as in the groups list (by default the lists' page size). Requires `Group:Query`,
-   * the groups list's own permission; without it the field is an authorization error.
+   * Groups of the request's scope that hold the permission, sorted by name unless `sort` says
+   * otherwise. `page`, `limit`, `search` and `sort` work as in the groups list (by default the
+   * lists' page size). Requires `Group:Query`, the groups list's own permission; without it the
+   * field is an authorization error.
    */
   groups?: Maybe<Array<Group>>;
   id: Scalars['ID']['output'];
@@ -2319,25 +2343,41 @@ export type Permission = Auditable & {
   tagCount: Scalars['Int']['output'];
   tags?: Maybe<Array<Tag>>;
   updatedAt: Scalars['Date']['output'];
-  /** Users holding the permission directly in the request's scope, not through a group or role. */
+  /**
+   * Users holding the permission directly in the request's scope, not through a group or role.
+   * With `search`, only those the users list's search matches; a searched count requires
+   * `User:Query`, like the `users` field.
+   */
   userCount: Scalars['Int']['output'];
   /**
    * Users holding the permission directly in the request's scope, not through a group or role,
-   * sorted by name. `page` and `limit` page them as in the users list (by default the lists'
-   * page size). Requires `User:Query`, the users list's own permission; without it the field is
-   * an authorization error.
+   * sorted by name unless `sort` says otherwise. `page`, `limit`, `search` and `sort` work as in
+   * the users list (by default the lists' page size). Requires `User:Query`, the users list's
+   * own permission; without it the field is an authorization error.
    */
   users?: Maybe<Array<User>>;
+};
+
+export type PermissionGroupCountArgs = {
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type PermissionGroupsArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sort?: InputMaybe<GroupSortInput>;
+};
+
+export type PermissionUserCountArgs = {
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type PermissionUsersArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sort?: InputMaybe<UserSortInput>;
 };
 
 /** Custom permission for this project; `resource` is an opaque key in the same document. */
@@ -3694,19 +3734,29 @@ export type Role = Auditable & {
   tagCount: Scalars['Int']['output'];
   tags?: Maybe<Array<Tag>>;
   updatedAt: Scalars['Date']['output'];
-  /** Users the role is assigned to directly in the request's scope. */
+  /**
+   * Users the role is assigned to directly in the request's scope. With `search`, only those the
+   * users list's search matches; a searched count requires `User:Query`, like the `users` field.
+   */
   userCount: Scalars['Int']['output'];
   /**
-   * Users the role is assigned to directly in the request's scope, sorted by name. `page` and
-   * `limit` page them as in the users list (by default the lists' page size). Requires
-   * `User:Query`, the users list's own permission; without it the field is an authorization error.
+   * Users the role is assigned to directly in the request's scope, sorted by name unless `sort`
+   * says otherwise. `page`, `limit`, `search` and `sort` work as in the users list (by default
+   * the lists' page size). Requires `User:Query`, the users list's own permission; without it
+   * the field is an authorization error.
    */
   users?: Maybe<Array<User>>;
+};
+
+export type RoleUserCountArgs = {
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type RoleUsersArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sort?: InputMaybe<UserSortInput>;
 };
 
 export type RoleCdmInput = {
