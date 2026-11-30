@@ -3,9 +3,12 @@
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { GroupSortInput, UserSortInput } from '@grantjs/schema';
 import { Group as GroupIcon, Users } from 'lucide-react';
 
 import { RelationListCard } from '@/components/common';
+import { GroupSorter } from '@/components/features/groups/group-sorter';
+import { UserSorter } from '@/components/features/users/user-sorter';
 import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { useScopeFromParams } from '@/hooks/common';
 import { usePermissions } from '@/hooks/permissions';
@@ -66,6 +69,9 @@ export function PermissionDetailViewer() {
         entityId={permission.id}
         messages="permission.groups"
         icon={<GroupIcon />}
+        sorter={(sort, onSortChange) => (
+          <GroupSorter sort={sort as GroupSortInput} onSortChange={onSortChange} iconOnly />
+        )}
       />
       <RelationListCard
         entity="permission"
@@ -73,6 +79,9 @@ export function PermissionDetailViewer() {
         entityId={permission.id}
         messages="permission.users"
         icon={<Users />}
+        sorter={(sort, onSortChange) => (
+          <UserSorter sort={sort as UserSortInput} onSortChange={onSortChange} iconOnly />
+        )}
       />
     </FeatureDetailLayout>
   );

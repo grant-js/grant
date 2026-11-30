@@ -6,6 +6,8 @@ query GetRoleRelationsPreview(
   $withUsers: Boolean! = false
   $page: Int = 1
   $limit: Int = 10
+  $search: String
+  $usersSort: UserSortInput
 ) {
   roles(scope: $scope, ids: [$id], limit: 1) {
     roles {
@@ -19,7 +21,8 @@ query GetRoleRelationsPreview(
         name
         color
       }
-      users(page: $page, limit: $limit) @include(if: $withUsers) {
+      users(page: $page, limit: $limit, search: $search, sort: $usersSort)
+        @include(if: $withUsers) {
         id
         name
         authenticationMethods {
@@ -27,7 +30,7 @@ query GetRoleRelationsPreview(
           providerId
         }
       }
-      userCount @include(if: $withUsers)
+      userCount(search: $search) @include(if: $withUsers)
     }
   }
 }

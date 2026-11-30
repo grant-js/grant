@@ -30,6 +30,7 @@ import {
   toolbarGrow,
   withCheckboxSavingState,
 } from '@/components/common';
+import { TagSorter } from '@/components/features/tags/tag-sorter';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
@@ -60,6 +61,7 @@ export function PermissionTags({ permission }: PermissionTagsProps) {
   const limit = usePermissionStore((state) => state.tagsLimit);
   const search = usePermissionStore((state) => state.tagsSearch);
   const sort = usePermissionStore((state) => state.tagsSort);
+  const setSort = usePermissionStore((state) => state.setTagsSort);
   const tagsAttachmentFilter = usePermissionStore((state) => state.tagsAttachmentFilter);
   const updatingTagId = usePermissionStore((state) => state.updatingTagId);
   const optimisticCheckedTagIds = usePermissionStore((state) => state.optimisticCheckedTagIds);
@@ -264,6 +266,7 @@ export function PermissionTags({ permission }: PermissionTagsProps) {
             toolbarGrow(
               <PermissionTagSearch key="search" search={search} onSearchChange={setSearch} grow />
             ),
+            <TagSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

@@ -6,6 +6,9 @@ query GetPermissionRelationsPreview(
   $withUsers: Boolean! = false
   $page: Int = 1
   $limit: Int = 10
+  $search: String
+  $usersSort: UserSortInput
+  $groupsSort: GroupSortInput
 ) {
   permissions(scope: $scope, ids: [$id], limit: 1) {
     permissions {
@@ -15,12 +18,15 @@ query GetPermissionRelationsPreview(
         name
         color
       }
-      groups(page: $page, limit: $limit) @include(if: $withGroups) {
+      groups(page: $page, limit: $limit, search: $search, sort: $groupsSort)
+        @include(if: $withGroups) {
         id
         name
+        description
       }
-      groupCount @include(if: $withGroups)
-      users(page: $page, limit: $limit) @include(if: $withUsers) {
+      groupCount(search: $search) @include(if: $withGroups)
+      users(page: $page, limit: $limit, search: $search, sort: $usersSort)
+        @include(if: $withUsers) {
         id
         name
         authenticationMethods {
@@ -28,7 +34,7 @@ query GetPermissionRelationsPreview(
           providerId
         }
       }
-      userCount @include(if: $withUsers)
+      userCount(search: $search) @include(if: $withUsers)
     }
   }
 }

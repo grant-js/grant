@@ -30,6 +30,7 @@ import {
   toolbarGrow,
   withCheckboxSavingState,
 } from '@/components/common';
+import { TagSorter } from '@/components/features/tags/tag-sorter';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
@@ -60,6 +61,7 @@ export function GroupTags({ group }: GroupTagsProps) {
   const limit = useGroupStore((state) => state.tagsLimit);
   const search = useGroupStore((state) => state.tagsSearch);
   const sort = useGroupStore((state) => state.tagsSort);
+  const setSort = useGroupStore((state) => state.setTagsSort);
   const tagsAttachmentFilter = useGroupStore((state) => state.tagsAttachmentFilter);
   const updatingTagId = useGroupStore((state) => state.updatingTagId);
   const optimisticCheckedTagIds = useGroupStore((state) => state.optimisticCheckedTagIds);
@@ -265,6 +267,7 @@ export function GroupTags({ group }: GroupTagsProps) {
             toolbarGrow(
               <GroupTagSearch key="search" search={search} onSearchChange={setSearch} grow />
             ),
+            <TagSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

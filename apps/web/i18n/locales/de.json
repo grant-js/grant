@@ -1358,7 +1358,6 @@
       "descriptionInfo": "Über Gruppen oder Rollen geerbte Berechtigungen sind aktiviert, aber deaktiviert. Aktualisieren Sie Gruppen- oder Rollenzuweisungen, um geerbte Berechtigungen zu ändern.",
       "table": {
         "name": "Name",
-        "permission": "Berechtigung",
         "resource": "Ressource",
         "action": "Aktion",
         "condition": "Bedingung",
@@ -1443,7 +1442,6 @@
       "error": "Fehler beim Laden der Berechtigungen",
       "table": {
         "name": "Name",
-        "permission": "Berechtigung",
         "resource": "Ressource",
         "action": "Aktion",
         "condition": "Bedingung",
@@ -4743,7 +4741,6 @@
       },
       "table": {
         "name": "Name",
-        "permission": "Berechtigung",
         "resource": "Ressource",
         "action": "Aktion",
         "condition": "Bedingung",

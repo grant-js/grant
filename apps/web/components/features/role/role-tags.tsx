@@ -30,6 +30,7 @@ import {
   toolbarGrow,
   withCheckboxSavingState,
 } from '@/components/common';
+import { TagSorter } from '@/components/features/tags/tag-sorter';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
@@ -60,6 +61,7 @@ export function RoleTags({ role }: RoleTagsProps) {
   const limit = useRoleStore((state) => state.tagsLimit);
   const search = useRoleStore((state) => state.tagsSearch);
   const sort = useRoleStore((state) => state.tagsSort);
+  const setSort = useRoleStore((state) => state.setTagsSort);
   const tagsAttachmentFilter = useRoleStore((state) => state.tagsAttachmentFilter);
   const updatingTagId = useRoleStore((state) => state.updatingTagId);
   const optimisticCheckedTagIds = useRoleStore((state) => state.optimisticCheckedTagIds);
@@ -262,6 +264,7 @@ export function RoleTags({ role }: RoleTagsProps) {
             toolbarGrow(
               <RoleTagSearch key="search" search={search} onSearchChange={setSearch} grow />
             ),
+            <TagSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

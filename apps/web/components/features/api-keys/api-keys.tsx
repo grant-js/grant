@@ -47,7 +47,7 @@ export function ApiKeys({ scope: scopeProp }: ApiKeysProps) {
       title={t('title')}
       description={t('description')}
       collapsible
-      toolbar={<ApiKeyToolbar showViewSwitcher={false} showSorter={false} />}
+      toolbar={<ApiKeyToolbar showViewSwitcher={false} />}
       footer={totalPages > 1 ? <ApiKeyPagination /> : undefined}
     >
       <ApiKeyViewer scope={scope} forcedView="table" embedded />

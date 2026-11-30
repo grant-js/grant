@@ -27,7 +27,6 @@ import {
   FeatureModuleCard,
   FieldInfoPopover,
   Pagination,
-  PermissionLabel,
   RefreshButton,
   ScrollBadges,
   type TableSkeletonColumnConfig,
@@ -35,6 +34,9 @@ import {
   toolbarGrow,
   withCheckboxSavingState,
 } from '@/components/common';
+import { PermissionConditionChip } from '@/components/features/permissions/permission-condition-chip';
+import { PermissionSorter } from '@/components/features/permissions/permission-sorter';
+import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
@@ -46,7 +48,7 @@ import {
   collectRoleAttachedPermissionIds,
   resolveDetailQueryIds,
 } from '@/lib/detail-attachment-filter';
-import { permissionLabelParts, permissionLabelText } from '@/lib/permission-label';
+import { permissionLabelText } from '@/lib/permission-label';
 import {
   buildRolePermissionInheritanceMap,
   computeRolePermissionRowState,
@@ -75,6 +77,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
   const limit = useRoleStore((state) => state.permissionsLimit);
   const search = useRoleStore((state) => state.permissionsSearch);
   const sort = useRoleStore((state) => state.permissionsSort);
+  const setSort = useRoleStore((state) => state.setPermissionsSort);
   const permissionsAttachmentFilter = useRoleStore((state) => state.permissionsAttachmentFilter);
   const updatingPermissionId = useRoleStore((state) => state.updatingPermissionId);
   const optimisticDirectPermissionIds = useRoleStore(
@@ -249,7 +252,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
         return (
           <DetailTableIconCell>
             <Avatar
-              initial={permissionLabelParts(permission).primary.charAt(0)}
+              initial={permission.name.charAt(0)}
               size="sm"
               icon={<Key className="h-3 w-3 text-muted-foreground" />}
               className={
@@ -264,12 +267,52 @@ export function RolePermissions({ role }: RolePermissionsProps) {
     },
     {
       key: 'name',
-      header: t('table.permission'),
-      width: '320px',
+      header: t('table.name'),
+      width: '240px',
       ...DETAIL_TEXT_COLUMN,
       className: DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) => (
-        <PermissionLabel permission={permission} className="text-sm font-medium" />
+        <span className="block truncate text-sm font-medium" title={permission.name}>
+          {permission.name}
+        </span>
+      ),
+    },
+    {
+      key: 'resource',
+      header: t('table.resource'),
+      width: '160px',
+      defaultHidden: false,
+      ...DETAIL_TEXT_COLUMN,
+      className: DETAIL_CONTENT_COLUMN_CLASS,
+      render: (permission: Permission) =>
+        permission.resource ? (
+          <Badge variant="outline">{permission.resource.name}</Badge>
+        ) : (
+          <span className="text-sm text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: 'action',
+      header: t('table.action'),
+      width: '200px',
+      defaultHidden: false,
+      ...DETAIL_TEXT_COLUMN,
+      className: DETAIL_CONTENT_COLUMN_CLASS,
+      render: (permission: Permission) => (
+        <span className="rounded bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
+          {permission.action}
+        </span>
+      ),
+    },
+    {
+      key: 'condition',
+      header: t('table.condition'),
+      width: '140px',
+      defaultHidden: false,
+      ...DETAIL_TEXT_COLUMN,
+      className: DETAIL_CONTENT_COLUMN_CLASS,
+      render: (permission: Permission) => (
+        <PermissionConditionChip condition={permission.condition} />
       ),
     },
     {
@@ -318,6 +361,9 @@ export function RolePermissions({ role }: RolePermissionsProps) {
       DETAIL_CHECKBOX_SKELETON,
       DETAIL_ICON_SKELETON,
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
+      { key: 'resource', type: 'text', ...DETAIL_TEXT_COLUMN },
+      { key: 'action', type: 'text', ...DETAIL_TEXT_COLUMN },
+      { key: 'condition', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'source', type: 'text', ...DETAIL_TEXT_COLUMN },
       DETAIL_ENTITY_LINK_SKELETON,
@@ -367,6 +413,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
             toolbarGrow(
               <GroupPermissionSearch key="search" search={search} onSearchChange={setSearch} grow />
             ),
+            <PermissionSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

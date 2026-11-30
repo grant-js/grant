@@ -7,6 +7,7 @@ import {
   GetPermissionRelationsPreviewDocument,
   GetRoleRelationsPreviewDocument,
   GetUserRelationsPreviewDocument,
+  SortOrder,
 } from '@grantjs/schema';
 
 import { useScopeFromParams } from './use-scope-from-params';
@@ -29,6 +30,8 @@ interface RelationPreviewItem {
   action?: string | null;
   resource?: { id: string; name: string } | null;
   condition?: unknown;
+  /** Groups and roles on a detail page's card. */
+  description?: string | null;
 }
 
 type Row = Partial<
@@ -111,24 +114,48 @@ export type RelationPageTarget =
 
 const COUNT_FIELD = { groups: 'groupCount', users: 'userCount', roles: 'roleCount' } as const;
 
+/** The documents' sort variable for each relationship (`$usersSort`, `$rolesSort`, `$groupsSort`). */
+const SORT_VARIABLE = { groups: 'groupsSort', users: 'usersSort', roles: 'rolesSort' } as const;
+
+/** A relationship card's sort: the matching list's sortable field and an order. */
+export interface RelationPageSort {
+  field: string;
+  order: SortOrder;
+}
+
 /**
  * One page of an entity's relationship for its detail page, from the same documents as the
- * count chips' previews; `totalCount` is the relationship's count. Like the preview it stays out
- * of the normalized cache, so it is fetched again when the page is opened.
+ * count chips' previews. `search` and `sort` are the matching list's, run in the API, and
+ * `totalCount` is the count of what the search matches, so paging follows the search. Like the
+ * preview it stays out of the normalized cache, so it is fetched again when the page is opened.
  */
 export function useRelationPage(
   target: RelationPageTarget,
   entityId: string,
-  { page, limit }: { page: number; limit: number }
+  {
+    page,
+    limit,
+    search,
+    sort,
+  }: { page: number; limit: number; search?: string; sort?: RelationPageSort }
 ) {
   const scope = useScopeFromParams();
   const { document, list } = DOCUMENTS[target.entity];
-  const { data, loading, error } = useQuery<Record<string, Record<string, Row[]>>>(
+  const { data, loading, error, refetch } = useQuery<Record<string, Record<string, Row[]>>>(
     document as never,
     {
-      variables: { scope, id: entityId, page, limit, ...flagsFor(target) },
+      variables: {
+        scope,
+        id: entityId,
+        page,
+        limit,
+        ...(search?.trim() ? { search: search.trim() } : {}),
+        ...(sort ? { [SORT_VARIABLE[target.relation]]: sort } : {}),
+        ...flagsFor(target),
+      },
       skip: !scope,
       fetchPolicy: 'no-cache',
+      notifyOnNetworkStatusChange: true,
     }
   );
 
@@ -138,5 +165,6 @@ export function useRelationPage(
     totalCount: row?.[COUNT_FIELD[target.relation]] ?? 0,
     loading,
     error: Boolean(error) || !scope,
+    refetch,
   };
 }

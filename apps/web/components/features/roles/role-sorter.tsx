@@ -4,11 +4,24 @@ import { RoleSortableField, RoleSortInput, SortOrder } from '@grantjs/schema';
 import { Sorter, type SortInput } from '@/components/common';
 import { useRolesStore } from '@/stores/roles.store';
 
-export function RoleSorter() {
+interface RoleSorterProps {
+  /**
+   * A relationship card's own sort. Without `onSortChange` the sorter drives the list page's
+   * sort, as on the list page.
+   */
+  sort?: RoleSortInput;
+  onSortChange?: (field: RoleSortableField, order: SortOrder) => void;
+  /** Icon only, for a card's toolbar. */
+  iconOnly?: boolean;
+}
+
+export function RoleSorter({ sort: cardSort, onSortChange, iconOnly }: RoleSorterProps = {}) {
   const t = useTranslations('roles');
 
-  const sort = useRolesStore((state) => state.sort);
-  const setSort = useRolesStore((state) => state.setSort);
+  const listSort = useRolesStore((state) => state.sort);
+  const setListSort = useRolesStore((state) => state.setSort);
+  const sort = onSortChange ? cardSort : listSort;
+  const setSort = onSortChange ?? setListSort;
 
   const convertSort = (gqlSort?: RoleSortInput): SortInput<RoleSortableField> | undefined => {
     if (!gqlSort) return undefined;
@@ -36,6 +49,7 @@ export function RoleSorter() {
       fields={fields}
       defaultField={RoleSortableField.Name}
       translationNamespace="roles"
+      iconOnly={iconOnly}
     />
   );
 }
