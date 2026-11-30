@@ -208,7 +208,7 @@ describe('RelationCountChip', () => {
     expect(screen.getByText('Finance').closest('a')).toBeNull();
   });
 
-  it('lists ten and links "View all" to the entity when there are more', () => {
+  it('lists ten and links "View all" to the entity’s card for the relation when there are more', () => {
     preview.called = true;
     preview.items = items(12);
     render(
@@ -219,7 +219,20 @@ describe('RelationCountChip', () => {
     fireEvent.focus(screen.getByRole('button', { name: '12 groups' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
     const viewAll = screen.getByText('common.relationPreview.viewAll 12');
-    expect(viewAll.closest('a')?.getAttribute('href')).toBe(`${BASE}/roles/role-9`);
+    expect(viewAll.closest('a')?.getAttribute('href')).toBe(`${BASE}/roles/role-9#groups`);
+  });
+
+  it('lands "View all" of a group’s users on its Members card', () => {
+    preview.called = true;
+    preview.items = Array.from({ length: 11 }, (_, i) => ({ id: `u-${i}`, name: `User ${i}` }));
+    render(
+      <RelationCountChip entity="group" relation="users" entityId="g-1" count={11}>
+        11 users
+      </RelationCountChip>
+    );
+    fireEvent.focus(screen.getByRole('button', { name: '11 users' }));
+    const viewAll = screen.getByText('common.relationPreview.viewAll 11');
+    expect(viewAll.closest('a')?.getAttribute('href')).toBe(`${BASE}/groups/g-1#users`);
   });
 
   it('says "Not available" when the fetch fails', () => {

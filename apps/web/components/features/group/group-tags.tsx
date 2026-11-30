@@ -234,7 +234,7 @@ export function GroupTags({ group }: GroupTagsProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="tags" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -242,6 +242,7 @@ export function GroupTags({ group }: GroupTagsProps) {
 
   return (
     <FeatureModuleCard
+      anchor="tags"
       title={t('title')}
       description={t('description')}
       collapsible

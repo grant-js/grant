@@ -108,6 +108,7 @@ export function RelationListCard({
       title={t('title')}
       description={t('description')}
       collapsible
+      anchor={relation}
       footer={
         !error && totalPages > 1 ? (
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />

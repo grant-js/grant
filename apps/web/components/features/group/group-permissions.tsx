@@ -249,7 +249,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="permissions" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -257,6 +257,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
 
   return (
     <FeatureModuleCard
+      anchor="permissions"
       title={t('title')}
       description={t('description')}
       collapsible

@@ -1,7 +1,7 @@
 'use client';
 
+import { type ReactNode, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 import {
   Card,
@@ -13,7 +13,12 @@ import {
 } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
+import { useRelationAnchor } from '@/hooks/common/use-relation-anchor';
+import type { RelationAnchor } from '@/lib/relation-anchor';
 import { cn } from '@/lib/utils';
+
+/** Room for the sticky header and toolbar when a card is scrolled to by its anchor. */
+const ANCHOR_SCROLL_MARGIN = 'scroll-mt-36';
 
 export interface FeatureModuleCardProps {
   title: ReactNode;
@@ -32,6 +37,11 @@ export interface FeatureModuleCardProps {
   contentClassName?: string;
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  /**
+   * The relationship this card lists, as an anchor: the card's id, so `#<anchor>` in the URL
+   * (a count chip's "View all") scrolls to it, and opens it when it is collapsed.
+   */
+  anchor?: RelationAnchor;
 }
 
 function CardTitleBlock({
@@ -108,13 +118,21 @@ export function FeatureModuleCard({
   contentClassName,
   collapsible = false,
   defaultExpanded = true,
+  anchor,
 }: FeatureModuleCardProps) {
   const bodyToolbar = toolbar ?? (collapsible ? headerActions : undefined);
   const headerToolbar = collapsible ? undefined : headerActions;
+  const [open, setOpen] = useState(defaultExpanded);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  useRelationAnchor(anchor, anchorRef, () => setOpen(true));
+  const anchorProps = anchor ? { id: anchor, ref: anchorRef } : {};
 
   if (!collapsible) {
     return (
-      <Card className={cn('w-full', className, cardClassName)}>
+      <Card
+        {...anchorProps}
+        className={cn('w-full', anchor && ANCHOR_SCROLL_MARGIN, className, cardClassName)}
+      >
         <CardHeader className={cn('flex flex-col', headerToolbar ? 'gap-4' : 'gap-0')}>
           <CardTitleBlock title={title} titleAdornment={titleAdornment} description={description} />
           {headerToolbar && <div className="flex w-full min-w-0">{headerToolbar}</div>}
@@ -133,8 +151,10 @@ export function FeatureModuleCard({
 
   return (
     <Collapsible
-      defaultOpen={defaultExpanded}
-      className={cn('group/collapsible w-full', className)}
+      {...anchorProps}
+      open={open}
+      onOpenChange={setOpen}
+      className={cn('group/collapsible w-full', anchor && ANCHOR_SCROLL_MARGIN, className)}
     >
       <Card className={cn('w-full flex flex-col gap-0 py-0', cardClassName)}>
         <div

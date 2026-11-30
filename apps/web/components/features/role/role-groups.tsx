@@ -249,7 +249,7 @@ export function RoleGroups({ role }: RoleGroupsProps) {
 
   if (error) {
     return (
-      <FeatureModuleCard title={t('title')}>
+      <FeatureModuleCard anchor="groups" title={t('title')}>
         <p className="text-sm text-destructive">{t('error')}</p>
       </FeatureModuleCard>
     );
@@ -257,6 +257,7 @@ export function RoleGroups({ role }: RoleGroupsProps) {
 
   return (
     <FeatureModuleCard
+      anchor="groups"
       title={t('title')}
       description={t('description')}
       collapsible
