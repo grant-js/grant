@@ -37,12 +37,18 @@ function setup(authorized: boolean) {
       getGroupRoleIds: vi.fn(async () => ['r-1', 'r-2']),
       countGroupUsers: vi.fn(async () => 2),
       countGroupRoles: vi.fn(async () => 2),
-      getGroups: vi.fn(async () => ({ groups: [{ id: 'g-1', name: 'Editors' }], totalCount: 1 })),
+      getGroups: vi.fn(async (_params: unknown) => ({
+        groups: [{ id: 'g-1', name: 'Editors' }],
+        totalCount: 1,
+      })),
     },
     roles: {
       getRoleUserIds: vi.fn(async () => ['u-1', 'u-2']),
       countRoleUsers: vi.fn(async () => 2),
-      getRoles: vi.fn(async () => ({ roles: [{ id: 'r-1', name: 'Editor' }], totalCount: 1 })),
+      getRoles: vi.fn(async (_params: unknown) => ({
+        roles: [{ id: 'r-1', name: 'Editor' }],
+        totalCount: 1,
+      })),
     },
     permissions: {
       getPermissionUserIds: vi.fn(async () => ['u-1', 'u-2']),
@@ -51,7 +57,10 @@ function setup(authorized: boolean) {
       countPermissionGroups: vi.fn(async () => 2),
     },
     users: {
-      getUsers: vi.fn(async () => ({ users: [{ id: 'u-1', name: 'Ada' }], totalCount: 1 })),
+      getUsers: vi.fn(async (_params: unknown) => ({
+        users: [{ id: 'u-1', name: 'Ada' }],
+        totalCount: 1,
+      })),
     },
   };
   const context = {
