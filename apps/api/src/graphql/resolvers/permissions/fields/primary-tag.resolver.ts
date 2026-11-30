@@ -3,6 +3,9 @@ import { PermissionResolvers } from '@grantjs/schema';
 import { GraphqlContext } from '@/graphql/types';
 import { resolvePrimaryTagFromPivots } from '@/lib/graphql/primary-tag-resolver.lib';
 
+import { permissionSearchedGroupCountResolver } from './groups.resolver';
+import { permissionSearchedUserCountResolver } from './users.resolver';
+
 export const permissionPrimaryTagResolver: PermissionResolvers<GraphqlContext>['primaryTag'] =
   async (parent, _args, context) => {
     if ((parent as { __scopedTagsHydrated?: boolean }).__scopedTagsHydrated) {
@@ -16,7 +19,10 @@ export const permissionPrimaryTagResolver: PermissionResolvers<GraphqlContext>['
   };
 
 export const permissionGroupCountResolver: PermissionResolvers<GraphqlContext>['groupCount'] =
-  async (parent, _args, context) => {
+  async (parent, args, context, info) => {
+    if (args.search?.trim()) {
+      return permissionSearchedGroupCountResolver(parent, args, context, info);
+    }
     if (typeof parent.groupCount === 'number') {
       return parent.groupCount;
     }
@@ -29,9 +35,13 @@ export const permissionGroupCountResolver: PermissionResolvers<GraphqlContext>['
 
 export const permissionUserCountResolver: PermissionResolvers<GraphqlContext>['userCount'] = async (
   parent,
-  _args,
-  context
+  args,
+  context,
+  info
 ) => {
+  if (args.search?.trim()) {
+    return permissionSearchedUserCountResolver(parent, args, context, info);
+  }
   if (typeof parent.userCount === 'number') {
     return parent.userCount;
   }

@@ -3,6 +3,8 @@ import { RoleResolvers } from '@grantjs/schema';
 import { GraphqlContext } from '@/graphql/types';
 import { resolvePrimaryTagFromPivots } from '@/lib/graphql/primary-tag-resolver.lib';
 
+import { roleSearchedUserCountResolver } from './users.resolver';
+
 export const rolePrimaryTagResolver: RoleResolvers<GraphqlContext>['primaryTag'] = async (
   parent,
   _args,
@@ -40,9 +42,13 @@ export const rolePermissionCountResolver: RoleResolvers<GraphqlContext>['permiss
 
 export const roleUserCountResolver: RoleResolvers<GraphqlContext>['userCount'] = async (
   parent,
-  _args,
-  context
+  args,
+  context,
+  info
 ) => {
+  if (args.search?.trim()) {
+    return roleSearchedUserCountResolver(parent, args, context, info);
+  }
   if (typeof parent.userCount === 'number') {
     return parent.userCount;
   }

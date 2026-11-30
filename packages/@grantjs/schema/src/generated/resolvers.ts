@@ -1430,7 +1430,12 @@ export type GroupResolvers<
   permissionCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   permissions?: Resolver<Types.Maybe<Array<ResolversTypes['Permission']>>, ParentType, ContextType>;
   primaryTag?: Resolver<Types.Maybe<ResolversTypes['Tag']>, ParentType, ContextType>;
-  roleCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  roleCount?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    Partial<Types.GroupRoleCountArgs>
+  >;
   roles?: Resolver<
     Types.Maybe<Array<ResolversTypes['Role']>>,
     ParentType,
@@ -1440,7 +1445,12 @@ export type GroupResolvers<
   tagCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tags?: Resolver<Types.Maybe<Array<ResolversTypes['Tag']>>, ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
-  userCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  userCount?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    Partial<Types.GroupUserCountArgs>
+  >;
   users?: Resolver<
     Types.Maybe<Array<ResolversTypes['User']>>,
     ParentType,
@@ -2629,7 +2639,12 @@ export type PermissionResolvers<
   createdAt?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
   deletedAt?: Resolver<Types.Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   description?: Resolver<Types.Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  groupCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  groupCount?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    Partial<Types.PermissionGroupCountArgs>
+  >;
   groups?: Resolver<
     Types.Maybe<Array<ResolversTypes['Group']>>,
     ParentType,
@@ -2645,7 +2660,12 @@ export type PermissionResolvers<
   tagCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tags?: Resolver<Types.Maybe<Array<ResolversTypes['Tag']>>, ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
-  userCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  userCount?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    Partial<Types.PermissionUserCountArgs>
+  >;
   users?: Resolver<
     Types.Maybe<Array<ResolversTypes['User']>>,
     ParentType,
@@ -3389,7 +3409,12 @@ export type RoleResolvers<
   tagCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tags?: Resolver<Types.Maybe<Array<ResolversTypes['Tag']>>, ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
-  userCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  userCount?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    Partial<Types.RoleUserCountArgs>
+  >;
   users?: Resolver<
     Types.Maybe<Array<ResolversTypes['User']>>,
     ParentType,
