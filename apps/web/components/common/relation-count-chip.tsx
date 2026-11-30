@@ -8,9 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { type RelationPreviewTarget, useRelationPreview } from '@/hooks/common';
 import { Link } from '@/i18n/navigation';
 import { type EntitySegment, getEntityDetailUrl } from '@/lib/entity-detail-url';
+import { comparePermissionLabels } from '@/lib/permission-label';
 import { translateNameKey } from '@/lib/translate-or-raw';
 
 import { ChipPopover } from './chip-popover';
+import { PermissionLabel } from './permission-label';
 import { UserLabel } from './user-label';
 
 /** How many related items a fetched preview lists before "View all". */
@@ -36,7 +38,14 @@ interface PreviewItem {
   name: string;
   /** Users only: their email shows next to the name. */
   authenticationMethods?: ReadonlyArray<{ provider: string; providerId: string }> | null;
+  /** Permissions only: what their label shows (see `PermissionLabel`). */
+  action?: string | null;
+  resource?: { id?: string; name: string } | null;
+  condition?: unknown;
 }
+
+/** What a preview lists, when its items need more than their name. */
+type PreviewItemKind = 'user' | 'permission';
 
 interface PreviewState {
   items: PreviewItem[] | undefined;
@@ -70,8 +79,11 @@ interface CountChipPopoverProps {
   state: PreviewState;
   /** The link of each listed item; none renders it as a chip. */
   itemHref: (item: PreviewItem) => string | null;
-  /** Whether the items are users, listed with their email. */
-  users?: boolean;
+  /**
+   * Users are listed with their email, permissions by resource and action (and sorted that
+   * way); anything else by name.
+   */
+  kind?: PreviewItemKind;
   /** How many items to list; the rest are behind "View all". Unbounded when omitted. */
   limit?: number;
   viewAllHref?: string | null;
@@ -83,7 +95,7 @@ function CountChipPopover({
   children,
   state,
   itemHref,
-  users = false,
+  kind,
   limit,
   viewAllHref,
 }: CountChipPopoverProps) {
@@ -92,13 +104,15 @@ function CountChipPopover({
   const tRoot = useTranslations();
   const { load, items, loading, error, called } = state;
 
-  const shown = limit === undefined ? (items ?? []) : (items ?? []).slice(0, limit);
+  const ordered =
+    kind === 'permission' ? [...(items ?? [])].sort(comparePermissionLabels) : (items ?? []);
+  const shown = limit === undefined ? ordered : ordered.slice(0, limit);
 
   return (
     <ChipPopover
       label={children}
       hasContent={count > 0}
-      contentClassName={users ? 'w-80' : undefined}
+      contentClassName={kind ? 'w-80' : undefined}
       onOpen={() => {
         if (!called) load?.();
       }}
@@ -117,7 +131,14 @@ function CountChipPopover({
         <ul className="max-h-72 space-y-0.5 overflow-y-auto" data-testid="relation-items">
           {shown.map((item) => {
             const href = itemHref(item);
-            const label = users ? <UserLabel user={item} /> : translateNameKey(tRoot, item.name);
+            const label =
+              kind === 'user' ? (
+                <UserLabel user={item} />
+              ) : kind === 'permission' ? (
+                <PermissionLabel permission={item} />
+              ) : (
+                translateNameKey(tRoot, item.name)
+              );
             return (
               <li key={item.id} className="truncate text-sm">
                 {href ? (
@@ -185,7 +206,7 @@ export function RelationCountChip({
       count={count}
       state={preview}
       itemHref={(item) => (relationSegment ? detailUrl(relationSegment, item.id) : null)}
-      users={relation === 'users'}
+      kind={relation === 'users' ? 'user' : relation === 'permissions' ? 'permission' : undefined}
       limit={RELATION_PREVIEW_LIMIT}
       viewAllHref={viewAllHref}
     >
@@ -201,6 +222,8 @@ export interface LoadedCountChipProps {
   count: number;
   /** The detail page each item links to; without one, items show as chips (tags). */
   linkTo?: EntitySegment;
+  /** Permissions are listed by resource and action, and sorted that way. */
+  kind?: PreviewItemKind;
   /** The chip's text, e.g. "3 tags". */
   children: ReactNode;
 }
@@ -210,13 +233,14 @@ export interface LoadedCountChipProps {
  * projects, resources and apps; an API key's permissions; a resource's actions): the preview
  * lists those items, all of them, with nothing to fetch.
  */
-export function LoadedCountChip({ items, count, linkTo, children }: LoadedCountChipProps) {
+export function LoadedCountChip({ items, count, linkTo, kind, children }: LoadedCountChipProps) {
   const detailUrl = useDetailUrl();
   return (
     <CountChipPopover
       count={count}
       state={{ items: [...(items ?? [])], loading: false, error: false, called: true }}
       itemHref={(item) => (linkTo ? detailUrl(linkTo, item.id) : null)}
+      kind={kind}
     >
       {children}
     </CountChipPopover>

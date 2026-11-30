@@ -12,6 +12,9 @@ const preview = {
         name: string;
         color?: string;
         authenticationMethods?: Array<{ provider: string; providerId: string }>;
+        action?: string;
+        resource?: { id: string; name: string } | null;
+        condition?: unknown;
       }>
     | undefined,
   loading: false,
@@ -146,6 +149,41 @@ describe('RelationCountChip', () => {
     expect(screen.getByText('No Email')).toBeDefined();
   });
 
+  it('lists a group’s permissions by resource and action, sorted, not by their shared name', () => {
+    preview.called = true;
+    preview.items = [
+      {
+        id: 'p-1',
+        name: 'Brokers',
+        action: 'policyGet',
+        resource: { id: 'res-p', name: 'Policy' },
+      },
+      { id: 'p-2', name: 'Brokers', action: 'claimGet', resource: { id: 'res-c', name: 'Claim' } },
+      {
+        id: 'p-3',
+        name: 'Brokers',
+        action: 'policyCancel',
+        resource: { id: 'res-p', name: 'Policy' },
+        condition: { StringEquals: { 'resource.partnerId': 'p-1' } },
+      },
+    ];
+    render(
+      <RelationCountChip entity="group" relation="permissions" entityId="g-1" count={3}>
+        3 permissions
+      </RelationCountChip>
+    );
+    fireEvent.focus(screen.getByRole('button', { name: '3 permissions' }));
+    const rows = screen.getByTestId('relation-items').querySelectorAll('li');
+    expect(Array.from(rows, (li) => li.querySelector('[title]')?.getAttribute('title'))).toEqual([
+      'Claim · claimGet',
+      'Policy · policyCancel',
+      'Policy · policyGet',
+    ]);
+    expect(screen.queryByText('Brokers')).toBeNull();
+    expect(screen.getAllByTestId('permission-label-condition')).toHaveLength(1);
+    expect(rows[1]?.querySelector('a')?.getAttribute('href')).toBe(`${BASE}/permissions/p-3`);
+  });
+
   it('shows no email next to roles, groups or permissions', () => {
     preview.called = true;
     preview.items = [{ id: 'r-1', name: 'Editor' }];
@@ -236,6 +274,39 @@ describe('LoadedCountChip', () => {
 });
 
 describe('LoadedCountChip with linked items', () => {
+  it('lists an API key’s permissions by resource and action when told they are permissions', () => {
+    render(
+      <LoadedCountChip
+        items={[
+          {
+            id: 'p-2',
+            name: 'Key scope',
+            action: 'read',
+            resource: { id: 'r-2', name: 'Reports' },
+          },
+          {
+            id: 'p-1',
+            name: 'Key scope',
+            action: 'read',
+            resource: { id: 'r-1', name: 'Invoices' },
+          },
+        ]}
+        count={2}
+        linkTo="permissions"
+        kind="permission"
+      >
+        Permissions (2)
+      </LoadedCountChip>
+    );
+    fireEvent.focus(screen.getByRole('button', { name: 'Permissions (2)' }));
+    const titles = Array.from(
+      screen.getByTestId('relation-items').querySelectorAll('li [title]'),
+      (el) => el.getAttribute('title')
+    );
+    expect(titles).toEqual(['Invoices · read', 'Reports · read']);
+    expect(screen.queryByText('Key scope')).toBeNull();
+  });
+
   it('links each item to its detail page (an API key’s permissions)', () => {
     render(
       <LoadedCountChip

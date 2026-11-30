@@ -25,6 +25,10 @@ interface RelationPreviewItem {
   color?: string | null;
   /** Users only: where their email comes from (see `getUserEmail`). */
   authenticationMethods?: ReadonlyArray<{ provider: string; providerId: string }> | null;
+  /** Permissions only: what their label shows (see `PermissionLabel`). */
+  action?: string | null;
+  resource?: { id: string; name: string } | null;
+  condition?: unknown;
 }
 
 type Row = Partial<
