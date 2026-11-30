@@ -1359,7 +1359,9 @@
       "table": {
         "name": "Name",
         "permission": "Berechtigung",
+        "resource": "Ressource",
         "action": "Aktion",
+        "condition": "Bedingung",
         "tags": "Tags",
         "source": "Quelle",
         "sourceDirect": "Direkte Zuweisung",
@@ -1442,7 +1444,9 @@
       "table": {
         "name": "Name",
         "permission": "Berechtigung",
+        "resource": "Ressource",
         "action": "Aktion",
+        "condition": "Bedingung",
         "tags": "Tags",
         "source": "Quelle",
         "sourceDirect": "Direkte Zuweisung",
@@ -2380,7 +2384,9 @@
     "conditionChip": {
       "title": "Bedingung",
       "has": "Mit Bedingung",
-      "none": "Keine Bedingung"
+      "none": "Keine Bedingung",
+      "yes": "Ja",
+      "no": "Nein"
     },
     "toolbar": {
       "tags": {
@@ -4738,7 +4744,9 @@
       "table": {
         "name": "Name",
         "permission": "Berechtigung",
+        "resource": "Ressource",
         "action": "Aktion",
+        "condition": "Bedingung",
         "tags": "Tags"
       }
     }

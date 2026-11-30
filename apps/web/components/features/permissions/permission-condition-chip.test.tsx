@@ -22,13 +22,29 @@ describe('PermissionConditionChip', () => {
     ['null', null],
     ['undefined', undefined],
     ['an empty object', {}],
-  ])('is a plain "No condition" chip that opens nothing for %s', (_label, condition) => {
+  ])('is a plain outline "No" chip that opens nothing for %s', (_label, condition) => {
     render(<PermissionConditionChip condition={condition} />);
-    expect(screen.getByText('permissions.conditionChip.none')).toBeDefined();
+    const visible = screen.getByText('permissions.conditionChip.no');
+    expect(visible.getAttribute('aria-hidden')).toBe('true');
+    // The full meaning is what a screen reader hears and what the tooltip says.
+    expect(screen.getByText('permissions.conditionChip.none').className).toContain('sr-only');
+    const chip = screen.getByTitle('permissions.conditionChip.none');
+    expect(chip.getAttribute('data-slot')).toBe('badge');
+    expect(chip.className).toContain('text-muted-foreground');
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('says "Has condition" and opens after the hover delay, like the count chips', () => {
+  it('shows "Yes", named and titled "Has condition", on the filled chip that opens', () => {
+    render(<PermissionConditionChip condition={CONDITION} />);
+    const chip = screen.getByRole('button', { name: 'permissions.conditionChip.has' });
+    expect(chip.getAttribute('title')).toBe('permissions.conditionChip.has');
+    expect(chip.textContent).toContain('permissions.conditionChip.yes');
+    expect(screen.getByText('permissions.conditionChip.yes').getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+  });
+
+  it('opens after the hover delay, like the count chips', () => {
     render(<PermissionConditionChip condition={CONDITION} />);
     const chip = screen.getByRole('button', { name: 'permissions.conditionChip.has' });
 

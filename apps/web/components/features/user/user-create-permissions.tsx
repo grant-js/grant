@@ -22,6 +22,8 @@ import {
   Toolbar,
   toolbarGrow,
 } from '@/components/common';
+import { PermissionConditionChip } from '@/components/features/permissions/permission-condition-chip';
+import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDataTableColumnState } from '@/hooks/common';
@@ -244,15 +246,41 @@ export function UserCreatePermissions() {
       ),
     },
     {
+      key: 'resource',
+      header: t('table.resource'),
+      width: '160px',
+      defaultHidden: false,
+      ...USER_DETAIL_TEXT_COLUMN,
+      className: USER_DETAIL_CONTENT_COLUMN_CLASS,
+      render: (permission: Permission) =>
+        permission.resource ? (
+          <Badge variant="outline">{permission.resource.name}</Badge>
+        ) : (
+          <span className="text-sm text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: 'action',
       header: t('table.action'),
       width: '200px',
+      defaultHidden: false,
       ...USER_DETAIL_TEXT_COLUMN,
       className: USER_DETAIL_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) => (
         <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-muted-foreground">
           {permission.action}
         </span>
+      ),
+    },
+    {
+      key: 'condition',
+      header: t('table.condition'),
+      width: '140px',
+      defaultHidden: false,
+      ...USER_DETAIL_TEXT_COLUMN,
+      className: USER_DETAIL_CONTENT_COLUMN_CLASS,
+      render: (permission: Permission) => (
+        <PermissionConditionChip condition={permission.condition} />
       ),
     },
     {
@@ -296,7 +324,9 @@ export function UserCreatePermissions() {
       USER_DETAIL_CHECKBOX_SKELETON,
       USER_DETAIL_ICON_SKELETON,
       { key: 'name', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
+      { key: 'resource', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'action', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
+      { key: 'condition', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'source', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
     ]),

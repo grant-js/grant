@@ -1382,7 +1382,9 @@
       "table": {
         "name": "Name",
         "permission": "Permission",
+        "resource": "Resource",
         "action": "Action",
+        "condition": "Condition",
         "tags": "Tags",
         "source": "Source",
         "sourceDirect": "Direct assignment",
@@ -1465,7 +1467,9 @@
       "table": {
         "name": "Name",
         "permission": "Permission",
+        "resource": "Resource",
         "action": "Action",
+        "condition": "Condition",
         "tags": "Tags",
         "source": "Source",
         "sourceDirect": "Direct assignment",
@@ -1523,7 +1527,9 @@
       "table": {
         "name": "Name",
         "permission": "Permission",
+        "resource": "Resource",
         "action": "Action",
+        "condition": "Condition",
         "tags": "Tags"
       }
     },
@@ -2690,7 +2696,9 @@
     "conditionChip": {
       "title": "Condition",
       "has": "Has condition",
-      "none": "No condition"
+      "none": "No condition",
+      "yes": "Yes",
+      "no": "No"
     },
     "toolbar": {
       "tags": {

@@ -230,9 +230,11 @@ User must be in sales and (in us-east or us-west):
 
 ## In the web app
 
-The permission list shows a **Condition** column, or a field in the card view, reading _Has condition_ or _No condition_. Hover over _Has condition_ (or focus or tap it) to see the condition as read-only JSON that scrolls and copies. Conditions are edited on the permission's own page.
+The permission list shows a **Condition** column, or a **Condition** field in the card view, reading _Yes_ or _No_. _Yes_ is a filled chip and _No_ an outline one; the tooltip and the screen-reader name say _Has condition_ or _No condition_ in full. Hover over _Yes_ (or focus or tap it) to see the condition as read-only JSON that scrolls and copies. Conditions are edited on the permission's own page.
 
-![The permission list's Condition column, with a condition open](./permission-condition-chip.jpg)
+The permission pickers in the **New group**, **New role** and **New user** forms show the same **Condition** column next to **Resource** and **Action**, so permissions that share a name can be told apart before they are added. The columns can be hidden from the table's column menu like any other.
+
+![The permission list’s Condition column: Yes and No chips, with one condition open](./permission-condition-chip.jpg)
 
 ## Validation
 

@@ -12,19 +12,29 @@ interface PermissionConditionChipProps {
 }
 
 /**
- * "Has condition" or "No condition" in a permission list. With a condition, it opens like the
- * relationship count chips and shows the condition as read-only JSON to scroll and copy; it is
- * edited on the permission's own page.
+ * "Yes" or "No" under a Condition header or label, so the two read apart at a glance; the full
+ * "Has condition" / "No condition" is the chip's accessible name and its tooltip. "Yes" is the
+ * filled chip that opens like the relationship count chips and shows the condition as read-only
+ * JSON to scroll and copy; "No" is a lighter outline. The condition is edited on the permission's
+ * own page.
  */
 export function PermissionConditionChip({ condition }: PermissionConditionChipProps) {
   const t = useTranslations('permissions.conditionChip');
   const hasCondition = hasPermissionCondition(condition);
   const json = hasCondition ? JSON.stringify(condition, null, 2) : '';
+  const meaning = hasCondition ? t('has') : t('none');
 
   return (
     <ChipPopover
-      label={hasCondition ? t('has') : t('none')}
+      label={
+        <>
+          <span aria-hidden="true">{hasCondition ? t('yes') : t('no')}</span>
+          <span className="sr-only">{meaning}</span>
+        </>
+      }
+      title={meaning}
       hasContent={hasCondition}
+      plainVariant="outline"
       contentClassName="w-96 max-w-[calc(100vw-2rem)]"
     >
       <div className="flex items-center justify-between gap-2 px-1 pb-1">
