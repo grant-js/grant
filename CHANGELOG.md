@@ -3,6 +3,26 @@
 All notable platform releases (apps, Docker images, and publishable npm packages) are documented here.
 Package-specific histories also live under `packages/@grantjs/*/CHANGELOG.md`.
 
+## 1.35.0
+
+### Platform
+
+**Docker images:** tagged `:1.35.0` and `:latest` after this release.
+
+**npm packages:** `@grantjs/schema`, `@grantjs/client`, `@grantjs/server`, `@grantjs/cli` at **1.35.0** (fixed group with apps).
+
+### Minor Changes
+
+- 823153a: The relationship lists a detail page pages through take the matching list's search and sort: `Group.users`, `Group.roles`, `Role.users`, `Permission.users` and `Permission.groups` accept optional `search: String` and `sort` (`UserSortInput`, `RoleSortInput`, `GroupSortInput`), passed to the users, roles and groups lists, so they search and sort exactly as those lists do (a user search matches the project's display name and email). Without `sort` they stay sorted by name. `Group.userCount`, `Group.roleCount`, `Role.userCount`, `Permission.userCount` and `Permission.groupCount` accept an optional `search`, so a searched list knows its total. A searched count tells who matches, so it is checked like its list (`User:Query`, `Role:Query`, `Group:Query`); without `search` a count resolves as before. Both arguments are additive; existing queries are unchanged.
+
+- 3a4e4ba: Relationship lists name a permission by what it allows: the resource and the action (`Policy · policyget`) instead of the permission's name, which for an imported permission is often its owner's name, so a group's list no longer repeats the group's name on every row. A permission without a resource shows its name with the action; a permission with a condition gets a small filter mark. One `PermissionLabel` is used by the Permissions chips of the group and user lists, an API key's permissions chip and the Permissions cards of group, user and role pages; the cards' Action column, hidden by default, is folded into the label. Chip previews are ordered by resource, then action, then name. `GetGroupRelationsPreview` and `GetUserRelationsPreview` select each permission's `action`, `resource { id name }` and `condition`, and `GetApiKeys` its `condition`. German strings for the group Permissions card are added.
+
+- d004d1e: The permission pickers in the New group, New role and New user forms show **Resource**, **Action** and **Condition** columns by default, so permissions that share a name (often an imported permission's owner) can be told apart before they are added. The columns use the table's existing column settings and can still be hidden. The condition chip reads _Yes_ or _No_ instead of _Has condition_ or _No condition_: _Yes_ is filled and opens the condition, _No_ is an outline chip; the tooltip and the accessible name keep the full wording. German strings for the group Permissions card are added.
+
+- 0709536: A count chip's **View all** opens the entity's page at the card for that relation instead of at the top. Every relationship card on the user, role, group and permission pages has an anchor named after its relation (`#users`, `#roles`, `#groups`, `#permissions`, `#tags`, and `#api-keys` on a user's page); the page scrolls the card to just below the sticky header once it has rendered and opens it if it was collapsed, also on back, forward and a pasted URL. `FeatureModuleCard` takes the anchor as a prop, and one hook does the scrolling.
+
+- 71a6106: Every relationship card on the user, role, group and permission pages has the list pages' toolbar: refresh, search, sort and the column menu. The read-only cards (a group's Members and Roles, a role's Users, a permission's Groups and Users) gain all four, searching and sorting in the API through the relationship lists' new `search` and `sort`, with the page count following the search; the cards that assign gain the sort control their stores already held. Each card uses the matching list page's own sorter (`UserSorter`, `GroupSorter`, `RoleSorter`, `PermissionSorter`, `TagSorter`, which now also take a card's own sort), and the API keys card shows its sorter again. Users cards show Name and Email as two columns, with "—" for a user without an Email sign-in; Groups and Roles cards add a Description column, hidden by default. The Permissions cards of group, user and role pages show the same columns as the permission pickers (Name, Resource, Action, Condition), so the name cell shows the permission's name rather than the resource-and-action label, which stays in the chips. `GetGroupRelationsPreview`, `GetRoleRelationsPreview` and `GetPermissionRelationsPreview` take `$search` and a sort per relationship and select `description` for groups and roles.
+
 ## 1.34.0
 
 ### Platform

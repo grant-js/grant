@@ -1,6 +1,0 @@
----
-'grant-web': minor
-'@grantjs/schema': minor
----
-
-Every relationship card on the user, role, group and permission pages has the list pages' toolbar: refresh, search, sort and the column menu. The read-only cards (a group's Members and Roles, a role's Users, a permission's Groups and Users) gain all four, searching and sorting in the API through the relationship lists' new `search` and `sort`, with the page count following the search; the cards that assign gain the sort control their stores already held. Each card uses the matching list page's own sorter (`UserSorter`, `GroupSorter`, `RoleSorter`, `PermissionSorter`, `TagSorter`, which now also take a card's own sort), and the API keys card shows its sorter again. Users cards show Name and Email as two columns, with "—" for a user without an Email sign-in; Groups and Roles cards add a Description column, hidden by default. The Permissions cards of group, user and role pages show the same columns as the permission pickers (Name, Resource, Action, Condition), so the name cell shows the permission's name rather than the resource-and-action label, which stays in the chips. `GetGroupRelationsPreview`, `GetRoleRelationsPreview` and `GetPermissionRelationsPreview` take `$search` and a sort per relationship and select `description` for groups and roles.
