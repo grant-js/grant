@@ -3,9 +3,11 @@
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { UserSortInput } from '@grantjs/schema';
 import { Users } from 'lucide-react';
 
 import { RelationListCard } from '@/components/common';
+import { UserSorter } from '@/components/features/users/user-sorter';
 import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { useScopeFromParams } from '@/hooks/common';
 import { useRoles } from '@/hooks/roles';
@@ -69,6 +71,9 @@ export function RoleDetailViewer() {
         entityId={role.id}
         messages="role.users"
         icon={<Users />}
+        sorter={(sort, onSortChange) => (
+          <UserSorter sort={sort as UserSortInput} onSortChange={onSortChange} iconOnly />
+        )}
       />
       <RoleTags role={role} />
     </FeatureDetailLayout>

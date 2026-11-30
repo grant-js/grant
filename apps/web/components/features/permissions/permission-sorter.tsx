@@ -6,11 +6,28 @@ import { PermissionSortableField, PermissionSortInput, SortOrder } from '@grantj
 import { Sorter, type SortInput } from '@/components/common';
 import { usePermissionsStore } from '@/stores/permissions.store';
 
-export function PermissionSorter() {
+interface PermissionSorterProps {
+  /**
+   * A relationship card's own sort. Without `onSortChange` the sorter drives the list page's
+   * sort, as on the list page.
+   */
+  sort?: PermissionSortInput;
+  onSortChange?: (field: PermissionSortableField, order: SortOrder) => void;
+  /** Icon only, for a card's toolbar. */
+  iconOnly?: boolean;
+}
+
+export function PermissionSorter({
+  sort: cardSort,
+  onSortChange,
+  iconOnly,
+}: PermissionSorterProps = {}) {
   const t = useTranslations('permissions');
 
-  const sort = usePermissionsStore((state) => state.sort);
-  const setSort = usePermissionsStore((state) => state.setSort);
+  const listSort = usePermissionsStore((state) => state.sort);
+  const setListSort = usePermissionsStore((state) => state.setSort);
+  const sort = onSortChange ? cardSort : listSort;
+  const setSort = onSortChange ?? setListSort;
 
   const convertSort = (
     gqlSort?: PermissionSortInput
@@ -44,6 +61,7 @@ export function PermissionSorter() {
       fields={fields}
       defaultField={PermissionSortableField.Name}
       translationNamespace="permissions"
+      iconOnly={iconOnly}
     />
   );
 }

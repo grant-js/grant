@@ -1,26 +1,33 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { SortOrder } from '@grantjs/schema';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RelationListCard } from './relation-list-card';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import type { RelationPageSort } from '@/hooks/common/use-relation-preview';
+
+import { RelationListCard, type RelationListCardProps } from './relation-list-card';
 
 const page = {
   items: undefined as
     | Array<{
         id: string;
         name: string;
+        description?: string | null;
         authenticationMethods?: Array<{ provider: string; providerId: string }>;
       }>
     | undefined,
   totalCount: 0,
   loading: false,
   error: false,
+  refetch: vi.fn(),
 };
 const useRelationPage = vi.fn((..._args: unknown[]) => page);
 
 vi.mock('@/hooks/common/use-relation-preview', () => ({
   useRelationPage: (...args: unknown[]) => useRelationPage(...args),
 }));
+vi.mock('@/hooks/common/use-current-user-id', () => ({ useCurrentUserId: () => 'viewer' }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ organizationId: 'org-1', projectId: 'project-1' }),
 }));
@@ -43,20 +50,49 @@ const users = (n: number, offset = 0) =>
     name: `User ${offset + i + 1}`,
   }));
 
-const renderCard = () =>
+/** Stands in for the list's sorter: shows the card's sort and sorts by name, descending. */
+const sorter = (
+  sort: RelationPageSort,
+  onSortChange: (field: string, order: SortOrder) => void
+) => (
+  <button type="button" onClick={() => onSortChange('name', SortOrder.Desc)}>
+    {`sorter ${sort.field} ${sort.order}`}
+  </button>
+);
+
+type CardTarget = Pick<RelationListCardProps, 'entity' | 'relation' | 'entityId' | 'messages'>;
+
+const renderCard = (
+  target: CardTarget = {
+    entity: 'group',
+    relation: 'users',
+    entityId: 'g-1',
+    messages: 'group.members',
+  } as CardTarget
+) =>
   render(
-    <RelationListCard
-      entity="group"
-      relation="users"
-      entityId="g-1"
-      messages="group.members"
-      icon={null}
-    />
+    <TooltipProvider>
+      <RelationListCard {...(target as RelationListCardProps)} icon={null} sorter={sorter} />
+    </TooltipProvider>
   );
+
+const lastCall = () => useRelationPage.mock.calls.at(-1);
 
 beforeEach(() => {
   Object.assign(page, { items: undefined, totalCount: 0, loading: false, error: false });
+  page.refetch.mockClear();
   useRelationPage.mockClear();
+  window.localStorage.clear();
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
 });
 
 describe('RelationListCard', () => {
@@ -69,7 +105,6 @@ describe('RelationListCard', () => {
       screen.getByLabelText('common.openEntity.user User 2').closest('a')?.getAttribute('href')
     ).toBe(`${BASE}/users/u-2`);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('pads the avatar column as a table without checkboxes does', () => {
@@ -80,7 +115,7 @@ describe('RelationListCard', () => {
     expect(avatarCell?.className).toContain('pl-2');
   });
 
-  it('shows each user’s email next to the name', () => {
+  it('shows users’ name and email in two columns, and "—" without an email sign-in', () => {
     Object.assign(page, {
       items: [
         {
@@ -93,104 +128,103 @@ describe('RelationListCard', () => {
       totalCount: 2,
     });
     renderCard();
+
+    expect(screen.getByText('users.table.email')).toBeDefined();
     expect(screen.getAllByText('Sam Lee')).toHaveLength(2);
-    expect(screen.getAllByTestId('user-label-email').map((el) => el.textContent)).toEqual([
+    expect(screen.getAllByTestId('relation-list-email').map((el) => el.textContent)).toEqual([
       'sam.lee@example.test',
+      '—',
     ]);
   });
 
-  it('shows no email next to groups', () => {
-    Object.assign(page, { items: [{ id: 'g-1', name: 'Finance' }], totalCount: 1 });
-    render(
-      <RelationListCard
-        entity="permission"
-        relation="groups"
-        entityId="p-1"
-        messages="permission.groups"
-        icon={null}
-      />
-    );
+  it('shows groups with their description column hidden by default, and no email', () => {
+    Object.assign(page, {
+      items: [{ id: 'g-1', name: 'Finance', description: 'Pays invoices' }],
+      totalCount: 1,
+    });
+    renderCard({
+      entity: 'permission',
+      relation: 'groups',
+      entityId: 'p-1',
+      messages: 'permission.groups',
+    } as CardTarget);
+
     expect(screen.getByText('Finance')).toBeDefined();
-    expect(screen.queryByTestId('user-label-email')).toBeNull();
+    expect(screen.queryByText('Pays invoices')).toBeNull();
+    expect(screen.queryByTestId('relation-list-email')).toBeNull();
   });
 
   it('lists the roles that include a group, each linked to the role page', () => {
     Object.assign(page, { items: [{ id: 'r-1', name: 'Finance lead' }], totalCount: 1 });
-    render(
-      <RelationListCard
-        entity="group"
-        relation="roles"
-        entityId="g-1"
-        messages="group.roles"
-        icon={null}
-      />
-    );
-    expect(useRelationPage).toHaveBeenLastCalledWith(
+    renderCard({
+      entity: 'group',
+      relation: 'roles',
+      entityId: 'g-1',
+      messages: 'group.roles',
+    } as CardTarget);
+
+    expect(lastCall()).toEqual([
       { entity: 'group', relation: 'roles' },
       'g-1',
-      {
-        page: 1,
-        limit: 10,
-      }
-    );
+      { page: 1, limit: 10, search: '', sort: { field: 'name', order: SortOrder.Asc } },
+    ]);
     expect(
       screen
         .getByLabelText('common.openEntity.role Finance lead')
         .closest('a')
         ?.getAttribute('href')
     ).toBe(`${BASE}/roles/r-1`);
-    expect(screen.queryByTestId('user-label-email')).toBeNull();
-  });
-
-  it('lists a role’s users with their email, each linked to the user page', () => {
-    Object.assign(page, {
-      items: [
-        {
-          id: 'u-1',
-          name: 'Sam Lee',
-          authenticationMethods: [{ provider: 'email', providerId: 'sam.lee@example.test' }],
-        },
-      ],
-      totalCount: 1,
-    });
-    render(
-      <RelationListCard
-        entity="role"
-        relation="users"
-        entityId="r-1"
-        messages="role.users"
-        icon={null}
-      />
-    );
-    expect(screen.getByTestId('user-label-email').textContent).toBe('sam.lee@example.test');
-    expect(
-      screen.getByLabelText('common.openEntity.user Sam Lee').closest('a')?.getAttribute('href')
-    ).toBe(`${BASE}/users/u-1`);
+    expect(screen.getByPlaceholderText('roles.search.placeholder')).toBeDefined();
   });
 
   it('asks for the first page of ten and pages through the rest', () => {
     Object.assign(page, { items: users(10), totalCount: 23 });
     renderCard();
-    expect(useRelationPage).toHaveBeenLastCalledWith(
-      { entity: 'group', relation: 'users' },
-      'g-1',
-      { page: 1, limit: 10 }
-    );
+    expect(lastCall()?.[2]).toMatchObject({ page: 1, limit: 10 });
 
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    expect(useRelationPage).toHaveBeenLastCalledWith(
-      { entity: 'group', relation: 'users' },
-      'g-1',
-      { page: 2, limit: 10 }
-    );
+    expect(lastCall()?.[2]).toMatchObject({ page: 2, limit: 10 });
   });
 
-  it('says "Not available" when the viewer may not list the related entities', () => {
+  it('searches in the API and starts again from the first page', async () => {
+    Object.assign(page, { items: users(10), totalCount: 23 });
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(lastCall()?.[2]).toMatchObject({ page: 2 });
+
+    fireEvent.change(screen.getByPlaceholderText('users.search.placeholder'), {
+      target: { value: 'sam' },
+    });
+    await waitFor(() => expect(lastCall()?.[2]).toMatchObject({ page: 1, search: 'sam' }));
+  });
+
+  it('sorts in the API with the list’s sorter and starts again from the first page', () => {
+    Object.assign(page, { items: users(10), totalCount: 23 });
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: `sorter name ${SortOrder.Asc}` }));
+    expect(lastCall()?.[2]).toMatchObject({
+      page: 1,
+      sort: { field: 'name', order: SortOrder.Desc },
+    });
+    expect(screen.getByRole('button', { name: `sorter name ${SortOrder.Desc}` })).toBeDefined();
+  });
+
+  it('refreshes the page it shows', () => {
+    Object.assign(page, { items: users(1), totalCount: 1 });
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'common.actions.refresh' }));
+    expect(page.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says "Not available", with no toolbar, when the viewer may not list the related entities', () => {
     Object.assign(page, { error: true, totalCount: 0 });
     renderCard();
     expect(screen.getByTestId('relation-list-unavailable').textContent).toBe(
       'common.relationPreview.notAvailable'
     );
+    expect(screen.queryByPlaceholderText('users.search.placeholder')).toBeNull();
   });
 
   it('shows its empty state when nothing is related', () => {

@@ -103,11 +103,21 @@ The lists behind the counts are `Permission.groups`, `Permission.users`, `Group.
 
 The permission page lists the permission's **Groups** and **Users**, the group page lists its **Members** and the **Roles** that include it, and the role page lists its **Users**. Each card shows ten per page, and each row links to its own page. The cards are read-only: groups get permissions on the group's page, groups join a role on the role's page, and users get roles, groups and permissions on the user's page.
 
+**Toolbar.** Every relationship card on the user, role, group and permission pages has the list pages' toolbar: **refresh**, **search**, **sort** and the **column menu**. Search and sort run in the API with the matching list's own rules (a user search matches the display name and email), so they cover every page, not only the ten shown, and the page count follows the search. The column choices are remembered per card, as on any table. The cards that assign (a user's groups, roles and permissions, a group's or role's permissions and groups, the tags cards) keep their **All / Selected** switch.
+
+**Columns.**
+
+| Card           | Shown                                      | Hidden, in the column menu          |
+| -------------- | ------------------------------------------ | ----------------------------------- |
+| Users, Members | Name, Email (_—_ without an Email sign-in) |                                     |
+| Groups, Roles  | Name                                       | Description                         |
+| Permissions    | Name, Resource, Action, Condition          | Tags; Source on user and role pages |
+
 ![The Groups card on a permission's page](./relationship-cards-permission-groups.jpg)
 
 ![The Users card on a permission's page](./relationship-cards-permission-users.jpg)
 
-![The Members card on a group's page, first of two pages](./relationship-cards-group-members.jpg)
+![The Members card on a group's page, first of fifteen pages](./relationship-cards-group-members.jpg)
 
 ![The Users card on a role's page](./relationship-cards-role-users.jpg)
 
@@ -132,7 +142,7 @@ The page scrolls the card to just below the sticky header once it has rendered, 
 
 ### Users in relationship lists
 
-Names are not unique, so wherever a relationship lists users (a Users chip's preview, a Users or Members card) each user shows as their name with their email muted beside it. The email is the address of the user's Email sign-in method; a user without one shows the name alone. Emails come with the same field as the names, so a viewer who may not list users sees neither.
+Names are not unique, so wherever a relationship lists users, the email comes with the name. In a Users chip's preview each user shows as their name with their email muted beside it; a Users or Members card has **Name** and **Email** as two columns, so either can be read down the page. The email is the address of the user's Email sign-in method; a user without one shows the name alone in a preview and _—_ in the card's Email column. Emails come with the same field as the names, so a viewer who may not list users sees neither.
 
 ![A permission's users, two of them named alike, told apart by their email](./user-label-chip.jpg)
 
@@ -140,13 +150,15 @@ Names are not unique, so wherever a relationship lists users (a Users chip's pre
 
 ### Permissions in relationship lists
 
-Wherever a relationship lists permissions (the Permissions chips of the group and user lists, an API key's permissions, the Permissions cards of group, user and role pages), each permission shows what it allows rather than its name:
+Where a relationship lists permissions without columns (the Permissions chips of the group and user lists, an API key's permissions), each permission shows what it allows rather than its name:
 
 - **On a resource:** the resource's name and, muted beside it, the action, e.g. `Policy · policyget`. A permission's own name says nothing more here, and an imported permission is often named after the group or user that holds it, so a group's list would otherwise repeat the group's name on every row.
 - **Without a resource:** the permission's name, with the action muted beside it.
 - **With a condition:** a small filter mark after the label, so a permission with a condition stands apart from one on the same resource and action without. Two that differ only in their condition still read alike; the condition itself is on the permission's page.
 
-A chip's preview orders permissions by resource, then action, then name; those without a resource come last. A group's preview has all of its permissions to order. A user's preview orders the first page, which the API returns by name. The detail cards keep their own sort.
+A chip's preview orders permissions by resource, then action, then name; those without a resource come last. A group's preview has all of its permissions to order. A user's preview orders the first page, which the API returns by name.
+
+The Permissions cards of group, user and role pages have columns instead, the same as the permission pickers of the **New group**, **New role** and **New user** forms: **Name**, **Resource**, **Action** and **Condition** (_Yes_ or _No_). With the resource and action in their own columns, a label in the name cell would only repeat them, so the cell shows the permission's name, and the card sorts by name or action like the permission list.
 
 ![A group's permissions, named after the group, listed by resource and action](./permission-label-group-chip.jpg)
 

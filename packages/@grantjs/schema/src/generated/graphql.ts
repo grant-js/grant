@@ -343,6 +343,9 @@ export type GetGroupRelationsPreviewQueryVariables = Exact<{
   withRoles?: boolean;
   page?: number | null | undefined;
   limit?: number | null | undefined;
+  search?: string | null | undefined;
+  usersSort?: Types.UserSortInput | null | undefined;
+  rolesSort?: Types.RoleSortInput | null | undefined;
 }>;
 
 export type GetGroupRelationsPreviewQuery = {
@@ -367,7 +370,7 @@ export type GetGroupRelationsPreviewQuery = {
           providerId: string;
         }> | null;
       }> | null;
-      roles?: Array<{ id: string; name: string }> | null;
+      roles?: Array<{ id: string; name: string; description: string | null }> | null;
     }>;
   };
 };
@@ -1226,6 +1229,9 @@ export type GetPermissionRelationsPreviewQueryVariables = Exact<{
   withUsers?: boolean;
   page?: number | null | undefined;
   limit?: number | null | undefined;
+  search?: string | null | undefined;
+  usersSort?: Types.UserSortInput | null | undefined;
+  groupsSort?: Types.GroupSortInput | null | undefined;
 }>;
 
 export type GetPermissionRelationsPreviewQuery = {
@@ -1235,7 +1241,7 @@ export type GetPermissionRelationsPreviewQuery = {
       groupCount?: number;
       userCount?: number;
       tags?: Array<{ id: string; name: string; color: string }> | null;
-      groups?: Array<{ id: string; name: string }> | null;
+      groups?: Array<{ id: string; name: string; description: string | null }> | null;
       users?: Array<{
         id: string;
         name: string;
@@ -1999,6 +2005,8 @@ export type GetRoleRelationsPreviewQueryVariables = Exact<{
   withUsers?: boolean;
   page?: number | null | undefined;
   limit?: number | null | undefined;
+  search?: string | null | undefined;
+  usersSort?: Types.UserSortInput | null | undefined;
 }>;
 
 export type GetRoleRelationsPreviewQuery = {
@@ -4053,6 +4061,21 @@ export const GetGroupRelationsPreviewDocument = {
           type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
           defaultValue: { kind: 'IntValue', value: '10' },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'UserSortInput' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'rolesSort' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'RoleSortInput' } },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -4172,6 +4195,16 @@ export const GetGroupRelationsPreviewDocument = {
                             name: { kind: 'Name', value: 'limit' },
                             value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
                           },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'sort' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
+                          },
                         ],
                         directives: [
                           {
@@ -4211,6 +4244,13 @@ export const GetGroupRelationsPreviewDocument = {
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'userCount' },
+                        arguments: [
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                        ],
                         directives: [
                           {
                             kind: 'Directive',
@@ -4242,6 +4282,16 @@ export const GetGroupRelationsPreviewDocument = {
                             name: { kind: 'Name', value: 'limit' },
                             value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
                           },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'sort' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'rolesSort' } },
+                          },
                         ],
                         directives: [
                           {
@@ -4264,12 +4314,20 @@ export const GetGroupRelationsPreviewDocument = {
                           selections: [
                             { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'description' } },
                           ],
                         },
                       },
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'roleCount' },
+                        arguments: [
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                        ],
                         directives: [
                           {
                             kind: 'Directive',
@@ -7611,6 +7669,21 @@ export const GetPermissionRelationsPreviewDocument = {
           type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
           defaultValue: { kind: 'IntValue', value: '10' },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'UserSortInput' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'groupsSort' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'GroupSortInput' } },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -7690,6 +7763,19 @@ export const GetPermissionRelationsPreviewDocument = {
                             name: { kind: 'Name', value: 'limit' },
                             value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
                           },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'sort' },
+                            value: {
+                              kind: 'Variable',
+                              name: { kind: 'Name', value: 'groupsSort' },
+                            },
+                          },
                         ],
                         directives: [
                           {
@@ -7712,12 +7798,20 @@ export const GetPermissionRelationsPreviewDocument = {
                           selections: [
                             { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'description' } },
                           ],
                         },
                       },
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'groupCount' },
+                        arguments: [
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                        ],
                         directives: [
                           {
                             kind: 'Directive',
@@ -7748,6 +7842,16 @@ export const GetPermissionRelationsPreviewDocument = {
                             kind: 'Argument',
                             name: { kind: 'Name', value: 'limit' },
                             value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'sort' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
                           },
                         ],
                         directives: [
@@ -7788,6 +7892,13 @@ export const GetPermissionRelationsPreviewDocument = {
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'userCount' },
+                        arguments: [
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                        ],
                         directives: [
                           {
                             kind: 'Directive',
@@ -10725,6 +10836,16 @@ export const GetRoleRelationsPreviewDocument = {
           type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
           defaultValue: { kind: 'IntValue', value: '10' },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'UserSortInput' } },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -10831,6 +10952,16 @@ export const GetRoleRelationsPreviewDocument = {
                             name: { kind: 'Name', value: 'limit' },
                             value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
                           },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'sort' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'usersSort' } },
+                          },
                         ],
                         directives: [
                           {
@@ -10870,6 +11001,13 @@ export const GetRoleRelationsPreviewDocument = {
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'userCount' },
+                        arguments: [
+                          {
+                            kind: 'Argument',
+                            name: { kind: 'Name', value: 'search' },
+                            value: { kind: 'Variable', name: { kind: 'Name', value: 'search' } },
+                          },
+                        ],
                         directives: [
                           {
                             kind: 'Directive',

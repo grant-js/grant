@@ -6,6 +6,7 @@ import {
   GetPermissionRelationsPreviewDocument,
   GetRoleRelationsPreviewDocument,
   GetUserRelationsPreviewDocument,
+  SortOrder,
   Tenant,
 } from '@grantjs/schema';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -474,5 +475,61 @@ describe('useRelationPage', () => {
       ])
     );
     expect(result.current.totalCount).toBe(11);
+  });
+
+  it('searches and sorts a group’s members in the API, with the count of what matches', async () => {
+    const searched = {
+      request: {
+        query: GetGroupRelationsPreviewDocument,
+        variables: {
+          scope,
+          id: 'g-1',
+          page: 1,
+          limit: 10,
+          search: 'sam',
+          usersSort: { field: 'name', order: 'DESC' },
+          withPermissions: false,
+          withUsers: true,
+          withRoles: false,
+          withTags: false,
+        },
+      },
+      result: {
+        data: {
+          groups: {
+            __typename: 'GroupPage',
+            groups: [
+              {
+                __typename: 'Group',
+                id: 'g-1',
+                users: [
+                  { __typename: 'User', id: 'u-2', name: 'Sam Lee', authenticationMethods: [] },
+                ],
+                userCount: 3,
+              },
+            ],
+          },
+        },
+      },
+    };
+    const { result } = renderHook(
+      () =>
+        useRelationPage({ entity: 'group', relation: 'users' }, 'g-1', {
+          page: 1,
+          limit: 10,
+          search: ' sam ',
+          sort: { field: 'name', order: SortOrder.Desc },
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <MockedProvider mocks={[searched]}>{children}</MockedProvider>
+        ),
+      }
+    );
+
+    await waitFor(() =>
+      expect(result.current.items).toEqual([expect.objectContaining({ id: 'u-2' })])
+    );
+    expect(result.current.totalCount).toBe(3);
   });
 });

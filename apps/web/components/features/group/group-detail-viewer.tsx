@@ -3,9 +3,12 @@
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { RoleSortInput, UserSortInput } from '@grantjs/schema';
 import { Shield, Users } from 'lucide-react';
 
 import { RelationListCard } from '@/components/common';
+import { RoleSorter } from '@/components/features/roles/role-sorter';
+import { UserSorter } from '@/components/features/users/user-sorter';
 import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { useScopeFromParams } from '@/hooks/common';
 import { useGroups } from '@/hooks/groups';
@@ -66,6 +69,9 @@ export function GroupDetailViewer() {
         entityId={group.id}
         messages="group.members"
         icon={<Users />}
+        sorter={(sort, onSortChange) => (
+          <UserSorter sort={sort as UserSortInput} onSortChange={onSortChange} iconOnly />
+        )}
       />
       <RelationListCard
         entity="group"
@@ -73,6 +79,9 @@ export function GroupDetailViewer() {
         entityId={group.id}
         messages="group.roles"
         icon={<Shield />}
+        sorter={(sort, onSortChange) => (
+          <RoleSorter sort={sort as RoleSortInput} onSortChange={onSortChange} iconOnly />
+        )}
       />
       <GroupTags group={group} />
     </FeatureDetailLayout>

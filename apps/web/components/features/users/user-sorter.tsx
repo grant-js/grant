@@ -4,11 +4,24 @@ import { SortOrder, UserSortableField, UserSortInput } from '@grantjs/schema';
 import { Sorter, type SortInput } from '@/components/common';
 import { useUsersStore } from '@/stores/users.store';
 
-export function UserSorter() {
+interface UserSorterProps {
+  /**
+   * A relationship card's own sort. Without `onSortChange` the sorter drives the list page's
+   * sort, as on the list page.
+   */
+  sort?: UserSortInput;
+  onSortChange?: (field: UserSortableField, order: SortOrder) => void;
+  /** Icon only, for a card's toolbar. */
+  iconOnly?: boolean;
+}
+
+export function UserSorter({ sort: cardSort, onSortChange, iconOnly }: UserSorterProps = {}) {
   const t = useTranslations('users');
 
-  const sort = useUsersStore((state) => state.sort);
-  const setSort = useUsersStore((state) => state.setSort);
+  const listSort = useUsersStore((state) => state.sort);
+  const setListSort = useUsersStore((state) => state.setSort);
+  const sort = onSortChange ? cardSort : listSort;
+  const setSort = onSortChange ?? setListSort;
 
   const convertSort = (gqlSort?: UserSortInput): SortInput<UserSortableField> | undefined => {
     if (!gqlSort) return undefined;
@@ -34,6 +47,7 @@ export function UserSorter() {
       fields={fields}
       defaultField={UserSortableField.Name}
       translationNamespace="users"
+      iconOnly={iconOnly}
     />
   );
 }

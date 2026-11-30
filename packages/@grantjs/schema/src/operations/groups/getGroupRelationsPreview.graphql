@@ -7,6 +7,9 @@ query GetGroupRelationsPreview(
   $withRoles: Boolean! = false
   $page: Int = 1
   $limit: Int = 10
+  $search: String
+  $usersSort: UserSortInput
+  $rolesSort: RoleSortInput
 ) {
   groups(scope: $scope, ids: [$id], limit: 1) {
     groups {
@@ -26,7 +29,8 @@ query GetGroupRelationsPreview(
         name
         color
       }
-      users(page: $page, limit: $limit) @include(if: $withUsers) {
+      users(page: $page, limit: $limit, search: $search, sort: $usersSort)
+        @include(if: $withUsers) {
         id
         name
         authenticationMethods {
@@ -34,12 +38,14 @@ query GetGroupRelationsPreview(
           providerId
         }
       }
-      userCount @include(if: $withUsers)
-      roles(page: $page, limit: $limit) @include(if: $withRoles) {
+      userCount(search: $search) @include(if: $withUsers)
+      roles(page: $page, limit: $limit, search: $search, sort: $rolesSort)
+        @include(if: $withRoles) {
         id
         name
+        description
       }
-      roleCount @include(if: $withRoles)
+      roleCount(search: $search) @include(if: $withRoles)
     }
   }
 }

@@ -33,6 +33,7 @@ import {
   toolbarGrow,
   withCheckboxSavingState,
 } from '@/components/common';
+import { GroupSorter } from '@/components/features/groups/group-sorter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
 import { useScopeFromParams } from '@/hooks/common';
@@ -63,6 +64,7 @@ export function RoleGroups({ role }: RoleGroupsProps) {
   const limit = useRoleStore((state) => state.groupsLimit);
   const search = useRoleStore((state) => state.groupsSearch);
   const sort = useRoleStore((state) => state.groupsSort);
+  const setSort = useRoleStore((state) => state.setGroupsSort);
   const groupsAttachmentFilter = useRoleStore((state) => state.groupsAttachmentFilter);
   const updatingGroupId = useRoleStore((state) => state.updatingGroupId);
   const optimisticCheckedGroupIds = useRoleStore((state) => state.optimisticCheckedGroupIds);
@@ -280,6 +282,7 @@ export function RoleGroups({ role }: RoleGroupsProps) {
             toolbarGrow(
               <RoleGroupSearch key="search" search={search} onSearchChange={setSearch} grow />
             ),
+            <GroupSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

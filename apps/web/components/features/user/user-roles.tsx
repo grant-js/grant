@@ -26,6 +26,7 @@ import {
   toolbarGrow,
 } from '@/components/common';
 import { withCheckboxSavingState } from '@/components/common/detail-table-layout';
+import { RoleSorter } from '@/components/features/roles/role-sorter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
 import { useProjectUserScope } from '@/hooks/common/use-project-user-scope';
@@ -67,6 +68,7 @@ export function UserRoles({ user }: UserRolesProps) {
   const limit = useUserStore((state) => state.rolesLimit);
   const search = useUserStore((state) => state.rolesSearch);
   const sort = useUserStore((state) => state.rolesSort);
+  const setSort = useUserStore((state) => state.setRolesSort);
   const rolesAttachmentFilter = useUserStore((state) => state.rolesAttachmentFilter);
   const updatingRoleId = useUserStore((state) => state.updatingRoleId);
   const optimisticCheckedRoleIds = useUserStore((state) => state.optimisticCheckedRoleIds);
@@ -302,6 +304,7 @@ export function UserRoles({ user }: UserRolesProps) {
                 grow
               />
             ),
+            <RoleSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

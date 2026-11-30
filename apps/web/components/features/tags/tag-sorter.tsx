@@ -6,11 +6,24 @@ import { SortOrder, TagSortField } from '@grantjs/schema';
 import { Sorter, type SortInput } from '@/components/common';
 import { useTagsStore } from '@/stores/tags.store';
 
-export function TagSorter() {
+interface TagSorterProps {
+  /**
+   * A relationship card's own sort. Without `onSortChange` the sorter drives the list page's
+   * sort, as on the list page.
+   */
+  sort?: { field: TagSortField; order: SortOrder };
+  onSortChange?: (field: TagSortField, order: SortOrder) => void;
+  /** Icon only, for a card's toolbar. */
+  iconOnly?: boolean;
+}
+
+export function TagSorter({ sort: cardSort, onSortChange, iconOnly }: TagSorterProps = {}) {
   const t = useTranslations('tags');
 
-  const sort = useTagsStore((state) => state.sort);
-  const setSort = useTagsStore((state) => state.setSort);
+  const listSort = useTagsStore((state) => state.sort);
+  const setListSort = useTagsStore((state) => state.setSort);
+  const sort = onSortChange ? cardSort : listSort;
+  const setSort = onSortChange ?? setListSort;
 
   const convertSort = (gqlSort?: {
     field: TagSortField;
@@ -53,6 +66,7 @@ export function TagSorter() {
       fields={fields}
       defaultField={TagSortField.Name}
       translationNamespace="tags"
+      iconOnly={iconOnly}
     />
   );
 }

@@ -22,6 +22,7 @@ import {
   toolbarGrow,
 } from '@/components/common';
 import { withCheckboxSavingState } from '@/components/common/detail-table-layout';
+import { TagSorter } from '@/components/features/tags/tag-sorter';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDataTableColumnState, useDebounce } from '@/hooks/common';
@@ -63,6 +64,7 @@ export function UserTags({ user }: UserTagsProps) {
   const limit = useUserStore((state) => state.tagsLimit);
   const search = useUserStore((state) => state.tagsSearch);
   const sort = useUserStore((state) => state.tagsSort);
+  const setSort = useUserStore((state) => state.setTagsSort);
   const tagsAttachmentFilter = useUserStore((state) => state.tagsAttachmentFilter);
   const updatingTagId = useUserStore((state) => state.updatingTagId);
   const optimisticCheckedTagIds = useUserStore((state) => state.optimisticCheckedTagIds);
@@ -276,6 +278,7 @@ export function UserTags({ user }: UserTagsProps) {
                 grow
               />
             ),
+            <TagSorter key="sorter" sort={sort} onSortChange={setSort} iconOnly />,
             <DataTableColumnToggle
               key="columns"
               columns={columnToggleItems}

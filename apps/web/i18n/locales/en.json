@@ -1381,7 +1381,6 @@
       "descriptionInfo": "Permissions inherited from groups or roles appear checked but disabled. Update group or role assignments to change inherited permissions.",
       "table": {
         "name": "Name",
-        "permission": "Permission",
         "resource": "Resource",
         "action": "Action",
         "condition": "Condition",
@@ -1466,7 +1465,6 @@
       "error": "Error loading permissions",
       "table": {
         "name": "Name",
-        "permission": "Permission",
         "resource": "Resource",
         "action": "Action",
         "condition": "Condition",
@@ -1526,7 +1524,6 @@
       },
       "table": {
         "name": "Name",
-        "permission": "Permission",
         "resource": "Resource",
         "action": "Action",
         "condition": "Condition",
