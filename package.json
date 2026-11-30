@@ -80,7 +80,7 @@
     "@eslint/js": "^10.0.1",
     "@iconify-json/fluent": "^1.2.62",
     "@iconify-json/fluent-color": "^1.2.21",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "badge-maker": "^6.0.0",
     "concurrently": "^10.0.7",
     "dotenv-cli": "^11.1.0",
