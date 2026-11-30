@@ -40,7 +40,7 @@ interface PreviewItem {
   authenticationMethods?: ReadonlyArray<{ provider: string; providerId: string }> | null;
   /** Permissions only: what their label shows (see `PermissionLabel`). */
   action?: string | null;
-  resource?: { name: string } | null;
+  resource?: { id?: string; name: string } | null;
   condition?: unknown;
 }
 
