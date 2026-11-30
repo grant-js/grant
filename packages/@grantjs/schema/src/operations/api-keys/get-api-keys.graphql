@@ -35,6 +35,7 @@ query GetApiKeys(
           slug
           name
         }
+        condition
       }
       createdByUser {
         id

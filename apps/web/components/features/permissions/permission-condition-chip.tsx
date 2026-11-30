@@ -4,19 +4,11 @@ import { useTranslations } from 'next-intl';
 
 import { ChipPopover } from '@/components/common/chip-popover';
 import { CopyToClipboard } from '@/components/common/copy-to-clipboard';
+import { hasPermissionCondition } from '@/lib/permission-label';
 
 interface PermissionConditionChipProps {
   /** The permission's condition, as the list query returns it. */
   condition: unknown;
-}
-
-/** A condition is set when it is anything but null or an empty object. */
-function hasPermissionCondition(condition: unknown): boolean {
-  if (condition === null || condition === undefined) return false;
-  if (typeof condition === 'object' && !Array.isArray(condition)) {
-    return Object.keys(condition).length > 0;
-  }
-  return true;
 }
 
 /**

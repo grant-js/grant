@@ -21,7 +21,12 @@ export function ApiKeyGrant({ apiKey, className }: ApiKeyGrantProps) {
   if (apiKey.permissions) {
     const count = apiKey.permissions.length;
     return (
-      <LoadedCountChip items={apiKey.permissions} count={count} linkTo="permissions">
+      <LoadedCountChip
+        items={apiKey.permissions}
+        count={count}
+        linkTo="permissions"
+        kind="permission"
+      >
         {t('permissionsCount', { count })}
       </LoadedCountChip>
     );

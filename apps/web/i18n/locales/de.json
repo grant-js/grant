@@ -1358,6 +1358,7 @@
       "descriptionInfo": "Über Gruppen oder Rollen geerbte Berechtigungen sind aktiviert, aber deaktiviert. Aktualisieren Sie Gruppen- oder Rollenzuweisungen, um geerbte Berechtigungen zu ändern.",
       "table": {
         "name": "Name",
+        "permission": "Berechtigung",
         "action": "Aktion",
         "tags": "Tags",
         "source": "Quelle",
@@ -1440,6 +1441,7 @@
       "error": "Fehler beim Laden der Berechtigungen",
       "table": {
         "name": "Name",
+        "permission": "Berechtigung",
         "action": "Aktion",
         "tags": "Tags",
         "source": "Quelle",
@@ -4718,6 +4720,26 @@
       "emptyDescription": "Keine Rolle in diesem Bereich enthält diese Gruppe.",
       "table": {
         "name": "Name"
+      }
+    },
+    "permissions": {
+      "title": "Berechtigungen",
+      "description": "Berechtigungen dieser Gruppe zuweisen oder entfernen.",
+      "empty": "Keine Berechtigungen zugewiesen",
+      "emptyDescription": "Dieser Gruppe sind keine Berechtigungen zugewiesen",
+      "error": "Fehler beim Laden der Berechtigungen",
+      "search": {
+        "placeholder": "Berechtigungen suchen..."
+      },
+      "sort": {
+        "label": "Sortieren nach",
+        "name": "Name"
+      },
+      "table": {
+        "name": "Name",
+        "permission": "Berechtigung",
+        "action": "Aktion",
+        "tags": "Tags"
       }
     }
   }

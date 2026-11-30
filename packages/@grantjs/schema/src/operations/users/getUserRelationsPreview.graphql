@@ -28,6 +28,12 @@ query GetUserRelationsPreview(
       permissions(page: $page, limit: $limit) @include(if: $withPermissions) {
         id
         name
+        action
+        resource {
+          id
+          name
+        }
+        condition
       }
       permissionCount @include(if: $withPermissions)
     }

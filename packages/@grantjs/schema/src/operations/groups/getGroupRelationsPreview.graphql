@@ -14,6 +14,12 @@ query GetGroupRelationsPreview(
       permissions @include(if: $withPermissions) {
         id
         name
+        action
+        resource {
+          id
+          name
+        }
+        condition
       }
       tags @include(if: $withTags) {
         id

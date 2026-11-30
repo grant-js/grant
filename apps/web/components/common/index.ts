@@ -47,6 +47,7 @@ export * from './paginated-tag-picker';
 export * from './pagination';
 export * from './password-input';
 export * from './password-strength-indicator';
+export * from './permission-label';
 export * from './primary-tag-selector';
 export * from './refresh-button';
 export * from './relation-count-chip';

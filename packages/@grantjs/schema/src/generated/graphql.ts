@@ -128,6 +128,7 @@ export type GetApiKeysQuery = {
         name: string;
         action: string;
         description: string | null;
+        condition: Record<string, unknown> | null;
         resource: { id: string; slug: string; name: string } | null;
       }> | null;
       createdByUser: { id: string; name: string; pictureUrl: string | null } | null;
@@ -350,7 +351,13 @@ export type GetGroupRelationsPreviewQuery = {
       id: string;
       userCount?: number;
       roleCount?: number;
-      permissions?: Array<{ id: string; name: string }> | null;
+      permissions?: Array<{
+        id: string;
+        name: string;
+        action: string;
+        condition: Record<string, unknown> | null;
+        resource: { id: string; name: string } | null;
+      }> | null;
       tags?: Array<{ id: string; name: string; color: string }> | null;
       users?: Array<{
         id: string;
@@ -2357,7 +2364,13 @@ export type GetUserRelationsPreviewQuery = {
       roles?: Array<{ id: string; name: string }> | null;
       tags?: Array<{ id: string; name: string; color: string }> | null;
       groups?: Array<{ id: string; name: string }> | null;
-      permissions?: Array<{ id: string; name: string }> | null;
+      permissions?: Array<{
+        id: string;
+        name: string;
+        action: string;
+        condition: Record<string, unknown> | null;
+        resource: { id: string; name: string } | null;
+      }> | null;
     }>;
   };
 };
@@ -3150,6 +3163,7 @@ export const GetApiKeysDocument = {
                                 ],
                               },
                             },
+                            { kind: 'Field', name: { kind: 'Name', value: 'condition' } },
                           ],
                         },
                       },
@@ -4100,6 +4114,19 @@ export const GetGroupRelationsPreviewDocument = {
                           selections: [
                             { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'action' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'resource' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'condition' } },
                           ],
                         },
                       },
@@ -12739,6 +12766,19 @@ export const GetUserRelationsPreviewDocument = {
                           selections: [
                             { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                             { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'action' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'resource' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'condition' } },
                           ],
                         },
                       },

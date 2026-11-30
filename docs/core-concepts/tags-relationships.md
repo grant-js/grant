@@ -120,6 +120,20 @@ Names are not unique, so wherever a relationship lists users (a Users chip's pre
 
 ![The Users card on a permission's page, with each user's email](./user-label-card.jpg)
 
+### Permissions in relationship lists
+
+Wherever a relationship lists permissions (the Permissions chips of the group and user lists, an API key's permissions, the Permissions cards of group, user and role pages), each permission shows what it allows rather than its name:
+
+- **On a resource:** the resource's name and, muted beside it, the action, e.g. `Policy · policyget`. A permission's own name says nothing more here, and an imported permission is often named after the group or user that holds it, so a group's list would otherwise repeat the group's name on every row.
+- **Without a resource:** the permission's name, with the action muted beside it.
+- **With a condition:** a small filter mark after the label, so a permission with a condition stands apart from one on the same resource and action without. Two that differ only in their condition still read alike; the condition itself is on the permission's page.
+
+A chip's preview orders permissions by resource, then action, then name; those without a resource come last. A group's preview has all of its permissions to order. A user's preview orders the first page, which the API returns by name. The detail cards keep their own sort.
+
+![A group's permissions, named after the group, listed by resource and action](./permission-label-group-chip.jpg)
+
+![The Permissions card on a group's page](./permission-label-group-card.jpg)
+
 ### Metadata on detail pages
 
 User, role, group and permission pages each have a **Metadata** card. It starts collapsed. Its JSON editor grows with the metadata up to a fixed cap and then scrolls inside itself, so a long document does not push the rest of the page down. Viewers who may update the entity can edit and save it there; others see it read-only.

@@ -26,6 +26,7 @@ import {
   DetailTableIconCell,
   FeatureModuleCard,
   Pagination,
+  PermissionLabel,
   RefreshButton,
   ScrollBadges,
   type TableSkeletonColumnConfig,
@@ -39,6 +40,7 @@ import { useScopeFromParams } from '@/hooks/common';
 import { useGroupMutations } from '@/hooks/groups';
 import { usePermissions } from '@/hooks/permissions';
 import { resolveDetailQueryIds } from '@/lib/detail-attachment-filter';
+import { permissionLabelParts, permissionLabelText } from '@/lib/permission-label';
 import { transformTagsToBadges } from '@/lib/tag';
 import { cn } from '@/lib/utils';
 import { useGroupStore } from '@/stores/group.store';
@@ -185,7 +187,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
         return (
           <DetailTableIconCell>
             <Avatar
-              initial={permission.name.charAt(0)}
+              initial={permissionLabelParts(permission).primary.charAt(0)}
               size="sm"
               icon={<Key className="h-3 w-3 text-muted-foreground" />}
               className={
@@ -200,24 +202,12 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
     },
     {
       key: 'name',
-      header: t('table.name'),
-      width: '240px',
+      header: t('table.permission'),
+      width: '320px',
       ...DETAIL_TEXT_COLUMN,
       className: DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) => (
-        <span className="text-sm font-medium">{permission.name}</span>
-      ),
-    },
-    {
-      key: 'action',
-      header: t('table.action'),
-      width: '200px',
-      ...DETAIL_TEXT_COLUMN,
-      className: DETAIL_CONTENT_COLUMN_CLASS,
-      render: (permission: Permission) => (
-        <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-muted-foreground">
-          {permission.action}
-        </span>
+        <PermissionLabel permission={permission} className="text-sm font-medium" />
       ),
     },
     {
@@ -233,7 +223,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
     detailEntityLinkColumn<Permission>(
       'permission',
       (permission) => permission.id,
-      (permission) => permission.name
+      (permission) => permissionLabelText(permission)
     ),
   ];
 
@@ -251,7 +241,6 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
       DETAIL_CHECKBOX_SKELETON,
       DETAIL_ICON_SKELETON,
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
-      { key: 'action', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...DETAIL_TEXT_COLUMN },
       DETAIL_ENTITY_LINK_SKELETON,
     ]),
