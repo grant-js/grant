@@ -63,7 +63,7 @@ export function partitionApiKeyScopeRows(
 }
 
 /** The docs page that lists the Grant scopes, relative to the docs base URL (`getDocsUrl`). */
-export const GRANT_SCOPES_DOCS_PATH = '/core-concepts/api-keys.html';
+const GRANT_SCOPES_DOCS_PATH = '/core-concepts/api-keys.html';
 
 /**
  * The docs anchor of a catalogue resource's Grant scopes (`ProjectSyncJob` →
