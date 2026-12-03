@@ -31,6 +31,8 @@ import {
   type TableSkeletonColumnConfig,
   Toolbar,
   toolbarGrow,
+  useNameTranslator,
+  usePermissionName,
   withCheckboxSavingState,
 } from '@/components/common';
 import { PermissionConditionChip } from '@/components/features/permissions/permission-condition-chip';
@@ -42,7 +44,7 @@ import { useScopeFromParams } from '@/hooks/common';
 import { useGroupMutations } from '@/hooks/groups';
 import { usePermissions } from '@/hooks/permissions';
 import { resolveDetailQueryIds } from '@/lib/detail-attachment-filter';
-import { permissionLabelText } from '@/lib/permission-label';
+import { permissionLabelText, withTranslatedResource } from '@/lib/permission-label';
 import { transformTagsToBadges } from '@/lib/tag';
 import { cn } from '@/lib/utils';
 import { useGroupStore } from '@/stores/group.store';
@@ -57,6 +59,8 @@ interface GroupPermissionsProps {
 
 export function GroupPermissions({ group }: GroupPermissionsProps) {
   const t = useTranslations('group.permissions');
+  const translateName = useNameTranslator();
+  const permissionName = usePermissionName();
   const scope = useScopeFromParams();
 
   const canUpdate = useGrant(ResourceSlug.Group, ResourceAction.Update, {
@@ -190,7 +194,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
         return (
           <DetailTableIconCell>
             <Avatar
-              initial={permission.name.charAt(0)}
+              initial={permissionName(permission).charAt(0)}
               size="sm"
               icon={<Key className="h-3 w-3 text-muted-foreground" />}
               className={
@@ -210,8 +214,8 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
       ...DETAIL_TEXT_COLUMN,
       className: DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) => (
-        <span className="block truncate text-sm font-medium" title={permission.name}>
-          {permission.name}
+        <span className="block truncate text-sm font-medium" title={permissionName(permission)}>
+          {permissionName(permission)}
         </span>
       ),
     },
@@ -224,7 +228,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
       className: DETAIL_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) =>
         permission.resource ? (
-          <Badge variant="outline">{permission.resource.name}</Badge>
+          <Badge variant="outline">{translateName(permission.resource.name)}</Badge>
         ) : (
           <span className="text-sm text-muted-foreground">—</span>
         ),
@@ -266,7 +270,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
     detailEntityLinkColumn<Permission>(
       'permission',
       (permission) => permission.id,
-      (permission) => permissionLabelText(permission)
+      (permission) => permissionLabelText(withTranslatedResource(permission, translateName))
     ),
   ];
 

@@ -23,6 +23,8 @@ import {
   type TableSkeletonColumnConfig,
   Toolbar,
   toolbarGrow,
+  useNameTranslator,
+  usePermissionName,
 } from '@/components/common';
 import { withCheckboxSavingState } from '@/components/common/detail-table-layout';
 import { PermissionConditionChip } from '@/components/features/permissions/permission-condition-chip';
@@ -40,7 +42,7 @@ import {
   collectAttachedPermissionIds,
   resolveDetailQueryIds,
 } from '@/lib/detail-attachment-filter';
-import { permissionLabelText } from '@/lib/permission-label';
+import { permissionLabelText, withTranslatedResource } from '@/lib/permission-label';
 import {
   buildUserPermissionInheritanceMaps,
   computeUserPermissionRowState,
@@ -70,6 +72,8 @@ interface UserPermissionsProps {
 
 export function UserPermissions({ user }: UserPermissionsProps) {
   const t = useTranslations('user.permissions');
+  const translateName = useNameTranslator();
+  const permissionName = usePermissionName();
   const scope = useProjectUserScope();
 
   const canUpdate = useGrant(ResourceSlug.User, ResourceAction.Update, {
@@ -286,7 +290,7 @@ export function UserPermissions({ user }: UserPermissionsProps) {
         return (
           <UserDetailTableIconCell>
             <Avatar
-              initial={permission.name.charAt(0)}
+              initial={permissionName(permission).charAt(0)}
               size="sm"
               icon={<Key className="h-3 w-3 text-muted-foreground" />}
               className={
@@ -306,8 +310,8 @@ export function UserPermissions({ user }: UserPermissionsProps) {
       ...USER_DETAIL_TEXT_COLUMN,
       className: USER_DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) => (
-        <span className="block truncate text-sm font-medium" title={permission.name}>
-          {permission.name}
+        <span className="block truncate text-sm font-medium" title={permissionName(permission)}>
+          {permissionName(permission)}
         </span>
       ),
     },
@@ -320,7 +324,7 @@ export function UserPermissions({ user }: UserPermissionsProps) {
       className: USER_DETAIL_CONTENT_COLUMN_CLASS,
       render: (permission: Permission) =>
         permission.resource ? (
-          <Badge variant="outline">{permission.resource.name}</Badge>
+          <Badge variant="outline">{translateName(permission.resource.name)}</Badge>
         ) : (
           <span className="text-sm text-muted-foreground">—</span>
         ),
@@ -377,7 +381,7 @@ export function UserPermissions({ user }: UserPermissionsProps) {
     detailEntityLinkColumn<Permission>(
       'permission',
       (permission) => permission.id,
-      (permission) => permissionLabelText(permission)
+      (permission) => permissionLabelText(withTranslatedResource(permission, translateName))
     ),
   ];
 

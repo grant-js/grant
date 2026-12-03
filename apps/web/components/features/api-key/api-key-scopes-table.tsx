@@ -17,6 +17,7 @@ import {
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
   detailEntityLinkColumn,
+  detailExternalLinkColumn,
   DetailTableCheckboxCell,
   FeatureModuleCard,
   Pagination,
@@ -38,6 +39,8 @@ import {
   toggleScopeGroup,
   toggleScopeRow,
 } from '@/lib/api-key-scope-groups';
+import { grantScopeDocsHref } from '@/lib/api-key-scope-kind';
+import { getDocsUrl } from '@/lib/constants';
 import type { DetailAttachmentFilter } from '@/lib/detail-attachment-filter';
 import {
   isKeyLike,
@@ -85,8 +88,12 @@ export interface ApiKeyScopesTableProps {
   footerActions?: ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
-  /** Rows end in a go-to link to the permission's detail page. */
-  linkRows?: boolean;
+  /**
+   * Rows end in a go-to link: to the permission's page (`permission`, for project scopes), or
+   * to the resource's entry in the docs Grant scopes section (`docs`, for Grant scopes, which
+   * are no entity of the project), in a new tab.
+   */
+  rowLinks?: 'permission' | 'docs';
 }
 
 export function ApiKeyScopesTable({
@@ -109,7 +116,7 @@ export function ApiKeyScopesTable({
   footerActions,
   emptyTitle,
   emptyDescription,
-  linkRows = false,
+  rowLinks,
 }: ApiKeyScopesTableProps) {
   const t = useTranslations('user.apiKeys.scopes');
   const tRoot = useTranslations();
@@ -390,7 +397,7 @@ export function ApiKeyScopesTable({
           </span>
         ) : null,
     },
-    ...(linkRows
+    ...(rowLinks === 'permission'
       ? [
           detailEntityLinkColumn<ScopeTableItem>(
             'permission',
@@ -401,7 +408,20 @@ export function ApiKeyScopesTable({
                 : ''
           ),
         ]
-      : []),
+      : rowLinks === 'docs'
+        ? [
+            detailExternalLinkColumn<ScopeTableItem>(
+              (item) =>
+                item.kind === 'row' ? grantScopeDocsHref(getDocsUrl(), item.row.permission) : null,
+              (item) =>
+                item.kind === 'row'
+                  ? t('openDocs', {
+                      name: translatePermissionField(translate, item.row.permission, 'name'),
+                    })
+                  : ''
+            ),
+          ]
+        : []),
   ];
 
   const {
@@ -419,7 +439,7 @@ export function ApiKeyScopesTable({
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'permission', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'description', type: 'text', ...DETAIL_TEXT_COLUMN },
-      ...(linkRows ? [DETAIL_ENTITY_LINK_SKELETON] : []),
+      ...(rowLinks ? [DETAIL_ENTITY_LINK_SKELETON] : []),
     ]),
     rowCount: 5,
   };

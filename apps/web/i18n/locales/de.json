@@ -1266,6 +1266,7 @@
           "title": "Projekt-Scopes",
           "description": "Eigene Projekt-Berechtigungen, die du diesem Schlüssel geben darfst."
         },
+        "openDocs": "{name} in der Dokumentation öffnen",
         "empty": "Keine Berechtigungen vorhanden",
         "emptyDescription": "Keine Berechtigungen entsprechen deiner Suche oder deinem Filter",
         "error": "Fehler beim Laden der Berechtigungen",
@@ -1930,6 +1931,7 @@
       "account": "Konto",
       "organization": "Organisation",
       "project": "Projekt",
+      "projectApp": "Projekt-App",
       "projectSyncJob": "Import/Export-Job",
       "resource": "Ressource",
       "role": "Rolle",
