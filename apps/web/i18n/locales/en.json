@@ -1289,6 +1289,7 @@
           "title": "Project scopes",
           "description": "Custom project permissions you may attach to this key."
         },
+        "openDocs": "Open {name} in the docs",
         "empty": "No permissions to show",
         "emptyDescription": "No permissions match your search or filter",
         "error": "Error loading permissions",

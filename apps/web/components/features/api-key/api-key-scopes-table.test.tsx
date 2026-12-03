@@ -26,6 +26,11 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
+vi.mock('@/lib/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/constants')>()),
+  getDocsUrl: () => 'https://docs.example.com/docs',
+}));
+
 vi.mock('next/navigation', () => ({
   useParams: () => ({ organizationId: 'org-1', projectId: 'project-1' }),
 }));
@@ -246,7 +251,7 @@ describe('ApiKeyScopesTable go-to links', () => {
   });
 
   it('links each permission row, not the resource group rows, to the permission page', () => {
-    renderTable({ linkRows: true });
+    renderTable({ rowLinks: 'permission' });
 
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(rows.length);
@@ -256,5 +261,34 @@ describe('ApiKeyScopesTable go-to links', () => {
       'href',
       '/dashboard/organizations/org-1/projects/project-1/permissions/u-read'
     );
+  });
+
+  it('links each Grant scope row to its resource in the docs, in a new tab', () => {
+    renderTable({ rowLinks: 'docs' });
+
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(rows.length);
+    const userRead = screen.getByRole('link', {
+      name: 'user.apiKeys.scopes.openDocs user read',
+    });
+    expect(userRead).toHaveAttribute(
+      'href',
+      'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-user'
+    );
+    expect(userRead).toHaveAttribute('target', '_blank');
+    expect(userRead).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(
+      screen.getByRole('link', {
+        name: 'user.apiKeys.scopes.openDocs project-user export-credentials',
+      })
+    ).toHaveAttribute(
+      'href',
+      'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-project-user'
+    );
+  });
+
+  it('gives a row outside the catalogue no docs link', () => {
+    renderTable({ rowLinks: 'docs', rows: [row('c-read', 'invoice', 'read')] });
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 });

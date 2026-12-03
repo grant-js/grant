@@ -18,8 +18,13 @@ export interface ApiKeyScopeCardsProps extends SharedScopesTableProps {
   projectPage?: number;
   onGrantPageChange?: (page: number) => void;
   onProjectPageChange?: (page: number) => void;
-  /** Project scopes rows link to the project permission; Grant scopes rows never do. */
+  /** Project scopes rows link to the project permission's page. */
   linkProjectRows?: boolean;
+  /**
+   * Grant scopes rows link to their resource in the docs: a Grant scope is no entity of the
+   * project, so it has no page of its own.
+   */
+  linkGrantRowsToDocs?: boolean;
 }
 
 export function ApiKeyScopeCards({
@@ -33,6 +38,7 @@ export function ApiKeyScopeCards({
   onGrantPageChange,
   onProjectPageChange,
   linkProjectRows = false,
+  linkGrantRowsToDocs = false,
   notice,
   footerActions,
   ...shared
@@ -50,6 +56,7 @@ export function ApiKeyScopeCards({
         onPageChange={onGrantPageChange}
         notice={notice}
         footerActions={footerActions}
+        rowLinks={linkGrantRowsToDocs ? 'docs' : undefined}
       />
       {project.length > 0 ? (
         <ApiKeyScopesTable
@@ -59,7 +66,7 @@ export function ApiKeyScopeCards({
           rows={project}
           page={projectPage}
           onPageChange={onProjectPageChange}
-          linkRows={linkProjectRows}
+          rowLinks={linkProjectRows ? 'permission' : undefined}
         />
       ) : null}
     </>

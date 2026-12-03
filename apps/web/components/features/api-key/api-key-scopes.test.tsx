@@ -17,6 +17,11 @@ vi.mock('next/navigation', () => ({
   useParams: () => routeParams,
 }));
 
+vi.mock('@/lib/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/constants')>()),
+  getDocsUrl: () => 'https://docs.example.com/docs',
+}));
+
 vi.mock('next-intl', () => ({
   useTranslations: (namespace?: string) => {
     const t = (key: string, values?: Record<string, unknown>) => {
@@ -161,7 +166,16 @@ describe('ApiKeyScopes of a role key', () => {
       expect(checkbox).toBeDisabled();
     }
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    // The role's Grant scopes link to the docs; nothing links into the app.
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute(
+        'href',
+        'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-user'
+      );
+      expect(link).toHaveAttribute('target', '_blank');
+    }
   });
 
   it('asks for confirmation before converting and calls the mutation once, bounded by the caller', async () => {
@@ -287,8 +301,13 @@ describe('ApiKeyScopes of a scope key', () => {
     expect(within(grantCard).queryByText('user-directory:Read')).toBeNull();
     expect(within(projectCard).getByText('user-directory:Read')).toBeInTheDocument();
 
-    // Only Project scopes rows lead to the project permission's own page.
-    expect(within(grantCard).queryAllByRole('link')).toHaveLength(0);
+    // Grant scopes rows lead to the docs; only Project scopes rows lead to a permission page.
+    const grantLinks = within(grantCard).getAllByRole('link');
+    expect(grantLinks.map((link) => link.getAttribute('href'))).toEqual([
+      'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-user',
+      'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-user-session',
+    ]);
+    for (const link of grantLinks) expect(link).toHaveAttribute('target', '_blank');
     expect(
       within(projectCard).getByRole('link', {
         name: 'common.openEntity.permission user-directory Read',

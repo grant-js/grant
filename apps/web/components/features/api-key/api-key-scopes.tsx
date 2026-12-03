@@ -176,6 +176,7 @@ export function ApiKeyScopes({ apiKey, onAfterChange }: ApiKeyScopesProps) {
           projectTitle={t('scopes.project.title')}
           projectDescription={t('detail.scopes.projectRoleDescription')}
           rows={roleRows}
+          linkGrantRowsToDocs
           selectedIds={rolePermissions.permissionIds}
           readOnly
           loading={rolePermissions.loading || (cohortLoading && cohort === null)}
@@ -225,6 +226,7 @@ export function ApiKeyScopes({ apiKey, onAfterChange }: ApiKeyScopesProps) {
       projectDescription={t('detail.scopes.projectDescription')}
       rows={scopeRows}
       linkProjectRows
+      linkGrantRowsToDocs
       selectedIds={optimisticIds}
       onSelectionChange={handleSelectionChange}
       readOnly={!canEdit}

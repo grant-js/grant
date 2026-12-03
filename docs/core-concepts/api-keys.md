@@ -77,7 +77,7 @@ It requires `ApiKey:Create`, takes a project scope the request is authorized in,
 
 The project dashboard splits those attachable permissions into **Grant scopes** (the seeded catalogue) and **Project scopes** (custom permissions the caller holds). The Project card is omitted when there are no custom rows to show. This is a grouping in the picker only: what may be attached is still what `apiKeyAttachableGrants` lists.
 
-In a key's **Permissions (n)** preview, a project scope links to its permission page; a Grant scope is not an entity of the project, so it links to its resource in [Grant scopes](#grant-scopes).
+In a key's **Permissions (n)** preview and on the key's page, a project scope links to its permission page; a Grant scope is not an entity of the project, so it links to its resource in [Grant scopes](#grant-scopes).
 
 ### Grant scopes {#grant-scopes}
 
