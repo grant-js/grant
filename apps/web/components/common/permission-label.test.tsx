@@ -4,9 +4,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PermissionLabel } from './permission-label';
 
+const catalogue: Record<string, string> = {
+  'resources.names.organizationMember': 'Organization Member',
+  'resources.names.projectSyncJob': 'Import/Export Job',
+};
+
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace?: string) => (key: string) =>
-    `${namespace ? `${namespace}.` : ''}${key}`,
+  useTranslations: (namespace?: string) =>
+    Object.assign((key: string) => catalogue[key] ?? `${namespace ? `${namespace}.` : ''}${key}`, {
+      has: (key: string) => key in catalogue,
+    }),
 }));
 
 describe('PermissionLabel', () => {
@@ -54,5 +61,31 @@ describe('PermissionLabel', () => {
       />
     );
     expect(screen.queryByTestId('permission-label-condition')).toBeNull();
+  });
+
+  it('translates a catalogue resource named by its i18n key, whatever its casing', () => {
+    render(
+      <PermissionLabel
+        permission={{
+          name: 'permissions.names.OrganizationMember.Query',
+          action: 'Query',
+          resource: { name: 'resources.names.organizationMember' },
+        }}
+      />
+    );
+    expect(screen.getByText('Organization Member')).toBeDefined();
+    expect(screen.getByTitle('Organization Member · Query')).toBeDefined();
+    expect(screen.queryByText(/resources\.names/)).toBeNull();
+
+    render(
+      <PermissionLabel
+        permission={{
+          name: 'x',
+          action: 'Update',
+          resource: { name: 'resources.names.ProjectSyncJob' },
+        }}
+      />
+    );
+    expect(screen.getByTitle('Import/Export Job · Update')).toBeDefined();
   });
 });

@@ -1,15 +1,52 @@
 'use client';
 
+import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { ListFilter } from 'lucide-react';
 
 import {
   hasPermissionCondition,
+  type NameTranslator,
   permissionLabelParts,
   type PermissionLabelSource,
   permissionLabelText,
+  withTranslatedResource,
 } from '@/lib/permission-label';
+import {
+  type KeyTranslator,
+  translateNameKey,
+  translatePermissionField,
+} from '@/lib/translate-or-raw';
 import { cn } from '@/lib/utils';
+
+/**
+ * Names as a user reads them: a seeded catalogue resource arrives as an i18n key
+ * (`resources.names.organizationMember`) and is translated; a custom name stays as it is.
+ */
+export function useNameTranslator(): NameTranslator {
+  const tRoot = useTranslations();
+  return useCallback(
+    (name: string) => translateNameKey(tRoot as unknown as KeyTranslator, name),
+    [tRoot]
+  );
+}
+
+/**
+ * A permission's name as a user reads it: a seeded permission is named by an i18n key
+ * (`permissions.names.User.Read`), translated, or read as `Action Resource` when the catalogue
+ * has no string for it; a custom name stays as it is.
+ */
+export function usePermissionName(): (permission: {
+  name: string;
+  action: string;
+  resource?: { slug: string } | null;
+}) => string {
+  const tRoot = useTranslations();
+  return useCallback(
+    (permission) => translatePermissionField(tRoot as unknown as KeyTranslator, permission, 'name'),
+    [tRoot]
+  );
+}
 
 export interface PermissionLabelProps {
   permission: PermissionLabelSource;
@@ -25,12 +62,14 @@ export interface PermissionLabelProps {
  */
 export function PermissionLabel({ permission, className }: PermissionLabelProps) {
   const t = useTranslations('permissions.conditionChip');
-  const { primary, secondary } = permissionLabelParts(permission);
+  const translateName = useNameTranslator();
+  const shown = withTranslatedResource(permission, translateName);
+  const { primary, secondary } = permissionLabelParts(shown);
   const conditioned = hasPermissionCondition(permission.condition);
   return (
     <span
       className={cn('flex min-w-0 items-baseline gap-1.5', className)}
-      title={permissionLabelText(permission)}
+      title={permissionLabelText(shown)}
     >
       <span className="min-w-0 truncate">{primary}</span>
       {secondary ? (

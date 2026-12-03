@@ -1930,6 +1930,7 @@
       "account": "Konto",
       "organization": "Organisation",
       "project": "Projekt",
+      "projectApp": "Projekt-App",
       "projectSyncJob": "Import/Export-Job",
       "resource": "Ressource",
       "role": "Rolle",

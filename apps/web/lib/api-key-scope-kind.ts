@@ -18,8 +18,11 @@ function normalizeCatalogueToken(value: string): string {
 }
 
 const GRANT_CATALOGUE_PAIRS = new Set<string>();
+/** Normalized slug → the catalogue's own slug (`projectsyncjob` → `ProjectSyncJob`). */
+const CATALOGUE_SLUGS = new Map<string, string>();
 
 for (const slug of getResourceSlugs()) {
+  CATALOGUE_SLUGS.set(normalizeCatalogueToken(slug), slug);
   for (const action of getResourceDefinition(slug).actions) {
     GRANT_CATALOGUE_PAIRS.add(
       `${normalizeCatalogueToken(slug)}:${normalizeCatalogueToken(action)}`
@@ -57,4 +60,33 @@ export function partitionApiKeyScopeRows(
     else project.push(row);
   }
   return { grant, project };
+}
+
+/** The docs page that lists the Grant scopes, relative to the docs base URL (`getDocsUrl`). */
+export const GRANT_SCOPES_DOCS_PATH = '/core-concepts/api-keys.html';
+
+/**
+ * The docs anchor of a catalogue resource's Grant scopes (`ProjectSyncJob` →
+ * `grant-scope-project-sync-job`), or null when the slug is not in the catalogue. The docs
+ * section's headings carry these ids; `grant-scopes-docs.test.ts` keeps the two in step.
+ */
+export function grantScopeDocsAnchor(resourceSlug: string): string | null {
+  const slug = CATALOGUE_SLUGS.get(normalizeCatalogueToken(resourceSlug));
+  if (!slug) return null;
+  return `grant-scope-${slug.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`;
+}
+
+/**
+ * Where a Grant scope (a seeded catalogue permission) is documented: the resource's entry in
+ * the Grant scopes section, under `docsBaseUrl`. A Grant scope is not a project entity, so it
+ * has no detail page; a project scope (custom permission) gets null and links to its page.
+ */
+export function grantScopeDocsHref(
+  docsBaseUrl: string,
+  permission: { action?: string | null; resource?: { slug?: string | null } | null }
+): string | null {
+  const resourceSlug = permission.resource?.slug ?? '';
+  if (!isGrantCataloguePermission(resourceSlug, permission.action ?? '')) return null;
+  const anchor = grantScopeDocsAnchor(resourceSlug);
+  return `${docsBaseUrl}${GRANT_SCOPES_DOCS_PATH}${anchor ? `#${anchor}` : ''}`;
 }

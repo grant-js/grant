@@ -6,6 +6,8 @@ import type { ApiKeyScopeRow } from '@/lib/api-key-scope-groups';
 
 import {
   getApiKeyScopeKind,
+  grantScopeDocsAnchor,
+  grantScopeDocsHref,
   isGrantCataloguePermission,
   partitionApiKeyScopeRows,
 } from './api-key-scope-kind';
@@ -87,5 +89,41 @@ describe('Grant vs Project card copy', () => {
     for (const text of copy) {
       expect(text).not.toMatch(/organi[sz]ation/i);
     }
+  });
+});
+
+describe('grantScopeDocsAnchor', () => {
+  it('kebab-cases the catalogue slug, whatever case or hyphens the row carries', () => {
+    expect(grantScopeDocsAnchor('User')).toBe('grant-scope-user');
+    expect(grantScopeDocsAnchor('ProjectSyncJob')).toBe('grant-scope-project-sync-job');
+    expect(grantScopeDocsAnchor('organization-member')).toBe('grant-scope-organization-member');
+    expect(grantScopeDocsAnchor('projectuser')).toBe('grant-scope-project-user');
+  });
+
+  it('is null for a resource outside the catalogue', () => {
+    expect(grantScopeDocsAnchor('billing')).toBeNull();
+  });
+});
+
+describe('grantScopeDocsHref', () => {
+  const docs = 'https://docs.example.com/docs';
+
+  it('links a Grant scope to its resource in the docs Grant scopes section', () => {
+    expect(
+      grantScopeDocsHref(docs, { action: 'Query', resource: { slug: 'OrganizationMember' } })
+    ).toBe(
+      'https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-organization-member'
+    );
+    expect(
+      grantScopeDocsHref(docs, { action: 'ExportCredentials', resource: { slug: 'ProjectUser' } })
+    ).toBe('https://docs.example.com/docs/core-concepts/api-keys.html#grant-scope-project-user');
+  });
+
+  it('is null for a project scope: a custom resource, or a custom action on a Grant resource', () => {
+    expect(
+      grantScopeDocsHref(docs, { action: 'Read', resource: { slug: 'user-directory' } })
+    ).toBeNull();
+    expect(grantScopeDocsHref(docs, { action: 'Publish', resource: { slug: 'User' } })).toBeNull();
+    expect(grantScopeDocsHref(docs, { action: 'Read', resource: null })).toBeNull();
   });
 });

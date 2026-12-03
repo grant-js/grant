@@ -13,6 +13,28 @@ export interface PermissionLabelSource {
   condition?: unknown;
 }
 
+/**
+ * Turns a name into what a user reads. Seeded catalogue resources are named by an i18n key
+ * (`resources.names.user`), custom ones by plain text; `translateNameKey` handles both.
+ */
+export type NameTranslator = (name: string) => string;
+
+/**
+ * The permission with its resource named as a user reads it, for the label, its title and the
+ * sort: a catalogue resource arrives as an i18n key. Everything else is kept.
+ */
+export function withTranslatedResource<T extends PermissionLabelSource>(
+  permission: T,
+  translateName: NameTranslator
+): T {
+  const name = permission.resource?.name;
+  if (!permission.resource || !name) return permission;
+  const translated = translateName(name);
+  return translated === name
+    ? permission
+    : { ...permission, resource: { ...permission.resource, name: translated } };
+}
+
 /** A condition is set when it is anything but null or an empty object. */
 export function hasPermissionCondition(condition: unknown): boolean {
   if (condition === null || condition === undefined) return false;

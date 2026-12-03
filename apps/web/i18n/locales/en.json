@@ -2230,6 +2230,7 @@
       "account": "Account",
       "organization": "Organization",
       "project": "Project",
+      "projectApp": "Project App",
       "projectSyncJob": "Import/Export Job",
       "resource": "Resource",
       "role": "Role",
