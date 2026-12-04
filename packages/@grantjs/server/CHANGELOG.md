@@ -1,5 +1,11 @@
 # @grantjs/server
 
+## 1.35.1
+
+### Patch Changes
+
+- @grantjs/schema@1.35.1
+
 ## 1.35.0
 
 ### Patch Changes
