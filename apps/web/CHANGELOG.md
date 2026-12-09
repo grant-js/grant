@@ -1,5 +1,14 @@
 # grant-web
 
+## 1.35.2
+
+### Patch Changes
+
+- @grantjs/client@1.35.2
+  - @grantjs/schema@1.35.2
+  - @grantjs/core@1.0.0
+  - @grantjs/constants@1.0.0
+
 ## 1.35.1
 
 ### Patch Changes

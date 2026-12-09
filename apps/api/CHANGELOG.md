@@ -1,5 +1,25 @@
 # grant-api
 
+## 1.35.2
+
+### Patch Changes
+
+- 2ebdef2: A CDM import no longer touches a user's tag pivots on other projects. `user_tags` rows are global and a person can belong to several projects, but the import handed every pivot of the user to `syncTagPivots`, so naming a primary tag cleared the primary flag on another project's tag, and two projects importing at once (one tearing down its tags while the other updated the same pivot) failed with `Cannot read properties of undefined (reading 'id')`. The import now limits a user's existing pivots to the importing project's tags. `PivotRepository.update` also throws `NotFoundError('Relationship')`, as `softDelete` does, when no live row matches, instead of returning `undefined`.
+- @grantjs/schema@1.35.2
+  - @grantjs/core@1.0.0
+  - @grantjs/jobs@1.0.0
+  - @grantjs/analytics@1.0.0
+  - @grantjs/cache@1.0.0
+  - @grantjs/constants@1.0.0
+  - @grantjs/database@1.0.0
+  - @grantjs/email@1.0.0
+  - @grantjs/errors@1.0.0
+  - @grantjs/logger@1.0.0
+  - @grantjs/secrets@1.0.0
+  - @grantjs/storage@1.0.0
+  - @grantjs/telemetry@1.0.0
+  - @grantjs/webhooks@1.0.0
+
 ## 1.35.1
 
 ### Patch Changes
