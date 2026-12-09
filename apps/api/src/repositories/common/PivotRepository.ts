@@ -287,6 +287,12 @@ export abstract class PivotRepository<
     const notSoftDeleted = and(unique, isNull(this.table.deletedAt));
 
     const updatedItem = await db.update(this.table).set(update).where(notSoftDeleted).returning();
+    // No live row: it was never there, or a concurrent transaction soft-deleted it between the
+    // caller's read and this write. Fail with a typed error, as `softDelete` does, rather than
+    // hand `undefined` to the caller.
+    if (updatedItem.length === 0) {
+      throw new NotFoundError('Relationship');
+    }
     return this.toEntity(updatedItem[0] as TPivotModel);
   }
 

@@ -147,10 +147,23 @@ export class UserAssignmentCdmEntity implements ICdmEntityHandler<
           !(ua.userKey != null && ctx.skippedUserKeys.has(ua.userKey))
       )
       .map((ua) => resolveAssignmentUserId(ua, ctx));
-    const existingUserTags =
+    const allUserTags =
       taggedUserIds.length > 0
         ? await this.userTags.getUserTagsByUserIds([...new Set(taggedUserIds)], tx)
         : [];
+    // `user_tags` rows are global (user and tag, no project), and a person can belong to several
+    // projects. Only the pivots of THIS project's tags are read and written here: moving the
+    // primary flag off another project's tag would clear that project's primary (the interactive
+    // path limits it to the scope too) and races that project's own import. The project's tags
+    // are its `project_tags` as they stand now (the tag handler has run) plus the document's.
+    let existingUserTags = allUserTags;
+    if (allUserTags.length > 0) {
+      const projectTagIds = new Set([
+        ...(await this.exportRepo.getProjectTagDefinitions(ctx.projectId, tx)).map((t) => t.tagId),
+        ...ctx.produced.tagIds.values(),
+      ]);
+      existingUserTags = allUserTags.filter((e) => projectTagIds.has(e.tagId));
+    }
 
     for (const ua of input) {
       // The provision step skipped this user (a deletion tombstone covers the key): no

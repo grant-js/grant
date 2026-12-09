@@ -64,6 +64,10 @@ class ProbePivotRepository extends PivotRepository<never, never> {
     return (this as unknown as Record<string, CallableFunction>).countActive(params);
   }
 
+  public callUpdate(params: Record<string, unknown>, update: Record<string, unknown>, tx: unknown) {
+    return (this as unknown as Record<string, CallableFunction>).update(params, update, tx);
+  }
+
   public callQuery(params: Record<string, unknown>) {
     return (this as unknown as Record<string, CallableFunction>).query(params);
   }
@@ -220,5 +224,27 @@ describe('first', () => {
   // The signature promises T. It does not deliver one here.
   it('returns undefined for an empty array despite the T return type', () => {
     expect(repo.callFirst([])).toBeUndefined();
+  });
+});
+
+describe('update', () => {
+  function txReturning(rows: unknown[]) {
+    const returning = vi.fn().mockResolvedValue(rows);
+    const updateWhere = vi.fn().mockReturnValue({ returning });
+    const set = vi.fn().mockReturnValue({ where: updateWhere });
+    return { update: vi.fn().mockReturnValue({ set }) };
+  }
+
+  it('returns the updated row', async () => {
+    const row = { id: 'a', groupId: 'g1', tagId: 't1' };
+    await expect(repo.callUpdate({ groupId: 'g1' }, {}, txReturning([row]))).resolves.toEqual(row);
+  });
+
+  // A concurrent soft-delete leaves no live row to match: a typed error, not `undefined`
+  // for the caller to dereference.
+  it('throws NotFoundError when no live row matches', async () => {
+    await expect(repo.callUpdate({ groupId: 'g1' }, {}, txReturning([]))).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
   });
 });
