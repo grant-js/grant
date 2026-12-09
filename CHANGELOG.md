@@ -3,6 +3,18 @@
 All notable platform releases (apps, Docker images, and publishable npm packages) are documented here.
 Package-specific histories also live under `packages/@grantjs/*/CHANGELOG.md`.
 
+## 1.35.2
+
+### Platform
+
+**Docker images:** tagged `:1.35.2` and `:latest` after this release.
+
+**npm packages:** `@grantjs/schema`, `@grantjs/client`, `@grantjs/server`, `@grantjs/cli` at **1.35.2** (fixed group with apps).
+
+### Patch Changes
+
+- 2ebdef2: A CDM import no longer touches a user's tag pivots on other projects. `user_tags` rows are global and a person can belong to several projects, but the import handed every pivot of the user to `syncTagPivots`, so naming a primary tag cleared the primary flag on another project's tag, and two projects importing at once (one tearing down its tags while the other updated the same pivot) failed with `Cannot read properties of undefined (reading 'id')`. The import now limits a user's existing pivots to the importing project's tags. `PivotRepository.update` also throws `NotFoundError('Relationship')`, as `softDelete` does, when no live row matches, instead of returning `undefined`.
+
 ## 1.35.1
 
 ### Platform
