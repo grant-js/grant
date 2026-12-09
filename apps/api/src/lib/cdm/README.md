@@ -198,7 +198,10 @@ document's metadata and `searchable`, and keeps top-level keys set outside CDM.
 
 Tag pivots go through `syncTagPivots`: add the missing ones, move the primary flag (the owner has one
 primary: when the document names one, another primary pivot of the owner loses the flag), never unlink. Users'
-tags use it too: before, a merge threw `ConflictError` for a user that already had the tag.
+tags use it too: before, a merge threw `ConflictError` for a user that already had the tag. A user's pivots are
+global (`user_tags` has no project), so the import hands `syncTagPivots` only the pivots of the importing
+project's tags (its `project_tags` plus the document's): it never reads or writes the primary flag on another
+project's tag.
 
 **`mode.onConflict`** is read once, by `cdmConflictAction` / `resolveCdmConflict`, into
 `CdmApplyContext.onConflict`: `update` (also omitted/null) rewrites, `skip` leaves the matched row alone and

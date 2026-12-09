@@ -90,6 +90,7 @@ function buildHandler(deps?: {
   };
   userTags?: {
     addUserTag: ReturnType<typeof vi.fn>;
+    updateUserTag?: ReturnType<typeof vi.fn>;
     getUserTagsByUserIds?: ReturnType<typeof vi.fn>;
   };
 }) {
@@ -118,6 +119,7 @@ function buildHandler(deps?: {
   };
   const userTags = {
     addUserTag: vi.fn().mockResolvedValue(undefined),
+    updateUserTag: vi.fn().mockResolvedValue(undefined),
     getUserTagsByUserIds: vi.fn().mockResolvedValue([]),
     ...deps?.userTags,
   };
@@ -214,6 +216,133 @@ describe('UserAssignmentCdmEntity — tag wiring', () => {
     await expect(
       handler.apply(ctx, [{ userId, roleTemplateKeys: ['viewer'], tagKeys: ['nope'] }])
     ).rejects.toThrow(/unknown tagKey 'nope'/);
+  });
+
+  describe('primary tag across projects', () => {
+    const ownTagA = '60000000-0000-4000-8000-000000000aaa';
+    const ownTagB = '60000000-0000-4000-8000-000000000bbb';
+    const ownTagOld = '60000000-0000-4000-8000-000000000ccc';
+    const foreignTag = '60000000-0000-4000-8000-000000000fff';
+
+    function ctxFor(tagIds: Map<string, string>): CdmApplyContext {
+      return {
+        projectId,
+        scope,
+        tx: { __tx: true },
+        lookupResolvedRef: () => ({ id: 'p', resourceId: 'r' }),
+        result: baseResult(),
+        produced: {
+          roleIdsByKey: new Map([['viewer', 'role-1']]),
+          tagIds,
+          resourceIds: new Map(),
+          permissionIds: new Map(),
+          userIds: new Map(),
+          userNamesByKey: new Map<string, string>(),
+          groupIdsByKey: new Map(),
+        },
+        documentGroupsByKey: new Map(),
+        assignmentUserIds: new Set([userId]),
+        skippedUserKeys: new Set<string>(),
+      };
+    }
+
+    function handlerWithPivots(pivots: { userId: string; tagId: string; isPrimary: boolean }[]) {
+      const built = buildHandler({
+        userTags: {
+          addUserTag: vi.fn().mockResolvedValue(undefined),
+          updateUserTag: vi.fn().mockResolvedValue(undefined),
+          getUserTagsByUserIds: vi.fn().mockResolvedValue(pivots),
+        },
+      });
+      // The project's own tags as `project_tags` holds them (the tag handler has run).
+      built.exportRepo.getProjectTagDefinitions.mockResolvedValue(
+        [ownTagA, ownTagB, ownTagOld].map((tagId) => ({
+          tagId,
+          name: tagId,
+          color: '#fff',
+          isPrimary: false,
+          metadata: {},
+        }))
+      );
+      return built;
+    }
+
+    it("leaves a primary pivot on another project's tag alone", async () => {
+      const { handler, userTags } = handlerWithPivots([
+        { userId, tagId: foreignTag, isPrimary: true },
+        { userId, tagId: ownTagA, isPrimary: false },
+      ]);
+      const ctx = ctxFor(new Map([['a', ownTagA]]));
+
+      await handler.apply(ctx, [
+        { userId, roleTemplateKeys: ['viewer'], tagKeys: ['a'], primaryUserTagKey: 'a' },
+      ]);
+
+      // Only this project's pivot moves; the foreign primary is never read as existing.
+      expect(userTags.updateUserTag).toHaveBeenCalledTimes(1);
+      expect(userTags.updateUserTag).toHaveBeenCalledWith(
+        { userId, tagId: ownTagA, isPrimary: true },
+        ctx.tx
+      );
+      expect(userTags.updateUserTag).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tagId: foreignTag }),
+        expect.anything()
+      );
+      expect(userTags.addUserTag).not.toHaveBeenCalled();
+    });
+
+    it("still moves the primary among this project's tags", async () => {
+      const { handler, userTags } = handlerWithPivots([
+        { userId, tagId: foreignTag, isPrimary: true },
+        { userId, tagId: ownTagOld, isPrimary: true },
+        { userId, tagId: ownTagA, isPrimary: false },
+      ]);
+      const ctx = ctxFor(
+        new Map([
+          ['a', ownTagA],
+          ['b', ownTagB],
+        ])
+      );
+
+      await handler.apply(ctx, [
+        { userId, roleTemplateKeys: ['viewer'], tagKeys: ['a', 'b'], primaryUserTagKey: 'a' },
+      ]);
+
+      const updated = userTags.updateUserTag!.mock.calls.map(([p]) => [p.tagId, p.isPrimary]);
+      expect(updated).toEqual(
+        expect.arrayContaining([
+          [ownTagA, true],
+          [ownTagOld, false],
+        ])
+      );
+      expect(updated.map(([tagId]) => tagId)).not.toContain(foreignTag);
+      expect(userTags.addUserTag).toHaveBeenCalledWith(
+        { userId, tagId: ownTagB, isPrimary: false },
+        ctx.tx
+      );
+    });
+
+    it("treats a tag the document produced as the project's even before project_tags lists it", async () => {
+      const { handler, userTags, exportRepo } = handlerWithPivots([
+        { userId, tagId: ownTagB, isPrimary: true },
+      ]);
+      exportRepo.getProjectTagDefinitions.mockResolvedValue([]);
+      const ctx = ctxFor(
+        new Map([
+          ['a', ownTagA],
+          ['b', ownTagB],
+        ])
+      );
+
+      await handler.apply(ctx, [
+        { userId, roleTemplateKeys: ['viewer'], tagKeys: ['a'], primaryUserTagKey: 'a' },
+      ]);
+
+      expect(userTags.updateUserTag).toHaveBeenCalledWith(
+        { userId, tagId: ownTagB, isPrimary: false },
+        ctx.tx
+      );
+    });
   });
 
   it('export projects user_tags as opaque tagKeys (sorted) and uses opaque role keys', async () => {
