@@ -33,8 +33,30 @@
       ]
     },
     "apps/web": {
-      "entry": ["app/**/*.{ts,tsx}"],
-      "project": ["**/*.{ts,tsx}"],
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "*.{test,spec}.{ts,tsx}",
+        "components/**/*.{test,spec}.{ts,tsx}",
+        "hooks/**/*.{test,spec}.{ts,tsx}",
+        "i18n/**/*.{test,spec}.{ts,tsx}",
+        "lib/**/*.{test,spec}.{ts,tsx}",
+        "stores/**/*.{test,spec}.{ts,tsx}",
+        "tests/**/*.{ts,tsx}"
+      ],
+      // A leading "**" matches only this workspace root under globster (Knip 6.50+).
+      // Name each source directory, and repeat that for test globs: Vitest's include
+      // pattern is itself a leading "**", so nested tests never become entries.
+      "project": [
+        "*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+        "components/**/*.{ts,tsx}",
+        "hooks/**/*.{ts,tsx}",
+        "i18n/**/*.{ts,tsx}",
+        "lib/**/*.{ts,tsx}",
+        "stores/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "types/**/*.{ts,tsx}"
+      ],
       // shadcn/ui generates a component's full API (e.g. AlertDialogPortal, SheetFooter,
       // SidebarMenuBadge) so consumers can compose freely; unused parts are normal for a
       // primitive library. See docs/contributing/code-quality/web.md § Tier 4.
@@ -54,6 +76,12 @@
     },
     "packages/@grantjs/*": {
       "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    // No vitest.config.ts here, so Knip falls back to Vitest's default include,
+    // a leading "**" that globster only matches at the package root.
+    "packages/@grantjs/core": {
+      "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     // Same blind spot pass 1 recorded for apps/api, at its source: pino-pretty is
