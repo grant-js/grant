@@ -19,12 +19,12 @@
     "@aws-sdk/client-ses": "^3",
     "form-data": "^4",
     "ioredis": "^6.1.1",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.90.0",
     "mailgun.js": "^14",
     "node-mailjet": "^6",
-    "nodemailer": "^10.6.3",
-    "next": "16.5.0",
-    "postgres": "^4.2.0",
+    "nodemailer": "^10.6.6",
+    "next": "16.5.1",
+    "postgres": "^4.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -32,14 +32,14 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10.16.0",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "@typescript/native": "npm:typescript@^7.0.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   }
 }
