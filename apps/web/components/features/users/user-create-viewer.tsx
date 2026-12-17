@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useGrant, type UseGrantResult } from '@grantjs/client/react';
 import { ResourceAction, ResourceSlug } from '@grantjs/constants';
-import { Tenant } from '@grantjs/schema';
+import { CreateUserInput, Tenant } from '@grantjs/schema';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
@@ -25,9 +25,17 @@ import { useUserMutations } from '@/hooks/users';
 import { useRouter } from '@/i18n/navigation';
 import { getEntityDetailUrl } from '@/lib/entity-detail-url';
 
+import { UserLinkIdentityDialog } from './user-link-identity-dialog';
 import { createUserSchema, UserCreateFormValues } from './user-types';
 
 const USER_CREATE_FORM_ID = 'user-create-form';
+
+/** A create refused because another user holds the address, waiting for the operator's answer. */
+interface PendingLink {
+  /** The create input without the address: what is created when the operator confirms. */
+  input: CreateUserInput;
+  email: string;
+}
 
 interface UserCreateViewerProps {
   sidebar: ReactNode;
@@ -35,12 +43,15 @@ interface UserCreateViewerProps {
 
 export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
   const t = useTranslations('user');
+  const tNotifications = useTranslations('users.notifications');
   usePageTitle('user.create');
   const scope = useScopeFromParams();
   const params = useParams();
   const router = useRouter();
-  const { createUser } = useUserMutations();
+  const { createUser, linkProjectUserIdentity } = useUserMutations();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingLink, setPendingLink] = useState<PendingLink | null>(null);
+  const [isLinking, setIsLinking] = useState(false);
 
   const requiresEmailVerification = useRequiresEmailVerificationForMutation(scope);
 
@@ -57,6 +68,13 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
     returnLoading: true,
   }) as UseGrantResult;
   const canSetEmail = Boolean(isProjectCreateScope && setEmailGrant.isGranted);
+  // The identity link exists in organization projects only.
+  const isOrganizationProject = scope?.tenant === Tenant.OrganizationProject;
+  const linkGrant = useGrant(ResourceSlug.ProjectUser, ResourceAction.LinkIdentity, {
+    scope,
+    enabled: isOrganizationProject,
+  });
+  const canLinkIdentity = Boolean(isOrganizationProject && linkGrant);
 
   const isCheckingCreateGrant = createGrant.isLoading;
   const canCreate = createGrant.isGranted;
@@ -81,6 +99,18 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
     router.back();
   };
 
+  const goToUser = (userId: string) => {
+    router.push(
+      getEntityDetailUrl({
+        organizationId: params.organizationId as string | undefined,
+        accountId: params.accountId as string | undefined,
+        projectId: params.projectId as string | undefined,
+        entitySegment: 'users',
+        entityId: userId,
+      })
+    );
+  };
+
   const handleSubmit = async (values: UserCreateFormValues) => {
     if (!scope || !canCreate) return;
     setIsSubmitting(true);
@@ -95,31 +125,79 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
 
       const email = canSetEmail && values.email?.trim() ? values.email.trim() : undefined;
 
-      const user = await createUser({
+      const inputWithoutEmail: CreateUserInput = {
         scope,
         name: values.name,
-        ...(email ? { email } : {}),
         roleIds: values.roleIds?.length ? values.roleIds : undefined,
         groupIds: values.groupIds?.length ? values.groupIds : undefined,
         permissionIds: values.permissionIds?.length ? values.permissionIds : undefined,
         tagIds: values.tagIds?.length ? values.tagIds : undefined,
         primaryTagId: values.primaryTagId || undefined,
         metadata: metadataValue,
-      });
+      };
 
-      if (user) {
-        router.push(
-          getEntityDetailUrl({
-            organizationId: params.organizationId as string | undefined,
-            accountId: params.accountId as string | undefined,
-            projectId: params.projectId as string | undefined,
-            entitySegment: 'users',
-            entityId: user.id,
-          })
-        );
+      let conflictOptions: { onConflict?: () => void; conflictDescription?: string } | undefined;
+      if (email) {
+        conflictOptions = canLinkIdentity
+          ? { onConflict: () => setPendingLink({ input: inputWithoutEmail, email }) }
+          : {
+              conflictDescription: isOrganizationProject
+                ? tNotifications('createEmailConflictNoLink')
+                : tNotifications('createEmailConflictAccountProject'),
+            };
       }
+
+      let user;
+      try {
+        user = await createUser(
+          { ...inputWithoutEmail, ...(email ? { email } : {}) },
+          conflictOptions
+        );
+      } catch {
+        // The mutation hook has already told the operator (or opened the link step).
+        return;
+      }
+
+      if (user) goToUser(user.id);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  /**
+   * Confirmed link: create the user without the address, then link it to the existing user.
+   * The two calls are not one transaction, so a failed link leaves the created user behind and
+   * says how to finish (Set email on it).
+   */
+  const handleConfirmLink = async () => {
+    if (!pendingLink || !scope) return;
+    setIsLinking(true);
+    try {
+      let created;
+      try {
+        created = await createUser(pendingLink.input, { silentSuccess: true });
+      } catch {
+        // The mutation hook has told the operator; nothing was created.
+        setPendingLink(null);
+        return;
+      }
+      if (!created) {
+        setPendingLink(null);
+        return;
+      }
+      try {
+        const linked = await linkProjectUserIdentity(
+          { userId: created.id, email: pendingLink.email, scope },
+          { errorDescription: tNotifications('createdWithoutEmail') }
+        );
+        setPendingLink(null);
+        goToUser(linked?.id ?? created.id);
+      } catch {
+        setPendingLink(null);
+        goToUser(created.id);
+      }
+    } finally {
+      setIsLinking(false);
     }
   };
 
@@ -172,6 +250,12 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       }
     >
       <div className="p-4">{renderContent()}</div>
+      <UserLinkIdentityDialog
+        email={pendingLink?.email ?? null}
+        isLinking={isLinking}
+        onConfirm={() => void handleConfirmLink()}
+        onCancel={() => setPendingLink(null)}
+      />
     </DashboardLayout>
   );
 }

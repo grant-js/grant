@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { mutate, toast } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace?: string) => (key: string) =>
+    namespace ? `${namespace}.${key}` : key,
+}));
+vi.mock('@apollo/client/react', () => ({ useMutation: () => [mutate] }));
+vi.mock('sonner', () => ({ toast }));
+
+import { useUserMutations } from './use-user-mutations';
+
+const scope = { tenant: 'ORGANIZATION_PROJECT', id: 'org-1:project-1' } as never;
+const conflict = () =>
+  Object.assign(new Error('raw API text'), { errors: [{ extensions: { code: 'CONFLICT' } }] });
+
+describe('useUserMutations createUser', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('hands a conflict to onConflict instead of the error toast', async () => {
+    mutate.mockRejectedValue(conflict());
+    const onConflict = vi.fn();
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(result.current.createUser({ scope, name: 'A' }, { onConflict })).rejects.toThrow();
+
+    expect(onConflict).toHaveBeenCalledOnce();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('shows conflictDescription instead of the raw API text on a conflict', async () => {
+    mutate.mockRejectedValue(conflict());
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(
+      result.current.createUser({ scope, name: 'A' }, { conflictDescription: 'what to do' })
+    ).rejects.toThrow();
+
+    expect(toast.error).toHaveBeenCalledWith('users.notifications.createError', {
+      description: 'what to do',
+    });
+  });
+
+  it('keeps the generic toast for any other error', async () => {
+    mutate.mockRejectedValue(new Error('boom'));
+    const onConflict = vi.fn();
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(
+      result.current.createUser(
+        { scope, name: 'A' },
+        { onConflict, conflictDescription: 'what to do' }
+      )
+    ).rejects.toThrow();
+
+    expect(onConflict).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('users.notifications.createError', {
+      description: 'boom',
+    });
+  });
+
+  it('skips the success toast when silentSuccess is set', async () => {
+    mutate.mockResolvedValue({ data: { createUser: { id: 'u1' } } });
+    const { result } = renderHook(() => useUserMutations());
+
+    await result.current.createUser({ scope, name: 'A' }, { silentSuccess: true });
+    expect(toast.success).not.toHaveBeenCalled();
+
+    await result.current.createUser({ scope, name: 'A' });
+    expect(toast.success).toHaveBeenCalledWith('users.notifications.createSuccess');
+  });
+});

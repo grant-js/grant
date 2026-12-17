@@ -5,24 +5,15 @@ import { useTranslations } from 'next-intl';
 import { useGrant, type UseGrantResult } from '@grantjs/client/react';
 import { ResourceAction, ResourceSlug } from '@grantjs/constants';
 import { Tenant, User as UserType } from '@grantjs/schema';
-import { Link2 } from 'lucide-react';
 import { z } from 'zod';
 
 import { DialogField, EditDialog } from '@/components/common';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { useRequiresEmailVerificationForMutation } from '@/hooks/auth';
 import { useScopeFromParams } from '@/hooks/common';
 import { useUserMutations } from '@/hooks/users';
 import { useUsersStore } from '@/stores/users.store';
+
+import { UserLinkIdentityDialog } from './user-link-identity-dialog';
 
 const setEmailSchema = z.object({
   email: z.email('errors.validation.invalidEmail'),
@@ -40,7 +31,6 @@ interface PendingLink {
 }
 
 export function UserSetEmailDialog() {
-  const t = useTranslations('users.linkIdentityDialog');
   const tNotifications = useTranslations('users.notifications');
   const scope = useScopeFromParams();
   const { setProjectUserEmail, linkProjectUserIdentity } = useUserMutations();
@@ -134,37 +124,12 @@ export function UserSetEmailDialog() {
         onUpdate={handleUpdate}
         onOpenChange={handleOpenChange}
       />
-      <AlertDialog
-        open={!!pendingLink}
-        onOpenChange={(open) => {
-          if (!open && !isLinking) setPendingLink(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <Link2 className="h-5 w-5" />
-              {t('title')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('description', { email: pendingLink?.email ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <p className="text-sm text-muted-foreground">{t('consequences')}</p>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLinking}>{t('cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isLinking}
-              onClick={(event) => {
-                event.preventDefault();
-                void handleLink();
-              }}
-            >
-              {isLinking ? t('linking') : t('confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UserLinkIdentityDialog
+        email={pendingLink?.email ?? null}
+        isLinking={isLinking}
+        onConfirm={() => void handleLink()}
+        onCancel={() => setPendingLink(null)}
+      />
     </>
   );
 }

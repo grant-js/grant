@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { Tenant } from '@grantjs/schema';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ADDRESS = 'holder@example.test';
+const state = {
+  scope: { tenant: Tenant.OrganizationProject as Tenant, id: 'org-1:project-1' },
+  grants: { Create: true, SetEmail: true, LinkIdentity: true } as Record<string, boolean>,
+};
+const push = vi.fn();
+const createUser = vi.fn();
+const linkProjectUserIdentity = vi.fn();
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace?: string) => (key: string, values?: Record<string, unknown>) => {
+    const full = namespace ? `${namespace}.${key}` : key;
+    return values ? `${full} ${Object.values(values).join(' ')}` : full;
+  },
+}));
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ organizationId: 'org-1', projectId: 'project-1' }),
+}));
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
+vi.mock('@grantjs/client/react', () => ({
+  useGrant: (_resource: string, action: string, options: { returnLoading?: boolean }) =>
+    options.returnLoading
+      ? { isGranted: state.grants[action] ?? false, isLoading: false }
+      : (state.grants[action] ?? false),
+}));
+vi.mock('@/hooks', () => ({ usePageTitle: () => undefined }));
+vi.mock('@/hooks/auth', () => ({ useRequiresEmailVerificationForMutation: () => false }));
+vi.mock('@/hooks/common', () => ({ useScopeFromParams: () => state.scope }));
+vi.mock('@/hooks/users', () => ({
+  useUserMutations: () => ({ createUser, linkProjectUserIdentity }),
+}));
+vi.mock('@/lib/entity-detail-url', () => ({
+  getEntityDetailUrl: ({ entityId }: { entityId: string }) => `/users/${entityId}`,
+}));
+vi.mock('@/components/common', () => ({
+  EntityCreateToolbar: ({ formId }: { formId: string }) => (
+    <button type="submit" form={formId}>
+      submit-create
+    </button>
+  ),
+  FullPageLoader: () => null,
+}));
+vi.mock('@/components/layout', () => ({
+  DashboardLayout: ({
+    children,
+    actions,
+  }: {
+    children: React.ReactNode;
+    actions: React.ReactNode;
+  }) => (
+    <div>
+      {actions}
+      {children}
+    </div>
+  ),
+  FeatureDetailLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+// The form cards are other components' concern: one name input and one email input are enough.
+vi.mock('@/components/features/user/user-create-general-card', async () => {
+  const { useFormContext } = await import('react-hook-form');
+  return {
+    UserCreateGeneralCard: () => {
+      const { register } = useFormContext();
+      return (
+        <div>
+          <input aria-label="name" {...register('name')} />
+          <input aria-label="email" {...register('email')} />
+        </div>
+      );
+    },
+  };
+});
+vi.mock('@/components/features/user/user-create-groups', () => ({ UserCreateGroups: () => null }));
+vi.mock('@/components/features/user/user-create-metadata-card', () => ({
+  UserCreateMetadataCard: () => null,
+}));
+vi.mock('@/components/features/user/user-create-permissions', () => ({
+  UserCreatePermissions: () => null,
+}));
+vi.mock('@/components/features/user/user-create-roles', () => ({ UserCreateRoles: () => null }));
+vi.mock('@/components/features/user/user-create-tags', () => ({ UserCreateTags: () => null }));
+
+import { UserCreateViewer } from './user-create-viewer';
+
+function conflict() {
+  return Object.assign(new Error('conflict'), {
+    errors: [{ extensions: { code: 'CONFLICT' } }],
+  });
+}
+
+/** `createUser` as the hook behaves: with an email it is refused; the caller's option decides. */
+function refuseEmailedCreate() {
+  createUser.mockImplementation(
+    async (
+      input: { email?: string },
+      options?: { onConflict?: () => void; conflictDescription?: string }
+    ) => {
+      if (input.email) {
+        options?.onConflict?.();
+        throw conflict();
+      }
+      return { id: 'created-1' };
+    }
+  );
+}
+
+async function fillAndSubmit() {
+  render(<UserCreateViewer sidebar={null} />);
+  fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Operator' } });
+  fireEvent.change(screen.getByLabelText('email'), { target: { value: ADDRESS } });
+  fireEvent.click(screen.getByText('submit-create'));
+  await waitFor(() => expect(createUser).toHaveBeenCalled());
+}
+
+describe('UserCreateViewer email conflict', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.scope = { tenant: Tenant.OrganizationProject, id: 'org-1:project-1' };
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: true };
+    refuseEmailedCreate();
+  });
+
+  it('opens the link step on a conflict and creates nothing yet', async () => {
+    await fillAndSubmit();
+
+    expect(await screen.findByText('users.linkIdentityDialog.title')).toBeTruthy();
+    expect(screen.getByText(`users.linkIdentityDialog.description ${ADDRESS}`)).toBeTruthy();
+    expect(createUser).toHaveBeenCalledTimes(1);
+    expect(createUser.mock.calls[0][0]).toMatchObject({ email: ADDRESS });
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('on confirm creates without the email, then links, then opens the linked user', async () => {
+    linkProjectUserIdentity.mockResolvedValue({ id: 'holder-1' });
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+
+    await waitFor(() => expect(linkProjectUserIdentity).toHaveBeenCalled());
+    expect(createUser).toHaveBeenCalledTimes(2);
+    const [secondInput, secondOptions] = createUser.mock.calls[1];
+    expect(secondInput).not.toHaveProperty('email');
+    expect(secondInput).toMatchObject({ name: 'Operator' });
+    expect(secondOptions).toEqual({ silentSuccess: true });
+    expect(linkProjectUserIdentity.mock.calls[0][0]).toEqual({
+      userId: 'created-1',
+      email: ADDRESS,
+      scope: state.scope,
+    });
+    expect(createUser.mock.invocationCallOrder[1]).toBeLessThan(
+      linkProjectUserIdentity.mock.invocationCallOrder[0]
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/users/holder-1'));
+  });
+
+  it('on cancel creates nothing and keeps the form values', async () => {
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.cancel'));
+
+    await waitFor(() => expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull());
+    expect(createUser).toHaveBeenCalledTimes(1);
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('Operator');
+    expect((screen.getByLabelText('email') as HTMLInputElement).value).toBe(ADDRESS);
+  });
+
+  it('tells the operator to use Set email when the link fails after the create', async () => {
+    linkProjectUserIdentity.mockRejectedValue(new Error('link failed'));
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/users/created-1'));
+    expect(linkProjectUserIdentity.mock.calls[0][1]).toEqual({
+      errorDescription: 'users.notifications.createdWithoutEmail',
+    });
+  });
+
+  it('without LinkIdentity offers no link and passes a conflict message', async () => {
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: false };
+    await fillAndSubmit();
+
+    expect(createUser.mock.calls[0][1]).toEqual({
+      conflictDescription: 'users.notifications.createEmailConflictNoLink',
+    });
+    expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull();
+  });
+
+  it('in an account project offers no link and passes its own message', async () => {
+    state.scope = { tenant: Tenant.AccountProject, id: 'account-1:project-1' };
+    await fillAndSubmit();
+
+    expect(createUser.mock.calls[0][1]).toEqual({
+      conflictDescription: 'users.notifications.createEmailConflictAccountProject',
+    });
+    expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull();
+  });
+});
