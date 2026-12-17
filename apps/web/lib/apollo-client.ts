@@ -462,12 +462,17 @@ const authLink = new SetContextLink((prevContext, _operation) => {
   }
 });
 
+/**
+ * An operation is re-sent only (1) after a successful session refresh and (2) after a verified
+ * MFA step-up. Returning nothing from the handler lets the original error reach the caller, so
+ * every other error is delivered once and the operation is not sent a second time.
+ */
 const errorLink = new ErrorLink(({ error, operation, forward }) => {
-  if (clearingSession) return forward(operation);
+  // The session is being cleared: a re-send would only be refused again.
+  if (clearingSession) return;
 
-  if (operation.operationName === 'RefreshSession') {
-    return forward(operation);
-  }
+  // A failed refresh is not retried here; `refreshSessionViaCookie` reports it to its caller.
+  if (operation.operationName === 'RefreshSession') return;
 
   const graphQLErrors = extractGraphQLErrors(error);
   const errorWithGQLErrors = hasGraphQLErrors(error) ? error : null;
@@ -511,8 +516,6 @@ const errorLink = new ErrorLink(({ error, operation, forward }) => {
       return;
     }
   }
-
-  return forward(operation);
 });
 
 export interface ApolloClientOptions {
