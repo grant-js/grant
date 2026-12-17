@@ -8,6 +8,7 @@ import { ResourceAction, ResourceSlug } from '@grantjs/constants';
 import { CreateUserInput, Tenant } from '@grantjs/schema';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { EntityCreateToolbar, FullPageLoader } from '@/components/common';
 import { UserCreateGeneralCard } from '@/components/features/user/user-create-general-card';
@@ -73,8 +74,11 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
   const linkGrant = useGrant(ResourceSlug.ProjectUser, ResourceAction.LinkIdentity, {
     scope,
     enabled: isOrganizationProject,
-  });
-  const canLinkIdentity = Boolean(isOrganizationProject && linkGrant);
+    returnLoading: true,
+  }) as UseGrantResult;
+  const canLinkIdentity = Boolean(isOrganizationProject && linkGrant.isGranted);
+  // Until the check resolves the page cannot tell "no permission" from "not yet known".
+  const isCheckingLinkGrant = isOrganizationProject && linkGrant.isLoading;
 
   const isCheckingCreateGrant = createGrant.isLoading;
   const canCreate = createGrant.isGranted;
@@ -112,7 +116,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
   };
 
   const handleSubmit = async (values: UserCreateFormValues) => {
-    if (!scope || !canCreate) return;
+    if (!scope || !canCreate || isCheckingLinkGrant) return;
     setIsSubmitting(true);
     try {
       const metadataValue =
@@ -183,12 +187,16 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       }
       if (!created) {
         setPendingLink(null);
+        toast.error(tNotifications('createError'));
         return;
       }
       try {
         const linked = await linkProjectUserIdentity(
           { userId: created.id, email: pendingLink.email, scope },
-          { errorDescription: tNotifications('createdWithoutEmail') }
+          {
+            errorDescription: tNotifications('createdWithoutEmail'),
+            conflictDescription: tNotifications('createdWithoutEmailCannotLink'),
+          }
         );
         setPendingLink(null);
         goToUser(linked?.id ?? created.id);
@@ -242,7 +250,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
         canRenderCreateForm ? (
           <EntityCreateToolbar
             formId={USER_CREATE_FORM_ID}
-            isSubmitting={isSubmitting}
+            isSubmitting={isSubmitting || isCheckingLinkGrant}
             onCancel={handleCancel}
             labelsNamespace="users"
           />

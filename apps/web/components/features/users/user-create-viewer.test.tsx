@@ -7,7 +7,9 @@ const ADDRESS = 'holder@example.test';
 const state = {
   scope: { tenant: Tenant.OrganizationProject as Tenant, id: 'org-1:project-1' },
   grants: { Create: true, SetEmail: true, LinkIdentity: true } as Record<string, boolean>,
+  linkGrantLoading: false,
 };
+const toastError = vi.fn();
 const push = vi.fn();
 const createUser = vi.fn();
 const linkProjectUserIdentity = vi.fn();
@@ -22,10 +24,14 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ organizationId: 'org-1', projectId: 'project-1' }),
 }));
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
+vi.mock('sonner', () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 vi.mock('@grantjs/client/react', () => ({
   useGrant: (_resource: string, action: string, options: { returnLoading?: boolean }) =>
     options.returnLoading
-      ? { isGranted: state.grants[action] ?? false, isLoading: false }
+      ? {
+          isGranted: state.grants[action] ?? false,
+          isLoading: action === 'LinkIdentity' && state.linkGrantLoading,
+        }
       : (state.grants[action] ?? false),
 }));
 vi.mock('@/hooks', () => ({ usePageTitle: () => undefined }));
@@ -38,8 +44,8 @@ vi.mock('@/lib/entity-detail-url', () => ({
   getEntityDetailUrl: ({ entityId }: { entityId: string }) => `/users/${entityId}`,
 }));
 vi.mock('@/components/common', () => ({
-  EntityCreateToolbar: ({ formId }: { formId: string }) => (
-    <button type="submit" form={formId}>
+  EntityCreateToolbar: ({ formId, isSubmitting }: { formId: string; isSubmitting: boolean }) => (
+    <button type="submit" form={formId} disabled={isSubmitting}>
       submit-create
     </button>
   ),
@@ -122,6 +128,7 @@ describe('UserCreateViewer email conflict', () => {
     vi.clearAllMocks();
     state.scope = { tenant: Tenant.OrganizationProject, id: 'org-1:project-1' };
     state.grants = { Create: true, SetEmail: true, LinkIdentity: true };
+    state.linkGrantLoading = false;
     refuseEmailedCreate();
   });
 
@@ -181,7 +188,98 @@ describe('UserCreateViewer email conflict', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/users/created-1'));
     expect(linkProjectUserIdentity.mock.calls[0][1]).toEqual({
       errorDescription: 'users.notifications.createdWithoutEmail',
+      conflictDescription: 'users.notifications.createdWithoutEmailCannotLink',
     });
+  });
+
+  it('closes the step and links nothing when the second create fails', async () => {
+    createUser.mockImplementation(
+      async (input: { email?: string }, options?: { onConflict?: () => void }) => {
+        if (input.email) {
+          options?.onConflict?.();
+          throw conflict();
+        }
+        throw new Error('second create failed');
+      }
+    );
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+
+    await waitFor(() => expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull());
+    expect(createUser).toHaveBeenCalledTimes(2);
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('shows the create failure toast when the second create returns no user', async () => {
+    createUser.mockImplementation(
+      async (input: { email?: string }, options?: { onConflict?: () => void }) => {
+        if (input.email) {
+          options?.onConflict?.();
+          throw conflict();
+        }
+        return undefined;
+      }
+    );
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+
+    await waitFor(() => expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull());
+    expect(toastError).toHaveBeenCalledWith('users.notifications.createError');
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('disables Confirm and Cancel while linking', async () => {
+    let finishLink: (value: { id: string }) => void = () => undefined;
+    linkProjectUserIdentity.mockReturnValue(
+      new Promise((resolve) => {
+        finishLink = resolve;
+      })
+    );
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+
+    const linking = await screen.findByText('users.linkIdentityDialog.linking');
+    expect((linking.closest('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByText('users.linkIdentityDialog.cancel').closest('button') as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+
+    finishLink({ id: 'holder-1' });
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/users/holder-1'));
+  });
+
+  it('leaves the step closed for a create error other than a conflict', async () => {
+    createUser.mockRejectedValue(new Error('boom'));
+    await fillAndSubmit();
+
+    await waitFor(() => expect(createUser).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull();
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps submit disabled while the link permission is still being checked', async () => {
+    state.linkGrantLoading = true;
+    render(<UserCreateViewer sidebar={null} />);
+
+    expect((screen.getByText('submit-create') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('user-create-form') as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it('does not wait for the link permission check in an account project', async () => {
+    state.scope = { tenant: Tenant.AccountProject, id: 'account-1:project-1' };
+    state.linkGrantLoading = true;
+    render(<UserCreateViewer sidebar={null} />);
+
+    expect((screen.getByText('submit-create') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('without LinkIdentity offers no link and passes a conflict message', async () => {

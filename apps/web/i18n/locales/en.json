@@ -1025,6 +1025,7 @@
       "createEmailConflictNoLink": "Another user already has this email address. You are not allowed to link a user to it. Ask an administrator, or create the user without an email address.",
       "createEmailConflictAccountProject": "Another user already has this email address. Use a different address, or create the user without one.",
       "createdWithoutEmail": "The user was created without an email address, but linking it to the existing user failed. Use Set email on the user to try again.",
+      "createdWithoutEmailCannotLink": "The user was created without an email address. The user who has this address cannot be linked to this project: they are already a member of it, or they are not part of the organization. You can delete the created user if you do not need it.",
       "linkIdentityError": "Failed to link the project user",
       "setPasswordSuccess": "Password set",
       "setPasswordError": "Failed to set password",

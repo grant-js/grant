@@ -204,10 +204,14 @@ export function useUserMutations() {
     }
   };
 
-  /** `errorDescription` replaces the raw API text when the caller knows what to do next. */
+  /**
+   * `errorDescription` replaces the raw API text when the caller knows what to do next.
+   * `conflictDescription` takes its place when the link itself is refused as a conflict (the
+   * holder is already in the project, or outside its organization): retrying cannot help.
+   */
   const handleLinkProjectUserIdentity = async (
     input: LinkProjectUserIdentityInput,
-    options?: { errorDescription?: string }
+    options?: { errorDescription?: string; conflictDescription?: string }
   ) => {
     try {
       const result = await linkProjectUserIdentity({
@@ -220,6 +224,7 @@ export function useUserMutations() {
       console.error('Error linking project user identity:', error);
       toast.error(t('notifications.linkIdentityError'), {
         description:
+          (hasGraphQLErrorCode(error, 'CONFLICT') ? options?.conflictDescription : undefined) ??
           options?.errorDescription ??
           (error instanceof Error ? error.message : 'An unknown error occurred'),
       });
