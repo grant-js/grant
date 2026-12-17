@@ -21,7 +21,8 @@ vi.mock('next-intl', () => ({
 vi.mock('@/components/common', () => ({
   DemoModeDialogProvider: ({ children }: { children: ReactNode }) => children,
   DemoModeDialogTrigger: () => null,
-  Logo: () => null,
+  LogoMark: () => null,
+  LogoWordmark: () => null,
 }));
 
 vi.mock('@/components/features/notifications', () => ({ NotificationBell: () => null }));
