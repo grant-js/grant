@@ -1,5 +1,11 @@
 # @grantjs/client
 
+## 1.35.3
+
+### Patch Changes
+
+- @grantjs/schema@1.35.3
+
 ## 1.35.2
 
 ### Patch Changes

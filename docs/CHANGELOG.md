@@ -1,5 +1,11 @@
 # grant-docs
 
+## 1.35.3
+
+### Patch Changes
+
+- 7b4f096: The identity link section of the CDM import and export guide notes that the create-user page offers the same link.
+
 ## 1.35.2
 
 No changes in this release.
