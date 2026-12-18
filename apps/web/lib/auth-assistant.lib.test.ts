@@ -33,6 +33,10 @@ describe('loginAssistantItemKeys', () => {
       'forgotPassword',
     ]);
   });
+
+  it('does not drop Google when GitHub is also configured', () => {
+    expect(loginAssistantItemKeys(['github', 'google'])).toContain('googleSignIn');
+  });
 });
 
 describe('login OAuth help copy', () => {

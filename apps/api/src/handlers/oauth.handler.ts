@@ -83,10 +83,21 @@ export class OAuthHandler extends CacheHandler {
     const providers = await Promise.all(
       SOCIAL_OAUTH_PROVIDERS.map(async (id) => {
         const service = this.oauthProviders.get(id);
-        return {
-          id,
-          configured: service ? await service.isConfigured() : false,
-        };
+        if (!service) {
+          return { id, configured: false };
+        }
+        try {
+          return { id, configured: await service.isConfigured() };
+        } catch (error) {
+          this.logger.warn(
+            {
+              provider: id,
+              error: error instanceof Error ? error.message : String(error),
+            },
+            'OAuth provider configuration check failed'
+          );
+          return { id, configured: false };
+        }
       })
     );
     return providers;

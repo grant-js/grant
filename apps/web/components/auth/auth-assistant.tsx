@@ -23,7 +23,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { loginAssistantItemKeys } from '@/lib/auth-assistant.lib';
+import { LOGIN_OAUTH_HELP_ITEM_KEYS, loginAssistantItemKeys } from '@/lib/auth-assistant.lib';
 import { getSocialOAuthProviders, type SocialOAuthProviderId } from '@/lib/oauth-providers';
 import { cn } from '@/lib/utils';
 
@@ -169,13 +169,23 @@ export function AuthAssistant({ pageId, className }: AuthAssistantProps) {
           {itemKeys.map((key) => {
             const titleKey = `${pageId}.${key}.title`;
             const descKey = `${pageId}.${key}.description`;
-            let title: string;
-            let description: string;
+            const isOauthHelp = Object.values(LOGIN_OAUTH_HELP_ITEM_KEYS).includes(key);
+            let title: string | null = null;
+            let description: string | null = null;
             try {
               title = t(titleKey);
               description = t(descKey);
             } catch {
-              return null;
+              if (!isOauthHelp) {
+                return null;
+              }
+            }
+            if (!title || !description) {
+              if (!isOauthHelp) {
+                return null;
+              }
+              title = title ?? key;
+              description = description ?? key;
             }
             const Icon = ITEM_ICONS[key];
             return (
