@@ -275,6 +275,10 @@
           "title": "Mit GitHub anmelden",
           "description": "Neue Nutzer können sich mit einem Klick per GitHub registrieren. Bestehende Nutzer verknüpfen ihr GitHub-Konto zur Anmeldung."
         },
+        "googleSignIn": {
+          "title": "Mit Google anmelden",
+          "description": "Neue Nutzer können sich mit einem Klick per Google registrieren. Bestehende Nutzer verknüpfen ihr Google-Konto zur Anmeldung."
+        },
         "forgotPassword": {
           "title": "Passwort vergessen?",
           "description": "Nutzen Sie den Link unter dem Formular, um einen sicheren Link zum Zurücksetzen an Ihre E-Mail zu erhalten."

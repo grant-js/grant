@@ -5,7 +5,7 @@ description: Configure GitHub and Google OAuth, how accounts are linked, and how
 
 # Sign-in providers
 
-Grant users authenticate with one or more **authentication methods**. Email/password is always available. GitHub and Google are optional **social OAuth** providers: enable each independently with a client ID and secret. Unconfigured providers are omitted from platform login, register, and Settings → Login & Security.
+Grant users authenticate with one or more **authentication methods**. Email/password is always available. GitHub and Google are optional **social OAuth** providers: enable each independently with a client ID and secret. Unconfigured providers are omitted from platform login, register, Settings → Login & Security, and the sign-in help accordion.
 
 **Project-app hosted sign-in uses a separate model.** Social providers for tenant products are configured as **per-project OAuth connections** (customer BYO apps), not the platform env vars below. See [Project OAuth](/core-concepts/project-oauth#social-connections-github-and-google). Platform env credentials may still be used as a **fallback** when a project has no BYO connection and `PROJECT_OAUTH_REQUIRE_BYO_SOCIAL` is false.
 

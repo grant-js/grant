@@ -277,6 +277,10 @@
           "title": "Sign in with GitHub",
           "description": "New users can create an account with GitHub in one click. Existing users will link their GitHub identity to sign in."
         },
+        "googleSignIn": {
+          "title": "Sign in with Google",
+          "description": "New users can create an account with Google in one click. Existing users will link their Google identity to sign in."
+        },
         "forgotPassword": {
           "title": "Forgot your password?",
           "description": "Use the link below the form to request a secure reset link sent to your email."
