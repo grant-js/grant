@@ -1,5 +1,16 @@
 # grant-web
 
+## 1.35.3
+
+### Patch Changes
+
+- 7b4f096: The create-user page offers the identity link when the address is already held by another user. An operator with `ProjectUser:LinkIdentity` in an organization project is asked to link: the page cannot know beforehand who holds the address, so the confirm step says the link is refused unless that user is an organization member not yet in the project. On confirm the user is created without the address and then linked, so a refused or failed link leaves the user in the project without an address and tells the operator to use Set email; on cancel nothing is created. Without the permission, or in an account project, the page explains the conflict instead of showing the raw API text. The confirm step is shared with the set-email dialog.
+- 4b3c1ab: A failed GraphQL operation is sent once. The Apollo error link re-sent every operation it did not handle itself, so a refused mutation (a `CONFLICT` on create user, a validation error) reached the API twice and counted twice against rate limits. The link now re-sends an operation only after a successful session refresh or a verified MFA step-up; every other error reaches the caller once.
+- @grantjs/client@1.35.3
+  - @grantjs/schema@1.35.3
+  - @grantjs/core@1.0.0
+  - @grantjs/constants@1.0.0
+
 ## 1.35.2
 
 ### Patch Changes
