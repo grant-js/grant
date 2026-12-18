@@ -18,6 +18,12 @@ interface UserLinkIdentityDialogProps {
   /** The address held by the existing user; the step is open while it is set. */
   email: string | null;
   isLinking: boolean;
+  /**
+   * Which text to show. `setEmail` (default): a project user exists and the holder is known to be
+   * an organization user outside this project. `create`: nothing exists yet and the page does not
+   * know who holds the address, so the text states what the link needs.
+   */
+  variant?: 'setEmail' | 'create';
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -29,10 +35,13 @@ interface UserLinkIdentityDialogProps {
 export function UserLinkIdentityDialog({
   email,
   isLinking,
+  variant = 'setEmail',
   onConfirm,
   onCancel,
 }: UserLinkIdentityDialogProps) {
   const t = useTranslations('users.linkIdentityDialog');
+  const descriptionKey = variant === 'create' ? 'createDescription' : 'description';
+  const consequencesKey = variant === 'create' ? 'createConsequences' : 'consequences';
 
   return (
     <AlertDialog
@@ -48,10 +57,10 @@ export function UserLinkIdentityDialog({
             {t('title')}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('description', { email: email ?? '' })}
+            {t(descriptionKey, { email: email ?? '' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <p className="text-sm text-muted-foreground">{t('consequences')}</p>
+        <p className="text-sm text-muted-foreground">{t(consequencesKey)}</p>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLinking}>{t('cancel')}</AlertDialogCancel>
           <AlertDialogAction

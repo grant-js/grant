@@ -997,6 +997,8 @@
       "title": "Link to the existing user?",
       "description": "The address {email} belongs to an existing user of your organization who is not in this project.",
       "consequences": "That user takes this project user's place: its roles, groups, permissions, API keys and project password move to them, and this project user is removed. Only this project changes, and they get an email saying so.",
+      "createDescription": "The address {email} already belongs to another user.",
+      "createConsequences": "If you confirm, the user is created without the email address and then linked to that existing user. They become the project member with the roles, groups, permissions and tags chosen in this form, and they get an email saying so. The link only works when they are a member of your organization and not yet in this project; otherwise it is refused and the new user stays in the project without an email address.",
       "confirm": "Link user",
       "cancel": "Cancel",
       "linking": "Linking..."

@@ -357,7 +357,7 @@ An import with `findBy: key` creates a user with no address for a person whose s
 - **The next import.** With `findBy: key`, the key resolves to the identity through the moved membership marker (`reuse-keyed`): nobody is created and the keyed user does not come back. With `findBy: email` for the same person, the address resolves to the identity, as for any reused identity, and the membership marker is rewritten to the address.
 - **A `grantUserId` hint cannot do this:** once the key resolves to the keyed user, naming another user is refused. The hint prevents new duplicates; the link repairs existing ones.
 - **No removal event.** See [`project.user_identity_linked`](./events-webhooks-notifications.md) for what a mirror reads.
-- **The create page offers the same link.** When Users, Create is refused because another user of the organization already holds the address, an operator with `ProjectUser:LinkIdentity` is asked whether to link: on confirm Grant creates the user without the address and links it, and on cancel nothing is created.
+- **The create page offers the same link.** When another user already holds the address, an operator with `ProjectUser:LinkIdentity` is asked whether to link. On confirm Grant creates the user without the address, then links it to the holder; these are two separate steps, so if the link is refused (the holder is already in the project, or is not a member of the organization) the user stays without an address, to delete or to fix with Set email. On cancel nothing is created.
 
 ### Deletion tombstones {#deletion-tombstones}
 

@@ -44,10 +44,23 @@ vi.mock('@/lib/entity-detail-url', () => ({
   getEntityDetailUrl: ({ entityId }: { entityId: string }) => `/users/${entityId}`,
 }));
 vi.mock('@/components/common', () => ({
-  EntityCreateToolbar: ({ formId, isSubmitting }: { formId: string; isSubmitting: boolean }) => (
-    <button type="submit" form={formId} disabled={isSubmitting}>
-      submit-create
-    </button>
+  EntityCreateToolbar: ({
+    formId,
+    isSubmitting,
+    submitDisabled = false,
+  }: {
+    formId: string;
+    isSubmitting: boolean;
+    submitDisabled?: boolean;
+  }) => (
+    <div data-submitting={String(isSubmitting)}>
+      <button type="submit" form={formId} disabled={isSubmitting || submitDisabled}>
+        submit-create
+      </button>
+      <button type="button" disabled={isSubmitting}>
+        cancel-create
+      </button>
+    </div>
   ),
   FullPageLoader: () => null,
 }));
@@ -136,7 +149,10 @@ describe('UserCreateViewer email conflict', () => {
     await fillAndSubmit();
 
     expect(await screen.findByText('users.linkIdentityDialog.title')).toBeTruthy();
-    expect(screen.getByText(`users.linkIdentityDialog.description ${ADDRESS}`)).toBeTruthy();
+    expect(screen.getByText(`users.linkIdentityDialog.createDescription ${ADDRESS}`)).toBeTruthy();
+    expect(screen.getByText('users.linkIdentityDialog.createConsequences')).toBeTruthy();
+    expect(screen.queryByText(`users.linkIdentityDialog.description ${ADDRESS}`)).toBeNull();
+    expect(screen.queryByText('users.linkIdentityDialog.consequences')).toBeNull();
     expect(createUser).toHaveBeenCalledTimes(1);
     expect(createUser.mock.calls[0][0]).toMatchObject({ email: ADDRESS });
     expect(linkProjectUserIdentity).not.toHaveBeenCalled();
@@ -164,6 +180,24 @@ describe('UserCreateViewer email conflict', () => {
       linkProjectUserIdentity.mock.invocationCallOrder[0]
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith('/users/holder-1'));
+  });
+
+  it('links with the scope captured at submit, not the one of the later render', async () => {
+    linkProjectUserIdentity.mockResolvedValue({ id: 'holder-1' });
+    const submitScope = state.scope;
+    const view = render(<UserCreateViewer sidebar={null} />);
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Operator' } });
+    fireEvent.change(screen.getByLabelText('email'), { target: { value: ADDRESS } });
+    fireEvent.click(screen.getByText('submit-create'));
+    const confirm = await screen.findByText('users.linkIdentityDialog.confirm');
+
+    state.scope = { tenant: Tenant.OrganizationProject, id: 'org-1:project-2' };
+    view.rerender(<UserCreateViewer sidebar={null} />);
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(linkProjectUserIdentity).toHaveBeenCalled());
+    expect(createUser.mock.calls[1][0].scope).toEqual(submitScope);
+    expect(linkProjectUserIdentity.mock.calls[0][0].scope).toEqual(submitScope);
   });
 
   it('on cancel creates nothing and keeps the form values', async () => {
@@ -269,6 +303,11 @@ describe('UserCreateViewer email conflict', () => {
     render(<UserCreateViewer sidebar={null} />);
 
     expect((screen.getByText('submit-create') as HTMLButtonElement).disabled).toBe(true);
+    // Checking the permission is not submitting: the toolbar keeps its label and Cancel stays usable.
+    expect(screen.getByText('submit-create').parentElement?.getAttribute('data-submitting')).toBe(
+      'false'
+    );
+    expect((screen.getByText('cancel-create') as HTMLButtonElement).disabled).toBe(false);
     fireEvent.submit(document.getElementById('user-create-form') as HTMLFormElement);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(createUser).not.toHaveBeenCalled();

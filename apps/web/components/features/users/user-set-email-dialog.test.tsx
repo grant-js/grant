@@ -88,6 +88,8 @@ describe('UserSetEmailDialog identity link step', () => {
     fireEvent.click(screen.getByText('submit-email'));
     expect(await screen.findByText('users.linkIdentityDialog.title')).toBeTruthy();
     expect(screen.getByText(`users.linkIdentityDialog.description ${ADDRESS}`)).toBeTruthy();
+    expect(screen.getByText('users.linkIdentityDialog.consequences')).toBeTruthy();
+    expect(screen.queryByText('users.linkIdentityDialog.createDescription')).toBeNull();
 
     fireEvent.click(screen.getByText('users.linkIdentityDialog.confirm'));
     await waitFor(() =>

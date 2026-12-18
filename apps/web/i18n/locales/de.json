@@ -982,6 +982,8 @@
       "title": "Mit dem bestehenden Benutzer verknüpfen?",
       "description": "Die Adresse {email} gehört einem bestehenden Benutzer Ihrer Organisation, der nicht in diesem Projekt ist.",
       "consequences": "Dieser Benutzer übernimmt den Platz dieses Projektbenutzers: Rollen, Gruppen, Berechtigungen, API-Schlüssel und das Projektpasswort gehen auf ihn über, und dieser Projektbenutzer wird entfernt. Nur dieses Projekt ändert sich, und er erhält eine E-Mail darüber.",
+      "createDescription": "Die Adresse {email} gehört bereits einem anderen Benutzer.",
+      "createConsequences": "Wenn Sie bestätigen, wird der Benutzer ohne E-Mail-Adresse erstellt und anschließend mit diesem bestehenden Benutzer verknüpft. Dieser wird Projektmitglied mit den Rollen, Gruppen, Berechtigungen und Tags aus diesem Formular und erhält eine E-Mail darüber. Die Verknüpfung klappt nur, wenn er Mitglied Ihrer Organisation und noch nicht in diesem Projekt ist; andernfalls wird sie abgelehnt, und der neue Benutzer bleibt ohne E-Mail-Adresse im Projekt.",
       "confirm": "Benutzer verknüpfen",
       "cancel": "Abbrechen",
       "linking": "Wird verknüpft..."

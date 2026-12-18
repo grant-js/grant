@@ -174,7 +174,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
    * says how to finish (Set email on it).
    */
   const handleConfirmLink = async () => {
-    if (!pendingLink || !scope) return;
+    if (!pendingLink) return;
     setIsLinking(true);
     try {
       let created;
@@ -192,7 +192,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       }
       try {
         const linked = await linkProjectUserIdentity(
-          { userId: created.id, email: pendingLink.email, scope },
+          { userId: created.id, email: pendingLink.email, scope: pendingLink.input.scope },
           {
             errorDescription: tNotifications('createdWithoutEmail'),
             conflictDescription: tNotifications('createdWithoutEmailCannotLink'),
@@ -250,7 +250,8 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
         canRenderCreateForm ? (
           <EntityCreateToolbar
             formId={USER_CREATE_FORM_ID}
-            isSubmitting={isSubmitting || isCheckingLinkGrant}
+            isSubmitting={isSubmitting}
+            submitDisabled={isCheckingLinkGrant}
             onCancel={handleCancel}
             labelsNamespace="users"
           />
@@ -261,6 +262,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       <UserLinkIdentityDialog
         email={pendingLink?.email ?? null}
         isLinking={isLinking}
+        variant="create"
         onConfirm={() => void handleConfirmLink()}
         onCancel={() => setPendingLink(null)}
       />
