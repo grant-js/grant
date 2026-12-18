@@ -78,7 +78,7 @@ export function Header() {
           <div className="flex-shrink-0">
             <Link href="/" className="flex items-center gap-2" aria-label={t('app.title')}>
               <LogoMark className="h-8 w-auto" />
-              <LogoWordmark className="h-[22px] w-auto" />
+              <LogoWordmark className="h-[22px] w-auto translate-y-[4px]" />
             </Link>
           </div>
 
