@@ -91,18 +91,42 @@ export function useUserMutations() {
     }
   );
 
-  const handleCreateUser = async (input: CreateUserInput) => {
+  /**
+   * `onConflict`: called instead of the error toast when another user holds the address, so a
+   * caller that can offer the identity link takes over. Without it, `conflictDescription`
+   * replaces the raw API text in the toast; any other error keeps the generic toast. The error
+   * is rethrown either way. `silentSuccess` skips the success toast for a caller that follows
+   * the create with a step of its own (the link) and reports the outcome itself.
+   */
+  const handleCreateUser = async (
+    input: CreateUserInput,
+    options?: {
+      onConflict?: () => void;
+      conflictDescription?: string;
+      silentSuccess?: boolean;
+    }
+  ) => {
     try {
       const result = await createUser({
         variables: { input },
       });
 
-      toast.success(t('notifications.createSuccess'));
+      if (!options?.silentSuccess) toast.success(t('notifications.createSuccess'));
       return result.data?.createUser;
     } catch (error) {
+      const conflict = hasGraphQLErrorCode(error, 'CONFLICT');
+      if (conflict && options?.onConflict) {
+        options.onConflict();
+        throw error;
+      }
       console.error('Error creating user:', error);
       toast.error(t('notifications.createError'), {
-        description: error instanceof Error ? error.message : 'An unknown error occurred',
+        description:
+          conflict && options?.conflictDescription
+            ? options.conflictDescription
+            : error instanceof Error
+              ? error.message
+              : 'An unknown error occurred',
       });
       throw error;
     }
@@ -180,7 +204,15 @@ export function useUserMutations() {
     }
   };
 
-  const handleLinkProjectUserIdentity = async (input: LinkProjectUserIdentityInput) => {
+  /**
+   * `errorDescription` replaces the raw API text when the caller knows what to do next.
+   * `conflictDescription` takes its place when the link itself is refused as a conflict (the
+   * holder is already in the project, or outside its organization): retrying cannot help.
+   */
+  const handleLinkProjectUserIdentity = async (
+    input: LinkProjectUserIdentityInput,
+    options?: { errorDescription?: string; conflictDescription?: string }
+  ) => {
     try {
       const result = await linkProjectUserIdentity({
         variables: { input },
@@ -191,7 +223,10 @@ export function useUserMutations() {
     } catch (error) {
       console.error('Error linking project user identity:', error);
       toast.error(t('notifications.linkIdentityError'), {
-        description: error instanceof Error ? error.message : 'An unknown error occurred',
+        description:
+          (hasGraphQLErrorCode(error, 'CONFLICT') ? options?.conflictDescription : undefined) ??
+          options?.errorDescription ??
+          (error instanceof Error ? error.message : 'An unknown error occurred'),
       });
       throw error;
     }
