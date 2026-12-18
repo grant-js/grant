@@ -273,4 +273,78 @@ describe('apollo error link: an operation is re-sent only after a refresh or an 
     expect(authorizationOf(callsFor(fetchMock, 'UpdateA')[1])).toBe('Bearer new-token');
     expect(authorizationOf(callsFor(fetchMock, 'UpdateB')[1])).toBe('Bearer new-token');
   });
+
+  describe('while the session is being cleared', () => {
+    /**
+     * Starts a real session clear: a refused refresh makes the error link call
+     * `clearSessionAndAuth`, whose logout request is held open until `finishClearing`.
+     */
+    async function startClearingSession(extra: Record<string, () => Response>) {
+      vi.mocked(refreshSessionViaCookie).mockResolvedValue(false);
+      let finishClearing: () => void = () => {};
+      const logoutHeld = new Promise<Response>((resolve) => {
+        finishClearing = () => resolve(successResponse());
+      });
+      const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+        const body = String(init?.body);
+        const name = Object.keys(extra).find((n) => body.includes(`"operationName":"${n}"`));
+        if (name) return extra[name]();
+        return logoutHeld;
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const client = getClient();
+      await client
+        .mutate({ mutation: namedMutation('FirstThing'), variables: { id: 'a' } })
+        .catch(() => null);
+      await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2));
+      expect(refreshSessionViaCookie).toHaveBeenCalledTimes(1);
+      return { client, fetchMock, finishClearing };
+    }
+
+    it('sends an unauthorized operation once, without a refresh, and hands the error to the caller', async () => {
+      const { client, fetchMock, finishClearing } = await startClearingSession({
+        FirstThing: () => errorResponse({ code: 'UNAUTHENTICATED' }),
+        SecondThing: () => errorResponse({ code: 'UNAUTHENTICATED', marker: 'second' }),
+      });
+      try {
+        const error = await client
+          .mutate({ mutation: namedMutation('SecondThing'), variables: { id: 'b' } })
+          .then(
+            () => null,
+            (e: unknown) => e as { errors: ReadonlyArray<{ extensions?: Record<string, unknown> }> }
+          );
+
+        expect(error?.errors[0].extensions?.marker).toBe('second');
+        expect(callsFor(fetchMock, 'SecondThing')).toHaveLength(1);
+        expect(refreshSessionViaCookie).toHaveBeenCalledTimes(1);
+      } finally {
+        finishClearing();
+        await vi.waitFor(() => expect(useAuthStore.getState().accessToken).toBeNull());
+      }
+    });
+
+    it('sends an MFA-required operation once, opens no step-up, and hands the error to the caller', async () => {
+      const { client, fetchMock, finishClearing } = await startClearingSession({
+        FirstThing: () => errorResponse({ code: 'UNAUTHENTICATED' }),
+        SecondThing: () => errorResponse({ code: 'FORBIDDEN', reason: 'MFA_REQUIRED' }),
+      });
+      try {
+        const error = await client
+          .mutate({ mutation: namedMutation('SecondThing'), variables: { id: 'b' } })
+          .then(
+            () => null,
+            (e: unknown) => e as { errors: ReadonlyArray<{ extensions?: Record<string, unknown> }> }
+          );
+
+        expect(error?.errors[0].extensions?.reason).toBe('MFA_REQUIRED');
+        expect(useMfaStepUpStore.getState().isOpen).toBe(false);
+        expect(callsFor(fetchMock, 'SecondThing')).toHaveLength(1);
+        expect(refreshSessionViaCookie).toHaveBeenCalledTimes(1);
+      } finally {
+        finishClearing();
+        await vi.waitFor(() => expect(useAuthStore.getState().accessToken).toBeNull());
+      }
+    });
+  });
 });
