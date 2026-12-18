@@ -505,6 +505,9 @@
   text-align: center;
 }
 
+.VPHome .VPFeatures .VPFeature .box { align-items: center; }
+.VPHome .VPFeatures .VPFeature .VPImage { display: block; margin: 0 auto 1.25rem; }
+
 /* Header anchor positioning */
 .vp-doc h2 .header-anchor {
   top: 15px;
