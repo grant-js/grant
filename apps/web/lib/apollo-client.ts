@@ -471,7 +471,7 @@ const errorLink = new ErrorLink(({ error, operation, forward }) => {
   // The session is being cleared: a re-send would only be refused again.
   if (clearingSession) return;
 
-  // A failed refresh is not retried here; `refreshSessionViaCookie` reports it to its caller.
+  // A failed RefreshSession is not retried here; its only caller, `refreshSessionMutation`, handles the failure.
   if (operation.operationName === 'RefreshSession') return;
 
   const graphQLErrors = extractGraphQLErrors(error);

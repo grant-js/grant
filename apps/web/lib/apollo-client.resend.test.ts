@@ -30,6 +30,28 @@ function mutation() {
   return gql(`mutation UpdateThing($id: ID!) { noop(id: $id) }`);
 }
 
+function namedMutation(name: string) {
+  return gql(`mutation ${name}($id: ID!) { noop(id: $id) }`);
+}
+
+function statusResponse(status: number) {
+  return new Response(JSON.stringify({ errors: [{ message: 'Failed' }] }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function authorizationOf(call: unknown) {
+  return ((call as [string, RequestInit])[1].headers as Record<string, string>).authorization;
+}
+
+/** Calls whose body is the given operation; a session clear also sends a logout request. */
+function callsFor(fetchMock: { mock: { calls: unknown[] } }, operationName: string) {
+  return fetchMock.mock.calls.filter((call) =>
+    String((call as [string, RequestInit])[1].body).includes(`"operationName":"${operationName}"`)
+  );
+}
+
 function stubFetch(...responses: Array<() => Response>) {
   const fetchMock = vi.fn(async () => {
     const next = responses[Math.min(fetchMock.mock.calls.length - 1, responses.length - 1)];
@@ -131,5 +153,124 @@ describe('apollo error link: an operation is re-sent only after a refresh or an 
 
     await expect(pending).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends once and hands the error to the caller when the network fails', async () => {
+    const fetchMock = stubFetch(() => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    await expect(
+      getClient().mutate({ mutation: mutation(), variables: { id: 'x' } })
+    ).rejects.toThrow();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshSessionViaCookie).not.toHaveBeenCalled();
+  });
+
+  it.each([500, 503, 429])('sends once when the server answers HTTP %i', async (status) => {
+    const fetchMock = stubFetch(() => statusResponse(status));
+
+    await expect(
+      getClient().mutate({ mutation: mutation(), variables: { id: 'x' } })
+    ).rejects.toThrow();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshSessionViaCookie).not.toHaveBeenCalled();
+  });
+
+  it('sends an unauthorized Login once, without a refresh', async () => {
+    const fetchMock = stubFetch(
+      () => errorResponse({ code: 'UNAUTHENTICATED' }),
+      () => successResponse()
+    );
+
+    await expect(
+      getClient().mutate({ mutation: namedMutation('Login'), variables: { id: 'x' } })
+    ).rejects.toThrow();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshSessionViaCookie).not.toHaveBeenCalled();
+  });
+
+  it('sends an erroring RefreshSession once, without a refresh', async () => {
+    const fetchMock = stubFetch(
+      () => errorResponse({ code: 'UNAUTHENTICATED' }),
+      () => successResponse()
+    );
+
+    await expect(
+      getClient().mutate({ mutation: namedMutation('RefreshSession'), variables: { id: 'x' } })
+    ).rejects.toThrow();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshSessionViaCookie).not.toHaveBeenCalled();
+  });
+
+  it('does not re-send when the refresh fails, and clears the session', async () => {
+    vi.mocked(refreshSessionViaCookie).mockResolvedValue(false);
+    const fetchMock = stubFetch(
+      () => errorResponse({ code: 'UNAUTHENTICATED' }),
+      () => successResponse()
+    );
+
+    await getClient()
+      .mutate({ mutation: mutation(), variables: { id: 'x' } })
+      .catch(() => null);
+
+    await vi.waitFor(() => expect(useAuthStore.getState().accessToken).toBeNull());
+    expect(refreshSessionViaCookie).toHaveBeenCalledTimes(1);
+    expect(callsFor(fetchMock, 'UpdateThing')).toHaveLength(1);
+  });
+
+  it('re-sends only once when the second send is refused again', async () => {
+    vi.mocked(refreshSessionViaCookie).mockImplementation(async () => {
+      useAuthStore.setState({ accessToken: 'new-token' });
+      return true;
+    });
+    const fetchMock = stubFetch(
+      () => errorResponse({ code: 'UNAUTHENTICATED', marker: 'first' }),
+      () => errorResponse({ code: 'UNAUTHENTICATED', marker: 'second' })
+    );
+
+    const error = await getClient()
+      .mutate({ mutation: mutation(), variables: { id: 'x' } })
+      .then(
+        () => null,
+        (e: unknown) => e as { errors: ReadonlyArray<{ extensions?: Record<string, unknown> }> }
+      );
+
+    expect(refreshSessionViaCookie).toHaveBeenCalledTimes(1);
+    expect(callsFor(fetchMock, 'UpdateThing')).toHaveLength(2);
+    expect(error?.errors?.[0].extensions?.marker).toBe('second');
+  });
+
+  it('re-sends each of two simultaneous unauthorized operations once after the refresh', async () => {
+    // The refresh is mocked, so whether the two operations share one refresh is not observable
+    // here; only the number of sends per operation is asserted.
+    vi.mocked(refreshSessionViaCookie).mockImplementation(async () => {
+      useAuthStore.setState({ accessToken: 'new-token' });
+      return true;
+    });
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) =>
+      (init?.headers as Record<string, string>).authorization === 'Bearer old-token'
+        ? errorResponse({ code: 'UNAUTHENTICATED' })
+        : successResponse()
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = getClient();
+    const [a, b] = await Promise.all([
+      client.mutate({ mutation: namedMutation('UpdateA'), variables: { id: 'a' } }),
+      client.mutate({ mutation: namedMutation('UpdateB'), variables: { id: 'b' } }),
+    ]);
+
+    expect(a.data).toEqual({ noop: true });
+    expect(b.data).toEqual({ noop: true });
+    expect(callsFor(fetchMock, 'UpdateA')).toHaveLength(2);
+    expect(callsFor(fetchMock, 'UpdateB')).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(authorizationOf(callsFor(fetchMock, 'UpdateA')[1])).toBe('Bearer new-token');
+    expect(authorizationOf(callsFor(fetchMock, 'UpdateB')[1])).toBe('Bearer new-token');
   });
 });
