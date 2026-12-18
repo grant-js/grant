@@ -29,7 +29,7 @@ export default withMermaid({
   // Head configuration
   head: [
     ['link', { rel: 'icon', href: '/favicon.png' }],
-    ['meta', { name: 'theme-color', content: '#2563eb' }],
+    ['meta', { name: 'theme-color', content: '#2B65FC' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Grant' }],
     [
@@ -39,7 +39,7 @@ export default withMermaid({
         content: 'Open-source, multi-tenant RBAC platform with self-hosting capabilities',
       },
     ],
-    ['meta', { property: 'og:image', content: '/grant-logo.svg' }],
+    ['meta', { property: 'og:image', content: '/grant-og.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Grant' }],
     [
@@ -49,16 +49,13 @@ export default withMermaid({
         content: 'Open-source, multi-tenant RBAC platform with self-hosting capabilities',
       },
     ],
-    ['meta', { name: 'twitter:image', content: '/grant-logo.svg' }],
+    ['meta', { name: 'twitter:image', content: '/grant-og.png' }],
   ],
 
   // Theme configuration
   themeConfig: {
-    // Logo - using custom SVG that adapts to theme
-    logo: {
-      light: '/grant-logo-light.svg',
-      dark: '/grant-logo-dark.svg',
-    },
+    // Two-piece shield-G + wordmark is injected in theme/index.js (nav-bar-title-before).
+    siteTitle: false,
 
     // Navigation
     nav: [

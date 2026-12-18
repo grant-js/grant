@@ -282,7 +282,7 @@ async function run() {
 .api-tryit-run.delete { background: #ef4444; }
 
 .api-tryit-run.get:hover:not(:disabled)    { background: #059669; }
-.api-tryit-run.post:hover:not(:disabled)   { background: #2563eb; }
+.api-tryit-run.post:hover:not(:disabled)   { background: #2b65fc; }
 .api-tryit-run.put:hover:not(:disabled)    { background: #d97706; }
 .api-tryit-run.patch:hover:not(:disabled)  { background: #7c3aed; }
 .api-tryit-run.delete:hover:not(:disabled) { background: #dc2626; }

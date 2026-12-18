@@ -1,49 +1,46 @@
 /* Grant Documentation Theme */
 
-/* Logo theming - Target all logo elements */
-.VPImage,
-.VPNavBarTitle .title .VPImage,
-.VPNavBarTitle .VPImage {
-  transition: all 0.3s ease;
-  height: 36px !important;
-  width: auto;
-  transform: translateY(4px);
-}
-
-/* Hide the title text, keep only logo */
-.VPNavBarTitle .title .VPImage + span {
-  display: none;
-}
-
-/* Header logo container */
-.VPNavBarTitle .title {
+/* Two-piece nav logo: 27×32 mark + 8px gap + 22px wordmark */
+.grant-docs-logo {
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 
-/* Sidebar logo */
-.VPSidebar .VPSidebarBrand .VPSidebarBrandLogo {
-  height: 34px;
+.grant-docs-mark {
+  height: 32px;
   width: auto;
+  fill: #2b65fc;
 }
 
-/* Mobile logo adjustments */
-@media (max-width: 768px) {
-  .custom-logo {
-    height: 28px;
-  }
+.grant-docs-wordmark {
+  height: 22px;
+  width: auto;
+  fill: #000000;
+}
 
-  .VPSidebar .VPSidebarBrand .VPSidebarBrandLogo {
-    height: 20px;
-  }
+.dark .grant-docs-wordmark {
+  fill: #ffffff;
+}
+
+.grant-docs-logo-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Brand colors */
 :root {
-  --vp-c-brand-1: #2563eb;
+  --vp-c-brand-1: #2b65fc;
   --vp-c-brand-2: #1d4ed8;
   --vp-c-brand-3: #1e40af;
-  --vp-c-brand-soft: rgba(37, 99, 235, 0.14);
+  --vp-c-brand-soft: rgba(43, 101, 252, 0.14);
   /*
    * Beautiful Mermaid: max width per breakpoint (docs center column ≈ 688px on desktop).
    * Override on :root, .dark, or any parent (e.g. .page-class .beautiful-mermaid-svg) for per-page or per-diagram control.
@@ -66,8 +63,8 @@
  * Use ```bmermaid diagram-cdm-flow ``` (see cdm-import-export.md).
  */
 .beautiful-mermaid.diagram-cdm-flow .beautiful-mermaid-svg {
-  --cdm-phase-upload-fill: rgba(37, 99, 235, 0.1);
-  --cdm-phase-upload-stroke: rgba(37, 99, 235, 0.35);
+  --cdm-phase-upload-fill: rgba(43, 101, 252, 0.1);
+  --cdm-phase-upload-stroke: rgba(43, 101, 252, 0.35);
   --cdm-phase-bg-fill: rgba(99, 102, 241, 0.09);
   --cdm-phase-bg-stroke: rgba(99, 102, 241, 0.32);
   --cdm-phase-done-fill: rgba(16, 185, 129, 0.1);
@@ -120,10 +117,10 @@
 }
 
 .dark {
-  --vp-c-brand-1: #3b82f6;
-  --vp-c-brand-2: #2563eb;
+  --vp-c-brand-1: #2b65fc;
+  --vp-c-brand-2: #3d7dff;
   --vp-c-brand-3: #1d4ed8;
-  --vp-c-brand-soft: rgba(59, 130, 246, 0.16);
+  --vp-c-brand-soft: rgba(43, 101, 252, 0.16);
 }
 
 /* Custom button styles */
@@ -449,7 +446,7 @@
     linear-gradient(to left, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.7) 60%, rgba(0, 0, 0, 1) 100%),
     linear-gradient(
       to left,
-      rgba(37, 99, 235, 0.4) 0%,
+      rgba(43, 101, 252, 0.4) 0%,
       rgba(29, 78, 216, 0.6) 40%,
       rgba(30, 64, 175, 0.8) 70%,
       rgba(0, 0, 0, 0.9) 100%
@@ -476,9 +473,9 @@
 .VPHome .VPHero .name {
   background: none !important;
   -webkit-background-clip: unset !important;
-  -webkit-text-fill-color: #2563eb !important;
+  -webkit-text-fill-color: #2b65fc !important;
   background-clip: unset !important;
-  color: #2563eb !important;
+  color: #2b65fc !important;
 }
 
 /* Dark mode adjustments for hero - using layered blue and black overlays */
@@ -488,7 +485,7 @@
     linear-gradient(
       to left,
       rgba(59, 130, 246, 0.3) 0%,
-      rgba(37, 99, 235, 0.5) 40%,
+      rgba(43, 101, 252, 0.5) 40%,
       rgba(29, 78, 216, 0.7) 70%,
       rgba(0, 0, 0, 0.9) 100%
     );
