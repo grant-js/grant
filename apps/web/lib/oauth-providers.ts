@@ -1,6 +1,6 @@
 import { getApiBaseUrl } from '@/lib/constants';
 
-export const SOCIAL_OAUTH_PROVIDER_IDS = ['github', 'google'] as const;
+const SOCIAL_OAUTH_PROVIDER_IDS = ['github', 'google'] as const;
 
 export type SocialOAuthProviderId = (typeof SOCIAL_OAUTH_PROVIDER_IDS)[number];
 
@@ -15,7 +15,7 @@ interface AuthProvidersResponse {
   providers?: Array<{ id?: string; configured?: boolean }>;
 }
 
-export function isSocialOAuthProviderId(id: string): id is SocialOAuthProviderId {
+function isSocialOAuthProviderId(id: string): id is SocialOAuthProviderId {
   return (SOCIAL_OAUTH_PROVIDER_IDS as readonly string[]).includes(id);
 }
 
