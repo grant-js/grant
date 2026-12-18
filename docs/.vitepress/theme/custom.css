@@ -17,6 +17,8 @@
   height: 22px;
   width: auto;
   fill: #000000;
+  /* g descender + diamond hang below “grant”; shift so the letters center on the shield-G. */
+  transform: translateY(4px);
 }
 
 .dark .grant-docs-wordmark {
