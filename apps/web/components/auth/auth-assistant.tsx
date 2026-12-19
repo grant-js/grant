@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   CheckCircle2,
@@ -23,6 +23,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { LOGIN_OAUTH_HELP_ITEM_KEYS, loginAssistantItemKeys } from '@/lib/auth-assistant.lib';
+import { getSocialOAuthProviders, type SocialOAuthProviderId } from '@/lib/oauth-providers';
 import { cn } from '@/lib/utils';
 
 /** Auth page identifier derived from pathname (e.g. login, register, forgot-password, mfa, verify-email, reset-password, invitations, project OAuth). */
@@ -39,9 +41,10 @@ export type AuthPageId =
   | 'projectConsent'
   | null;
 
+type AuthHelpPageId = Exclude<NonNullable<AuthPageId>, 'login'>;
+
 /** Item keys per page; each key maps to auth.assistant.<pageId>.<key>.title/description */
-const ITEMS_BY_PAGE: Record<NonNullable<AuthPageId>, string[]> = {
-  login: ['passwordPolicy', 'githubSignIn', 'forgotPassword'],
+const ITEMS_BY_PAGE: Record<AuthHelpPageId, string[]> = {
   register: ['accountType', 'passwordStrength', 'verification'],
   forgotPassword: ['checkInbox', 'noEmail'],
   verifyEmail: ['linkExpiry', 'alreadyUsed', 'checkSpam', 'resendLink'],
@@ -57,10 +60,17 @@ function GitHubHelpIcon({ className }: { className?: string }) {
   return <OAuthProviderIcon provider="github" className={className} />;
 }
 
+function GoogleHelpIcon({ className }: { className?: string }) {
+  return <OAuthProviderIcon provider="google" className={className} />;
+}
+
+type HelpIcon = LucideIcon | typeof GitHubHelpIcon;
+
 /** Icon for each item key (shared across pages where key appears). */
-const ITEM_ICONS: Record<string, LucideIcon | typeof GitHubHelpIcon> = {
+const ITEM_ICONS: Record<string, HelpIcon> = {
   passwordPolicy: KeyRound,
   githubSignIn: GitHubHelpIcon,
+  googleSignIn: GoogleHelpIcon,
   forgotPassword: Mail,
   accountType: UserPlus,
   passwordStrength: ShieldCheck,
@@ -95,14 +105,47 @@ interface AuthAssistantProps {
   className?: string;
 }
 
+function itemKeysForPage(
+  pageId: NonNullable<AuthPageId>,
+  configuredProviders: readonly SocialOAuthProviderId[]
+): string[] {
+  if (pageId === 'login') {
+    return loginAssistantItemKeys(configuredProviders);
+  }
+  return ITEMS_BY_PAGE[pageId] ?? [];
+}
+
 /**
  * Renders an accordion of contextual help for the current auth page.
  * Items are chosen from i18n under auth.assistant.<pageId>.<itemKey>.
+ * Login OAuth items follow GET /api/auth/providers (`configured: true`).
  */
 export function AuthAssistant({ pageId, className }: AuthAssistantProps) {
   const t = useTranslations('auth.assistant');
+  const [configuredProviders, setConfiguredProviders] = useState<SocialOAuthProviderId[]>([]);
 
-  const itemKeys = pageId ? (ITEMS_BY_PAGE[pageId] ?? []) : [];
+  useEffect(() => {
+    if (pageId !== 'login') {
+      setConfiguredProviders([]);
+      return;
+    }
+    let cancelled = false;
+    getSocialOAuthProviders()
+      .then((list) => {
+        if (!cancelled) setConfiguredProviders(list.map((provider) => provider.id));
+      })
+      .catch(() => {
+        if (!cancelled) setConfiguredProviders([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pageId]);
+
+  const itemKeys = useMemo(
+    () => (pageId ? itemKeysForPage(pageId, configuredProviders) : []),
+    [pageId, configuredProviders]
+  );
   if (itemKeys.length === 0) {
     return null;
   }
@@ -126,13 +169,23 @@ export function AuthAssistant({ pageId, className }: AuthAssistantProps) {
           {itemKeys.map((key) => {
             const titleKey = `${pageId}.${key}.title`;
             const descKey = `${pageId}.${key}.description`;
-            let title: string;
-            let description: string;
+            const isOauthHelp = Object.values(LOGIN_OAUTH_HELP_ITEM_KEYS).includes(key);
+            let title: string | null = null;
+            let description: string | null = null;
             try {
               title = t(titleKey);
               description = t(descKey);
             } catch {
-              return null;
+              if (!isOauthHelp) {
+                return null;
+              }
+            }
+            if (!title || !description) {
+              if (!isOauthHelp) {
+                return null;
+              }
+              title = title ?? key;
+              description = description ?? key;
             }
             const Icon = ITEM_ICONS[key];
             return (

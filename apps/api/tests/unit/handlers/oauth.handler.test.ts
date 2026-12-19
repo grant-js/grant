@@ -105,6 +105,24 @@ describe('OAuthHandler', () => {
     ]);
   });
 
+  it('lists GitHub and Google as configured when both have credentials', async () => {
+    (google.isConfigured as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    const handler = createHandler();
+    await expect(handler.listProviders()).resolves.toEqual([
+      { id: UserAuthenticationMethodProvider.Github, configured: true },
+      { id: UserAuthenticationMethodProvider.Google, configured: true },
+    ]);
+  });
+
+  it('still lists Google when its configuration check throws', async () => {
+    (google.isConfigured as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('secret store'));
+    const handler = createHandler();
+    await expect(handler.listProviders()).resolves.toEqual([
+      { id: UserAuthenticationMethodProvider.Github, configured: true },
+      { id: UserAuthenticationMethodProvider.Google, configured: false },
+    ]);
+  });
+
   it('initiates Google auth when Google is configured', async () => {
     (google.isConfigured as ReturnType<typeof vi.fn>).mockResolvedValue(true);
     const handler = createHandler();
