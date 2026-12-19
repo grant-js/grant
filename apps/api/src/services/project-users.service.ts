@@ -28,7 +28,10 @@ import { ConflictError, NotFoundError } from '@/lib/errors';
 import { buildDelta, resolveExternalKeys } from '@/lib/events';
 import { hydratePictureUrls, picturePathWhenSettingUrl } from '@/lib/picture-url.lib';
 import { resolveProjectScope } from '@/lib/project-scope-resolver.lib';
-import { syncProjectUserSearchDocument } from '@/lib/sync-project-user-search-document.lib';
+import {
+  syncProjectUserSearchDocument,
+  syncUserProjectSearchDocuments,
+} from '@/lib/sync-project-user-search-document.lib';
 import { Transaction } from '@/lib/transaction-manager.lib';
 import { DeleteParams } from '@/types';
 
@@ -226,6 +229,24 @@ export class ProjectUserService implements IProjectUserService {
     transaction?: Transaction
   ): Promise<void> {
     await syncProjectUserSearchDocument(
+      this.projectUserRepository,
+      this.userRepository,
+      params,
+      transaction,
+      this.userAuthenticationMethods
+    );
+  }
+
+  /**
+   * Rebuilds the search text of every membership of the user that `transaction` can see.
+   * Under the restricted role a project-scoped transaction sees only that project's row;
+   * without a project scope (self-service) it sees them all.
+   */
+  public async syncUserProjectSearchDocuments(
+    params: { userId: string },
+    transaction?: Transaction
+  ): Promise<void> {
+    await syncUserProjectSearchDocuments(
       this.projectUserRepository,
       this.userRepository,
       params,

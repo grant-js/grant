@@ -71,6 +71,7 @@ function createHandler(
           counts: null,
         }
   );
+  const syncProjectUserSearchDocument = vi.fn().mockResolvedValue(undefined);
   const getUsers = vi.fn(async (params: { ids: string[] }) => ({
     users: [{ id: params.ids[0], name: 'Holder' }],
     totalCount: 1,
@@ -86,7 +87,7 @@ function createHandler(
     {} as never,
     { getUsers } as never,
     {} as never,
-    {} as never,
+    { syncProjectUserSearchDocument } as never,
     {} as never,
     {} as never,
     {} as never,
@@ -112,6 +113,7 @@ function createHandler(
     handler,
     linkIdentity,
     getUsers,
+    syncProjectUserSearchDocument,
     sendNotification,
     flush,
     queued,
@@ -146,6 +148,26 @@ describe('UserHandler.linkProjectUserIdentity', () => {
     );
     expect(h.getUsers).toHaveBeenCalledWith({ ids: [toUserId], limit: 1 }, {});
     expect(user).toEqual({ id: toUserId, name: 'Holder' });
+  });
+
+  it('rebuilds only the moved row, in the link transaction, after the link', async () => {
+    const h = createHandler();
+    await h.handler.linkProjectUserIdentity(input());
+
+    expect(h.syncProjectUserSearchDocument).toHaveBeenCalledTimes(1);
+    expect(h.syncProjectUserSearchDocument).toHaveBeenCalledWith(
+      { projectId, userId: toUserId },
+      {}
+    );
+    expect(h.linkIdentity.mock.invocationCallOrder[0]).toBeLessThan(
+      h.syncProjectUserSearchDocument.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('rebuilds nothing when nothing was linked', async () => {
+    const h = createHandler(false);
+    await h.handler.linkProjectUserIdentity(input());
+    expect(h.syncProjectUserSearchDocument).not.toHaveBeenCalled();
   });
 
   it('invalidates the caches of both users once the link is done', async () => {

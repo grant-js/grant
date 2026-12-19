@@ -183,6 +183,13 @@ export interface IProjectUserService {
     transaction?: unknown
   ): Promise<void>;
 
+  /**
+   * Rebuilds the search text of every membership of the user that `transaction` can see.
+   * Under the restricted role a project-scoped transaction sees only that project's row;
+   * without a project scope (self-service) it sees them all.
+   */
+  syncUserProjectSearchDocuments(params: { userId: string }, transaction?: unknown): Promise<void>;
+
   filterUserIdsBySearchDocument(
     params: {
       projectId: string;
