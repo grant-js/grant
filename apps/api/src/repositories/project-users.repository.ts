@@ -16,7 +16,7 @@ import {
   QueryProjectUsersInput,
   RemoveProjectUserInput,
 } from '@grantjs/schema';
-import { and, eq, ilike, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNull } from 'drizzle-orm';
 
 import { buildCdmImportMetadata, mergeCdmImporterMetadata } from '@/constants/cdm-import.constants';
 import { NotFoundError } from '@/lib/errors';
@@ -186,6 +186,30 @@ export class ProjectUserRepository
       { searchDocument: params.searchDocument, updatedAt: new Date() },
       transaction
     );
+  }
+
+  public async listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: Transaction
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>> {
+    const dbInstance = transaction || this.db;
+    return dbInstance
+      .select({
+        id: projectUsers.id,
+        projectId: projectUsers.projectId,
+        userId: projectUsers.userId,
+      })
+      .from(projectUsers)
+      .where(
+        and(
+          isNull(projectUsers.deletedAt),
+          params.afterId ? gt(projectUsers.id, params.afterId) : undefined,
+          params.projectId ? eq(projectUsers.projectId, params.projectId) : undefined,
+          params.userId ? eq(projectUsers.userId, params.userId) : undefined
+        )
+      )
+      .orderBy(asc(projectUsers.id))
+      .limit(params.limit);
   }
 
   public async filterUserIdsBySearchDocument(

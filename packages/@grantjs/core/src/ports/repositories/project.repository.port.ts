@@ -182,6 +182,15 @@ export interface IProjectUserRepository {
     transaction?: unknown
   ): Promise<ProjectUser>;
 
+  /**
+   * One keyset page of live membership keys, ordered by row id. `afterId` is the last id of the
+   * previous page. Reads only the keys, never names, addresses or search text.
+   */
+  listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: unknown
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>>;
+
   filterUserIdsBySearchDocument(
     params: {
       projectId: string;

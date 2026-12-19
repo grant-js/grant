@@ -149,6 +149,43 @@ export async function syncProjectUserSearchDocument(
 }
 
 /**
+ * Same build and persist-if-changed as `syncProjectUserSearchDocument`, for the repair job:
+ * reports what happened and, in a dry run, writes nothing.
+ */
+export async function repairProjectUserSearchDocument(
+  projectUsers: IProjectUserRepository,
+  users: IUserRepository,
+  params: SyncProjectUserSearchDocumentParams & { dryRun: boolean },
+  transaction?: Transaction,
+  authMethods?: IUserAuthenticationMethodRepository
+): Promise<'changed' | 'unchanged' | 'missing'> {
+  const built = await buildProjectUserSearchDocument(
+    projectUsers,
+    users,
+    params,
+    transaction,
+    authMethods
+  );
+  if (!built) {
+    return 'missing';
+  }
+  if (built.current === built.searchDocument) {
+    return 'unchanged';
+  }
+  if (!params.dryRun) {
+    await projectUsers.updateProjectUserSearchDocument(
+      {
+        projectId: params.projectId,
+        userId: params.userId,
+        searchDocument: built.searchDocument,
+      },
+      transaction
+    );
+  }
+  return 'changed';
+}
+
+/**
  * Rebuilds the search text of every membership of `userId` that the caller's transaction can
  * see. Addresses belong to the user, so one address change affects all of the user's
  * memberships. Under the restricted database role a project-scoped transaction sees only

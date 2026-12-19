@@ -6,6 +6,9 @@ import { UserHandler } from '@/handlers/users.handler';
 import { AuthorizationError, NotFoundError, ValidationError } from '@/lib/errors';
 
 const loggerWarn = vi.hoisted(() => vi.fn());
+const enqueue = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/jobs/initialize', () => ({ getJobAdapter: () => ({ enqueue }) }));
 
 vi.mock('@/lib/logger', () => ({
   createLogger: () => ({
@@ -48,6 +51,18 @@ function createHandler(
   });
   const flushAfterCommit = async () => {
     for (const { fn } of queued.splice(0)) await fn();
+  };
+  // The search text repair enqueue shares the after-commit hook; it is asserted on its own.
+  const repairQueued: Array<() => void | Promise<void>> = [];
+  const flushRepair = async () => {
+    for (const fn of repairQueued.splice(0)) await fn();
+  };
+  const afterCommit = (fn: () => void | Promise<void>, label?: string) => {
+    if (label === 'project-user-search-document-repair') {
+      repairQueued.push(fn);
+      return;
+    }
+    scheduleAfterCommit(fn, label);
   };
   const sendProjectEmailChanged =
     overrides.sendProjectEmailChanged ?? vi.fn().mockResolvedValue(undefined);
@@ -103,13 +118,15 @@ function createHandler(
     { sendProjectEmailChanged } as never,
     { getProjects } as never,
     {} as never,
-    overrides.withAfterCommit === false ? undefined : scheduleAfterCommit
+    overrides.withAfterCommit === false ? undefined : afterCommit
   );
 
   return {
     handler,
     scheduleAfterCommit,
     flushAfterCommit,
+    repairQueued,
+    flushRepair,
     queued,
     sendProjectEmailChanged,
     getProjects,
@@ -245,6 +262,87 @@ describe('UserHandler operator set-email', () => {
       actorUserId,
     });
     expect(without.syncUserProjectSearchDocuments).not.toHaveBeenCalled();
+  });
+
+  describe('search text repair job', () => {
+    const JOB_ID = 'project-user-search-document-repair';
+    beforeEach(() => {
+      enqueue.mockReset().mockResolvedValue(undefined);
+    });
+
+    it('enqueues the user after the commit on set email, and not before', async () => {
+      const { handler, repairQueued, flushRepair } = createHandler();
+      await handler.setProjectUserEmail({
+        input: { userId, email: 'new@example.test', scope: projectScope },
+      });
+      expect(repairQueued).toHaveLength(1);
+      expect(enqueue).not.toHaveBeenCalled();
+
+      await flushRepair();
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(enqueue).toHaveBeenCalledWith(JOB_ID, { payload: { userId } });
+    });
+
+    it('enqueues nothing when set email changed nothing', async () => {
+      const { handler, repairQueued } = createHandler({
+        setOrReplaceEmailMethod: vi
+          .fn()
+          .mockResolvedValue({ method: { id: 'method-1' }, operation: null }),
+      });
+      await handler.setProjectUserEmail({
+        input: { userId, email: 'same@example.test', scope: projectScope },
+      });
+      expect(repairQueued).toHaveLength(0);
+    });
+
+    it('enqueues nothing when the transaction rolls back', async () => {
+      const { handler, repairQueued } = createHandler({
+        getUsers: vi.fn().mockResolvedValue({ users: [], totalCount: 0 }),
+      });
+      await expect(
+        handler.setProjectUserEmail({
+          input: { userId, email: 'new@example.test', scope: projectScope },
+        })
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(repairQueued).toHaveLength(0);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('enqueues the new user after the commit on createUser with an email, not without', async () => {
+      const withEmail = createHandler();
+      await withEmail.handler.createUser({
+        input: { name: 'Member', scope: projectScope, email: 'new@example.test' },
+        actorUserId,
+      });
+      expect(withEmail.repairQueued).toHaveLength(1);
+      await withEmail.flushRepair();
+      expect(enqueue).toHaveBeenCalledWith(JOB_ID, { payload: { userId } });
+
+      const without = createHandler();
+      await without.handler.createUser({
+        input: { name: 'Member', scope: projectScope },
+        actorUserId,
+      });
+      expect(without.repairQueued).toHaveLength(0);
+    });
+
+    it('enqueues at once when no after-commit hook is wired', async () => {
+      const { handler } = createHandler({ withAfterCommit: false });
+      await handler.setProjectUserEmail({
+        input: { userId, email: 'new@example.test', scope: projectScope },
+      });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fail the mutation when the enqueue fails, and logs no address', async () => {
+      enqueue.mockRejectedValue(new Error('queue down for new@example.test'));
+      const { handler, flushRepair } = createHandler();
+      await handler.setProjectUserEmail({
+        input: { userId, email: 'new@example.test', scope: projectScope },
+      });
+      await expect(flushRepair()).resolves.toBeUndefined();
+      expect(JSON.stringify(loggerWarn.mock.calls)).not.toContain('example.test');
+    });
   });
 
   it('requires project membership to set email', async () => {

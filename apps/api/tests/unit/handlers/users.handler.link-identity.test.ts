@@ -5,6 +5,9 @@ import { UserHandler } from '@/handlers/users.handler';
 import { ValidationError } from '@/lib/errors';
 
 const loggerWarn = vi.hoisted(() => vi.fn());
+const enqueue = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/jobs/initialize', () => ({ getJobAdapter: () => ({ enqueue }) }));
 
 vi.mock('@/lib/logger', () => ({
   createLogger: () => ({ warn: loggerWarn, info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
@@ -51,6 +54,18 @@ function createHandler(
   });
   const flush = async () => {
     for (const fn of queued.splice(0)) await fn();
+  };
+  // The search text repair enqueue shares the after-commit hook; it is asserted on its own.
+  const repairQueued: Array<() => void | Promise<void>> = [];
+  const flushRepair = async () => {
+    for (const fn of repairQueued.splice(0)) await fn();
+  };
+  const afterCommit = (fn: () => void | Promise<void>, label?: string) => {
+    if (label === 'project-user-search-document-repair') {
+      repairQueued.push(fn);
+      return;
+    }
+    scheduleAfterCommit(fn);
   };
   const linkIdentity = vi.fn().mockResolvedValue(
     linked
@@ -107,7 +122,7 @@ function createHandler(
     { sendNotification } as never,
     { getProjects } as never,
     { linkIdentity } as never,
-    options.withAfterCommit === false ? undefined : scheduleAfterCommit
+    options.withAfterCommit === false ? undefined : afterCommit
   );
   return {
     handler,
@@ -116,6 +131,8 @@ function createHandler(
     syncProjectUserSearchDocument,
     sendNotification,
     flush,
+    flushRepair,
+    repairQueued,
     queued,
     calls,
     withTransaction,
@@ -168,6 +185,22 @@ describe('UserHandler.linkProjectUserIdentity', () => {
     const h = createHandler(false);
     await h.handler.linkProjectUserIdentity(input());
     expect(h.syncProjectUserSearchDocument).not.toHaveBeenCalled();
+  });
+
+  it('enqueues the holder after the commit, not the retired member, and not when nothing linked', async () => {
+    enqueue.mockReset().mockResolvedValue(undefined);
+    const h = createHandler();
+    await h.handler.linkProjectUserIdentity(input());
+    expect(h.repairQueued).toHaveLength(1);
+    expect(enqueue).not.toHaveBeenCalled();
+    await h.flushRepair();
+    expect(enqueue).toHaveBeenCalledWith('project-user-search-document-repair', {
+      payload: { userId: toUserId },
+    });
+
+    const none = createHandler(false);
+    await none.handler.linkProjectUserIdentity(input());
+    expect(none.repairQueued).toHaveLength(0);
   });
 
   it('invalidates the caches of both users once the link is done', async () => {
