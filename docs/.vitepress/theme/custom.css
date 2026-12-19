@@ -1,49 +1,48 @@
 /* Grant Documentation Theme */
 
-/* Logo theming - Target all logo elements */
-.VPImage,
-.VPNavBarTitle .title .VPImage,
-.VPNavBarTitle .VPImage {
-  transition: all 0.3s ease;
-  height: 36px !important;
+/* Two-piece nav logo: 27×32 mark + 8px gap + 22px wordmark */
+.grant-docs-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grant-docs-mark {
+  height: 32px;
   width: auto;
+  fill: #2b65fc;
+}
+
+.grant-docs-wordmark {
+  height: 22px;
+  width: auto;
+  fill: #000000;
+  /* g descender + diamond hang below “grant”; shift so the letters center on the shield-G. */
   transform: translateY(4px);
 }
 
-/* Hide the title text, keep only logo */
-.VPNavBarTitle .title .VPImage + span {
-  display: none;
+.dark .grant-docs-wordmark {
+  fill: #ffffff;
 }
 
-/* Header logo container */
-.VPNavBarTitle .title {
-  display: flex;
-  align-items: center;
-}
-
-/* Sidebar logo */
-.VPSidebar .VPSidebarBrand .VPSidebarBrandLogo {
-  height: 34px;
-  width: auto;
-}
-
-/* Mobile logo adjustments */
-@media (max-width: 768px) {
-  .custom-logo {
-    height: 28px;
-  }
-
-  .VPSidebar .VPSidebarBrand .VPSidebarBrandLogo {
-    height: 20px;
-  }
+.grant-docs-logo-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Brand colors */
 :root {
-  --vp-c-brand-1: #2563eb;
+  --vp-c-brand-1: #2b65fc;
   --vp-c-brand-2: #1d4ed8;
   --vp-c-brand-3: #1e40af;
-  --vp-c-brand-soft: rgba(37, 99, 235, 0.14);
+  --vp-c-brand-soft: rgba(43, 101, 252, 0.14);
   /*
    * Beautiful Mermaid: max width per breakpoint (docs center column ≈ 688px on desktop).
    * Override on :root, .dark, or any parent (e.g. .page-class .beautiful-mermaid-svg) for per-page or per-diagram control.
@@ -66,8 +65,8 @@
  * Use ```bmermaid diagram-cdm-flow ``` (see cdm-import-export.md).
  */
 .beautiful-mermaid.diagram-cdm-flow .beautiful-mermaid-svg {
-  --cdm-phase-upload-fill: rgba(37, 99, 235, 0.1);
-  --cdm-phase-upload-stroke: rgba(37, 99, 235, 0.35);
+  --cdm-phase-upload-fill: rgba(43, 101, 252, 0.1);
+  --cdm-phase-upload-stroke: rgba(43, 101, 252, 0.35);
   --cdm-phase-bg-fill: rgba(99, 102, 241, 0.09);
   --cdm-phase-bg-stroke: rgba(99, 102, 241, 0.32);
   --cdm-phase-done-fill: rgba(16, 185, 129, 0.1);
@@ -120,10 +119,10 @@
 }
 
 .dark {
-  --vp-c-brand-1: #3b82f6;
-  --vp-c-brand-2: #2563eb;
+  --vp-c-brand-1: #2b65fc;
+  --vp-c-brand-2: #3d7dff;
   --vp-c-brand-3: #1d4ed8;
-  --vp-c-brand-soft: rgba(59, 130, 246, 0.16);
+  --vp-c-brand-soft: rgba(43, 101, 252, 0.16);
 }
 
 /* Custom button styles */
@@ -429,32 +428,20 @@
   }
 }
 
-/* Hero section with background image and overlay */
+/* Hero: Alejandro's Glass 3D banners. Close-up on tight viewports; wide on desktop. */
 .VPHome .VPHero {
-  background-image: url('/grant-docs-hero-bg.jpg');
+  background-image: url('/grant-docs-hero-closeup.png');
   background-size: cover;
-  background-position: center 20%;
+  background-position: center;
   background-repeat: no-repeat;
   position: relative;
 }
 
-.VPHome .VPHero::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background:
-    linear-gradient(to left, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.7) 60%, rgba(0, 0, 0, 1) 100%),
-    linear-gradient(
-      to left,
-      rgba(37, 99, 235, 0.4) 0%,
-      rgba(29, 78, 216, 0.6) 40%,
-      rgba(30, 64, 175, 0.8) 70%,
-      rgba(0, 0, 0, 0.9) 100%
-    );
-  z-index: 1;
+@media (min-width: 960px) {
+  .VPHome .VPHero {
+    background-image: url('/grant-docs-hero-wide.jpg');
+    background-position: right center;
+  }
 }
 
 .VPHome .VPHero .container {
@@ -464,7 +451,6 @@
   padding: 0 0 2rem 0;
 }
 
-/* Ensure text is readable over the background */
 .VPHome .VPHero .name,
 .VPHome .VPHero .text,
 .VPHome .VPHero .tagline {
@@ -472,26 +458,19 @@
   color: #ffffff !important;
 }
 
-/* Override any gradient effects on hero text */
 .VPHome .VPHero .name {
   background: none !important;
   -webkit-background-clip: unset !important;
-  -webkit-text-fill-color: #2563eb !important;
+  -webkit-text-fill-color: #2b65fc !important;
   background-clip: unset !important;
-  color: #2563eb !important;
+  color: #2b65fc !important;
 }
 
-/* Dark mode adjustments for hero - using layered blue and black overlays */
-.dark .VPHome .VPHero::before {
-  background:
-    linear-gradient(to left, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.7) 60%, rgba(0, 0, 0, 1) 100%),
-    linear-gradient(
-      to left,
-      rgba(59, 130, 246, 0.3) 0%,
-      rgba(37, 99, 235, 0.5) 40%,
-      rgba(29, 78, 216, 0.7) 70%,
-      rgba(0, 0, 0, 0.9) 100%
-    );
+@media (max-width: 959px) {
+  .VPHome .VPHero .name {
+    -webkit-text-fill-color: #ffffff !important;
+    color: #ffffff !important;
+  }
 }
 
 /* Add spacing after hero section */
@@ -525,6 +504,9 @@
 .VPHome .VPFeatures .VPFeature .details {
   text-align: center;
 }
+
+.VPHome .VPFeatures .VPFeature .box { align-items: center; }
+.VPHome .VPFeatures .VPFeature .VPImage { display: block; margin: 0 auto 1.25rem; }
 
 /* Header anchor positioning */
 .vp-doc h2 .header-anchor {
