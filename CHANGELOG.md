@@ -3,6 +3,24 @@
 All notable platform releases (apps, Docker images, and publishable npm packages) are documented here.
 Package-specific histories also live under `packages/@grantjs/*/CHANGELOG.md`.
 
+## 1.35.4
+
+### Platform
+
+**Docker images:** tagged `:1.35.4` and `:latest` after this release.
+
+**npm packages:** `@grantjs/schema`, `@grantjs/client`, `@grantjs/server`, `@grantjs/cli` at **1.35.4** (fixed group with apps).
+
+### Patch Changes
+
+- e8c53b0: The Grant chrome uses the shield-G mark: a two-piece header (blue mark + wordmark), a blue-G email header with Grant in the footer, and a 16/32/48 bleed favicon that still reads at 16px. Email buttons and links use `#2B65FC` (light `--primary`) instead of `#2563eb`.
+
+- c8c558e: Docs nav uses the two-piece shield-G mark and wordmark. The home hero uses the Glass 3D wide banner on desktop and the close-up on tighter viewports. OG/Twitter cards crop the wide banner to 1200×630. The README uses the 01 disc. Docs brand tokens use `#2B65FC`.
+
+- f9678e8: The sign-in help accordion lists every configured social OAuth provider (GitHub and Google) and omits a provider when its client ID and secret are not set.
+
+- f9678e8: Sign-in provider docs note that the login help accordion only mentions OAuth providers that are configured.
+
 ## 1.35.3
 
 ### Platform
