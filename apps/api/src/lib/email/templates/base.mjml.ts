@@ -25,7 +25,7 @@ export interface BaseEmailTemplateProps extends EmailTemplateParams {
 export async function renderBaseEmailTemplate(props: BaseEmailTemplateProps): Promise<string> {
   const {
     locale,
-    primaryColor = '#2563eb',
+    primaryColor = '#2B65FC',
     logoUrl,
     companyName = 'Grant',
     subject,
@@ -65,11 +65,11 @@ export async function renderBaseEmailTemplate(props: BaseEmailTemplateProps): Pr
             font-size: 13px;
           }
 
-          /* Logo: single image (black on white). Mail clients that invert in dark mode will show white on black. */
+          /* Logo: transparent blue shield-G. The word Grant is in the footer. */
           .logo-email {
             display: block !important;
-            width: 140px;
-            max-width: 140px;
+            width: 48px;
+            max-width: 48px;
             height: auto;
           }
         </mj-style>
@@ -81,7 +81,7 @@ export async function renderBaseEmailTemplate(props: BaseEmailTemplateProps): Pr
           <mj-column>
             <mj-raw>
               <div style="text-align: center;">
-                <img src="${logoUrl || `${config.security.frontendUrl}/grant-logo-email.png`}" alt="${companyName}" width="140" class="logo-email" style="display: block; width: 100px; max-width: 100px; height: auto; margin: 0 auto;" />
+                <img src="${logoUrl || `${config.security.frontendUrl}/grant-logo-email.png`}" alt="${companyName}" width="48" class="logo-email" style="display: block; width: 48px; max-width: 48px; height: auto; margin: 0 auto;" />
               </div>
             </mj-raw>
           </mj-column>
@@ -138,7 +138,7 @@ export function createButton(
   text: string,
   variant: 'primary' | 'secondary' = 'primary'
 ): string {
-  const backgroundColor = variant === 'primary' ? '#2563eb' : '#6B7280';
+  const backgroundColor = variant === 'primary' ? '#2B65FC' : '#6B7280';
 
   return `
     <mj-button 
@@ -165,8 +165,8 @@ export function createAlternativeLink(url: string, locale: SupportedLocale): str
     <mj-wrapper padding="0">
       <mj-section padding="0">
         <mj-column >
-          <mj-text font-size="12px" color="#2563eb" padding="0" css-class="link-url">
-            <a href="${url}" style="color: #2563eb; text-decoration: none; word-break: break-all;">${url}</a>
+          <mj-text font-size="12px" color="#2B65FC" padding="0" css-class="link-url">
+            <a href="${url}" style="color: #2B65FC; text-decoration: none; word-break: break-all;">${url}</a>
           </mj-text>
         </mj-column>
       </mj-section>

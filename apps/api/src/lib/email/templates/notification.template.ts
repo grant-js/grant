@@ -44,7 +44,7 @@ export async function getNotificationEmailHtml(
     ${createAlternativeLink(content.ctaUrl, locale)}
 
     <mj-text align="center" font-size="13px" color="#6B7280" padding="16px 0 0 0">
-      <a href="${escapeHtml(content.preferencesUrl)}" style="color: #2563eb; text-decoration: none;">${escapeHtml(translateStatic('email.notification.common.managePreferences', locale))}</a>
+      <a href="${escapeHtml(content.preferencesUrl)}" style="color: #2B65FC; text-decoration: none;">${escapeHtml(translateStatic('email.notification.common.managePreferences', locale))}</a>
     </mj-text>
   `;
 

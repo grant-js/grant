@@ -4,7 +4,12 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BookOpen, FileJson, Globe, Menu, Moon, Network, Sun, X } from 'lucide-react';
 
-import { DemoModeDialogProvider, DemoModeDialogTrigger, Logo } from '@/components/common';
+import {
+  DemoModeDialogProvider,
+  DemoModeDialogTrigger,
+  LogoMark,
+  LogoWordmark,
+} from '@/components/common';
 import { NotificationBell } from '@/components/features/notifications';
 import { LanguageSwitcher, ThemeToggle } from '@/components/features/settings';
 import { useOAuthBrandingTheme } from '@/components/layout/oauth-branding-context';
@@ -71,10 +76,9 @@ export function Header() {
         <div className="flex h-14 items-center justify-between px-4">
           {/* Logo */}
           <div className="flex-shrink-0">
-            <Link href="/" className="flex items-center">
-              <div className="flex items-center justify-center">
-                <Logo size={75} className="mt-2" />
-              </div>
+            <Link href="/" className="flex items-center gap-2" aria-label={t('app.title')}>
+              <LogoMark className="h-8 w-auto" />
+              <LogoWordmark className="h-[22px] w-auto translate-y-[4px]" />
             </Link>
           </div>
 
