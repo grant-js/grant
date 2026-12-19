@@ -1,5 +1,9 @@
 # @grantjs/cli
 
+## 1.35.4
+
+No changes in this release.
+
 ## 1.35.3
 
 No changes in this release.

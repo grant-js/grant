@@ -1,5 +1,25 @@
 # grant-api
 
+## 1.35.4
+
+### Patch Changes
+
+- e8c53b0: The Grant chrome uses the shield-G mark: a two-piece header (blue mark + wordmark), a blue-G email header with Grant in the footer, and a 16/32/48 bleed favicon that still reads at 16px. Email buttons and links use `#2B65FC` (light `--primary`) instead of `#2563eb`.
+- @grantjs/schema@1.35.4
+  - @grantjs/core@1.0.0
+  - @grantjs/jobs@1.0.0
+  - @grantjs/analytics@1.0.0
+  - @grantjs/cache@1.0.0
+  - @grantjs/constants@1.0.0
+  - @grantjs/database@1.0.0
+  - @grantjs/email@1.0.0
+  - @grantjs/errors@1.0.0
+  - @grantjs/logger@1.0.0
+  - @grantjs/secrets@1.0.0
+  - @grantjs/storage@1.0.0
+  - @grantjs/telemetry@1.0.0
+  - @grantjs/webhooks@1.0.0
+
 ## 1.35.3
 
 ### Patch Changes

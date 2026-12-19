@@ -1,5 +1,13 @@
 # grant-docs
 
+## 1.35.4
+
+### Patch Changes
+
+- c8c558e: Docs nav uses the two-piece shield-G mark and wordmark. The home hero uses the Glass 3D wide banner on desktop and the close-up on tighter viewports. OG/Twitter cards crop the wide banner to 1200×630. The README uses the 01 disc. Docs brand tokens use `#2B65FC`.
+- e8c53b0: The Grant chrome uses the shield-G mark: a two-piece header (blue mark + wordmark), a blue-G email header with Grant in the footer, and a 16/32/48 bleed favicon that still reads at 16px. Email buttons and links use `#2B65FC` (light `--primary`) instead of `#2563eb`.
+- f9678e8: Sign-in provider docs note that the login help accordion only mentions OAuth providers that are configured.
+
 ## 1.35.3
 
 ### Patch Changes
