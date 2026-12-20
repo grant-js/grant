@@ -1,5 +1,27 @@
 # grant-api
 
+## 1.35.5
+
+### Patch Changes
+
+- afdd5c7: The project user list search now finds a user by an address set after the row was built, and no longer by a replaced one. The search text is rebuilt after set email, create with an email, an identity link (the moved row) and the self-service add and remove of an address; an unchanged row is no longer rewritten.
+- afdd5c7: A user's project list search now follows an address change in every project the user belongs to, not only the one the change was made in. The address writes (set email, create with an email, an identity link, the self-service add and remove of an address) enqueue a new `project-user-search-document-repair` job after they commit. The same job, run once by hand (a dry run first), repairs rows written before this; Docker and Kubernetes run it with `node dist/run-project-user-search-document-repair.js`, AWS by invoking the jobs function. See Deployment overview.
+- afdd5c7: The `project-user-search-document-repair` job writes a row's search text only if the text is still what the job read, so two repairs for the same user, or a repair and an import, can no longer leave older text written last. A row changed in between is re-read and retried once, then left to the other writer and counted as `conflicts` in the job result. The job's per-user membership scan now uses a partial index on `project_users (user_id, id)` (migration `0099`).
+- @grantjs/schema@1.35.5
+  - @grantjs/core@1.0.0
+  - @grantjs/jobs@1.0.0
+  - @grantjs/analytics@1.0.0
+  - @grantjs/cache@1.0.0
+  - @grantjs/constants@1.0.0
+  - @grantjs/database@1.0.0
+  - @grantjs/email@1.0.0
+  - @grantjs/errors@1.0.0
+  - @grantjs/logger@1.0.0
+  - @grantjs/secrets@1.0.0
+  - @grantjs/storage@1.0.0
+  - @grantjs/telemetry@1.0.0
+  - @grantjs/webhooks@1.0.0
+
 ## 1.35.4
 
 ### Patch Changes
