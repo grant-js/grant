@@ -49,7 +49,9 @@ import {
 } from '@grantjs/schema';
 
 import { config } from '@/config';
+import type { ScheduleAfterCommit } from '@/lib/after-commit.lib';
 import { IEntityCacheAdapter } from '@/lib/cache';
+import { enqueueProjectUserSearchDocumentRepairAfterCommit } from '@/lib/enqueue-project-user-search-document-repair.lib';
 import { AuthenticationError, NotFoundError } from '@/lib/errors';
 import { createLogger } from '@/lib/logger';
 import { assertEmailProviderForDirectAuth } from '@/lib/oauth-direct-auth.lib';
@@ -82,7 +84,8 @@ export class MeHandler extends CacheHandler {
     private readonly credentials: ICredentialService,
     cache: IEntityCacheAdapter,
     scopeServices: ScopeServices,
-    private readonly db: ITransactionalConnection<Transaction>
+    private readonly db: ITransactionalConnection<Transaction>,
+    private readonly scheduleAfterCommit?: ScheduleAfterCommit
   ) {
     super(cache, scopeServices);
   }
@@ -566,7 +569,7 @@ export class MeHandler extends CacheHandler {
   ): Promise<UserAuthenticationMethod> {
     const userId = this.getAuthenticatedUserId();
     assertEmailProviderForDirectAuth(input.provider);
-    return await this.db.withTransaction(async (tx: Transaction) => {
+    const created = await this.db.withTransaction(async (tx: Transaction) => {
       const {
         providerData: processedProviderData,
         isVerified,
@@ -629,7 +632,21 @@ export class MeHandler extends CacheHandler {
         }
       }
 
+      // Self-service has no project scope: every membership of the user is visible.
+      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
+
       return userAuthenticationMethod;
+    });
+    await this.enqueueSearchDocumentRepair(userId);
+    return created;
+  }
+
+  /** Belt and braces after the inline rebuild; see the enqueue helper. */
+  private async enqueueSearchDocumentRepair(userId: string): Promise<void> {
+    await enqueueProjectUserSearchDocumentRepairAfterCommit({
+      userId,
+      logger: this.logger,
+      scheduleAfterCommit: this.scheduleAfterCommit,
     });
   }
 
@@ -644,14 +661,21 @@ export class MeHandler extends CacheHandler {
 
   public async deleteMyUserAuthenticationMethod(id: string): Promise<UserAuthenticationMethod> {
     const userId = this.getAuthenticatedUserId();
-    return await this.db.withTransaction(async (tx: Transaction) => {
+    const removed = await this.db.withTransaction(async (tx: Transaction) => {
       const userAuthenticationMethod =
         await this.userAuthenticationMethods.getUserAuthenticationMethod(id);
       if (userAuthenticationMethod.userId !== userId) {
         throw new NotFoundError('UserAuthenticationMethod', id);
       }
-      return this.userAuthenticationMethods.deleteUserAuthenticationMethod({ id }, tx);
+      const deleted = await this.userAuthenticationMethods.deleteUserAuthenticationMethod(
+        { id },
+        tx
+      );
+      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
+      return deleted;
     });
+    await this.enqueueSearchDocumentRepair(userId);
+    return removed;
   }
 
   public async logout(): Promise<void> {

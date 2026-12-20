@@ -16,7 +16,7 @@ import {
   QueryProjectUsersInput,
   RemoveProjectUserInput,
 } from '@grantjs/schema';
-import { and, eq, ilike, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNull, sql } from 'drizzle-orm';
 
 import { buildCdmImportMetadata, mergeCdmImporterMetadata } from '@/constants/cdm-import.constants';
 import { NotFoundError } from '@/lib/errors';
@@ -178,14 +178,57 @@ export class ProjectUserRepository
       projectId: string;
       userId: string;
       searchDocument: string;
+      expectedCurrent?: string;
     },
     transaction?: Transaction
-  ): Promise<ProjectUser> {
-    return this.update(
-      { projectId: params.projectId, userId: params.userId },
-      { searchDocument: params.searchDocument, updatedAt: new Date() },
-      transaction
-    );
+  ): Promise<ProjectUser | null> {
+    if (params.expectedCurrent === undefined) {
+      return this.update(
+        { projectId: params.projectId, userId: params.userId },
+        { searchDocument: params.searchDocument, updatedAt: new Date() },
+        transaction
+      );
+    }
+    // Compare-and-set: under READ COMMITTED a concurrent writer's update makes this one wait,
+    // then re-check the predicate against the new row, so a stale write matches nothing.
+    const dbInstance = transaction || this.db;
+    const rows = await dbInstance
+      .update(projectUsers)
+      .set({ searchDocument: params.searchDocument, updatedAt: new Date() })
+      .where(
+        and(
+          eq(projectUsers.projectId, params.projectId),
+          eq(projectUsers.userId, params.userId),
+          isNull(projectUsers.deletedAt),
+          sql`${projectUsers.searchDocument} IS NOT DISTINCT FROM ${params.expectedCurrent}`
+        )
+      )
+      .returning();
+    return rows.length === 0 ? null : this.toEntity(rows[0] as ProjectUserModel);
+  }
+
+  public async listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: Transaction
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>> {
+    const dbInstance = transaction || this.db;
+    return dbInstance
+      .select({
+        id: projectUsers.id,
+        projectId: projectUsers.projectId,
+        userId: projectUsers.userId,
+      })
+      .from(projectUsers)
+      .where(
+        and(
+          isNull(projectUsers.deletedAt),
+          params.afterId ? gt(projectUsers.id, params.afterId) : undefined,
+          params.projectId ? eq(projectUsers.projectId, params.projectId) : undefined,
+          params.userId ? eq(projectUsers.userId, params.userId) : undefined
+        )
+      )
+      .orderBy(asc(projectUsers.id))
+      .limit(params.limit);
   }
 
   public async filterUserIdsBySearchDocument(

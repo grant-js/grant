@@ -173,14 +173,30 @@ export interface IProjectUserRepository {
     transaction?: unknown
   ): Promise<ProjectUser>;
 
+  /**
+   * Writes the row's `search_document`. With `expectedCurrent` the write is conditional on the
+   * column still holding that text (`IS NOT DISTINCT FROM`), and resolves to `null` when it
+   * does not (or the row is no longer live), so a writer never overwrites text that changed
+   * after it read. Without it the write is unconditional and throws when no live row exists.
+   */
   updateProjectUserSearchDocument(
     params: {
       projectId: string;
       userId: string;
       searchDocument: string;
+      expectedCurrent?: string;
     },
     transaction?: unknown
-  ): Promise<ProjectUser>;
+  ): Promise<ProjectUser | null>;
+
+  /**
+   * One keyset page of live membership keys, ordered by row id. `afterId` is the last id of the
+   * previous page. Reads only the keys, never names, addresses or search text.
+   */
+  listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: unknown
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>>;
 
   filterUserIdsBySearchDocument(
     params: {

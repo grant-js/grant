@@ -183,6 +183,28 @@ export interface IProjectUserService {
     transaction?: unknown
   ): Promise<void>;
 
+  /**
+   * Rebuilds the search text of every membership of the user that `transaction` can see.
+   * Under the restricted role a project-scoped transaction sees only that project's row;
+   * without a project scope (self-service) it sees them all.
+   */
+  syncUserProjectSearchDocuments(params: { userId: string }, transaction?: unknown): Promise<void>;
+
+  /** One keyset page of live membership keys (see `IProjectUserRepository`). */
+  listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: unknown
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>>;
+
+  /**
+   * Rebuilds one membership's search text. `changed` when it differed (written unless
+   * `dryRun`), `unchanged` when current, `missing` when the transaction sees no such row.
+   */
+  repairProjectUserSearchDocument(
+    params: { projectId: string; userId: string; dryRun: boolean },
+    transaction?: unknown
+  ): Promise<'changed' | 'unchanged' | 'missing' | 'conflict'>;
+
   filterUserIdsBySearchDocument(
     params: {
       projectId: string;

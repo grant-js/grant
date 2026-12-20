@@ -48,6 +48,10 @@ export const projectUsers = pgTable(
       .where(sql`${table.deletedAt} IS NULL`),
     /** Non-unique: many rows can share the same soft-delete timestamp (e.g. parallel deletes). */
     index('project_users_deleted_at_idx').on(table.deletedAt),
+    /** Per-user membership scans (search-document repair job), keyset-paged by id. */
+    index('project_users_user_id_id_idx')
+      .on(table.userId, table.id)
+      .where(sql`${table.deletedAt} IS NULL`),
     pgPolicy('tenant_isolation_policy', {
       as: 'restrictive',
       for: 'select',
