@@ -203,7 +203,7 @@ export interface IProjectUserService {
   repairProjectUserSearchDocument(
     params: { projectId: string; userId: string; dryRun: boolean },
     transaction?: unknown
-  ): Promise<'changed' | 'unchanged' | 'missing'>;
+  ): Promise<'changed' | 'unchanged' | 'missing' | 'conflict'>;
 
   filterUserIdsBySearchDocument(
     params: {

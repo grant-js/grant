@@ -1,0 +1,1 @@
+CREATE INDEX "project_users_user_id_id_idx" ON "project_users" USING btree ("user_id","id") WHERE "project_users"."deleted_at" IS NULL;

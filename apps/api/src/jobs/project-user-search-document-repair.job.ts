@@ -26,6 +26,8 @@ export interface ProjectUserSearchDocumentRepairCounts {
   scanned: number;
   /** Rows whose text differed: rewritten, or in a dry run, rows that would be. */
   changed: number;
+  /** Rows another writer changed between this run's read and write; left to that writer. */
+  conflicts: number;
   /** Rows that could not be rebuilt (the rest of the run continues). */
   failed: number;
 }
@@ -76,6 +78,7 @@ export default class ProjectUserSearchDocumentRepairJob extends Job {
       dryRun,
       scanned: 0,
       changed: 0,
+      conflicts: 0,
       failed: 0,
     };
 
@@ -98,6 +101,8 @@ export default class ProjectUserSearchDocumentRepairJob extends Job {
           );
           if (outcome === 'changed') {
             counts.changed++;
+          } else if (outcome === 'conflict') {
+            counts.conflicts++;
           }
         } catch (err: unknown) {
           counts.failed++;

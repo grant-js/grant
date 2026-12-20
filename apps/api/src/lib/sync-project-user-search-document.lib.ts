@@ -148,9 +148,18 @@ export async function syncProjectUserSearchDocument(
   );
 }
 
+export type RepairProjectUserSearchDocumentOutcome =
+  'changed' | 'unchanged' | 'missing' | 'conflict';
+
 /**
  * Same build and persist-if-changed as `syncProjectUserSearchDocument`, for the repair job:
  * reports what happened and, in a dry run, writes nothing.
+ *
+ * The write is conditional on the text this call read, so a concurrent writer (another
+ * repair for the same user, an import, an inline rebuild) is never overwritten with older
+ * text. A miss re-reads and retries once, since the row now holds a newer writer's text that
+ * may itself be stale; a second miss reports `conflict`. That is safe to leave: every
+ * address write enqueues its own repair after it commits, and the next run converges.
  */
 export async function repairProjectUserSearchDocument(
   projectUsers: IProjectUserRepository,
@@ -158,31 +167,39 @@ export async function repairProjectUserSearchDocument(
   params: SyncProjectUserSearchDocumentParams & { dryRun: boolean },
   transaction?: Transaction,
   authMethods?: IUserAuthenticationMethodRepository
-): Promise<'changed' | 'unchanged' | 'missing'> {
-  const built = await buildProjectUserSearchDocument(
-    projectUsers,
-    users,
-    params,
-    transaction,
-    authMethods
-  );
-  if (!built) {
-    return 'missing';
-  }
-  if (built.current === built.searchDocument) {
-    return 'unchanged';
-  }
-  if (!params.dryRun) {
-    await projectUsers.updateProjectUserSearchDocument(
+): Promise<RepairProjectUserSearchDocumentOutcome> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const built = await buildProjectUserSearchDocument(
+      projectUsers,
+      users,
+      params,
+      transaction,
+      authMethods
+    );
+    if (!built) {
+      return 'missing';
+    }
+    if (built.current === built.searchDocument) {
+      return 'unchanged';
+    }
+    if (params.dryRun) {
+      return 'changed';
+    }
+    const written = await projectUsers.updateProjectUserSearchDocument(
       {
         projectId: params.projectId,
         userId: params.userId,
         searchDocument: built.searchDocument,
+        // A row that does not carry the column cannot be compared: write unconditionally.
+        ...(built.current !== undefined ? { expectedCurrent: built.current } : {}),
       },
       transaction
     );
+    if (written !== null) {
+      return 'changed';
+    }
   }
-  return 'changed';
+  return 'conflict';
 }
 
 /**

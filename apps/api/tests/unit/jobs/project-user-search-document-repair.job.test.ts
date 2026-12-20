@@ -54,8 +54,16 @@ function setup(rows: Row[]) {
       )
     ),
     updateProjectUserSearchDocument: vi.fn(
-      async (p: { projectId: string; userId: string; searchDocument: string }) => {
+      async (p: {
+        projectId: string;
+        userId: string;
+        searchDocument: string;
+        expectedCurrent?: string;
+      }) => {
         const row = rows.find((r) => r.projectId === p.projectId && r.userId === p.userId)!;
+        if (p.expectedCurrent !== undefined && row.searchDocument !== p.expectedCurrent) {
+          return null;
+        }
         row.searchDocument = p.searchDocument;
         updates.push({ projectId: p.projectId, userId: p.userId });
         return row;
@@ -114,7 +122,7 @@ function setup(rows: Row[]) {
     services: { projectUsers },
   } as never);
   job.setLogger(logger);
-  return { job, rows, updates, logger, projectUsers };
+  return { job, rows, updates, logger, projectUsers, projectUserRepo };
 }
 
 const context = (payload?: unknown) => ({
@@ -189,9 +197,37 @@ describe('ProjectUserSearchDocumentRepairJob', () => {
       { id: '2', projectId: projectB, userId: userBob, metadata: {}, searchDocument: '' },
     ]);
     const result = await s.job.execute(context({ dryRun: true }));
-    expect(result.data).toEqual({ dryRun: true, scanned: 2, changed: 2, failed: 0 });
+    expect(result.data).toEqual({
+      dryRun: true,
+      scanned: 2,
+      changed: 2,
+      conflicts: 0,
+      failed: 0,
+    });
     expect(s.updates).toEqual([]);
     expect(s.rows.map((r) => r.searchDocument)).toEqual(['', '']);
+  });
+
+  it('leaves a row another writer changed after the read, and counts it as a conflict', async () => {
+    const s = setup([
+      { id: '1', projectId: projectA, userId: userAda, metadata: {}, searchDocument: 'old' },
+      { id: '2', projectId: projectA, userId: userBob, metadata: {}, searchDocument: '' },
+    ]);
+    const write = s.projectUserRepo.updateProjectUserSearchDocument.getMockImplementation()!;
+    // Ada's row is rewritten by someone else on every attempt, between this run's read and write.
+    s.projectUserRepo.updateProjectUserSearchDocument.mockImplementation(async (p) => {
+      if (p.userId === userAda) {
+        s.rows[0].searchDocument = `newer ${Math.random()}`;
+      }
+      return write(p);
+    });
+    const result = await s.job.execute(context({}));
+    expect(result).toMatchObject({
+      success: true,
+      data: { scanned: 2, changed: 1, conflicts: 1, failed: 0 },
+    });
+    expect(s.rows[0].searchDocument).toContain('newer');
+    expect(s.rows[1].searchDocument.toLowerCase()).toContain('bob example');
   });
 
   it('pages through the rows and narrows by project or by user', async () => {

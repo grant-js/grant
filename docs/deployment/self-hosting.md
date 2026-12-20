@@ -90,10 +90,11 @@ kubectl exec deploy/<api-deployment> -- \
 
 Both flags `--project-id <uuid>` and `--user-id <uuid>` narrow the run. The process exits `0` when no row failed and `1` otherwise.
 
-**Reading the counts.** The result is `{"dryRun": …, "scanned": N, "changed": N, "failed": N}` (printed as one JSON line by the standalone entry, in `result.data` on AWS) and the logs carry the same counts and nothing else: never names, addresses or search text.
+**Reading the counts.** The result is `{"dryRun": …, "scanned": N, "changed": N, "conflicts": N, "failed": N}` (printed as one JSON line by the standalone entry, in `result.data` on AWS) and the logs carry the same counts and nothing else: never names, addresses or search text.
 
 - `scanned`: membership rows read.
 - `changed`: rows whose text differed. In a dry run these are the rows a real run would rewrite; in a real run, the rows it rewrote.
+- `conflicts`: rows another writer changed between the run's read and its write (checked again once). The run does not overwrite them; that writer's text stands, and a run repeated while nothing else is writing reports zero.
 - `failed`: rows that could not be rebuilt. The run carries on with the rest; run it again, and look at the API logs for the error class if it persists.
 
 A dry run that reports `changed: 0` means every row is current.

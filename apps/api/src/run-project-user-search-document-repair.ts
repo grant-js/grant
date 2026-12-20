@@ -7,7 +7,7 @@
  *   node dist/run-project-user-search-document-repair.js [--project-id <uuid>] [--user-id <uuid>]
  *
  * Runs `ProjectUserSearchDocumentRepairJob.apply()` once with the same input the job takes
- * (`--dry-run` is `dryRun`), prints the counts as one JSON line (scanned, changed, failed:
+ * (`--dry-run` is `dryRun`), prints the counts as one JSON line (scanned, changed, conflicts, failed:
  * never names, addresses or search text) and exits. Idempotent: a second run changes nothing.
  *
  * Exit codes: 0 when every row was rebuilt or already current, 1 on a failed row or any

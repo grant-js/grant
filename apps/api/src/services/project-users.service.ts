@@ -266,7 +266,7 @@ export class ProjectUserService implements IProjectUserService {
   public async repairProjectUserSearchDocument(
     params: { projectId: string; userId: string; dryRun: boolean },
     transaction?: Transaction
-  ): Promise<'changed' | 'unchanged' | 'missing'> {
+  ): Promise<'changed' | 'unchanged' | 'missing' | 'conflict'> {
     return repairProjectUserSearchDocument(
       this.projectUserRepository,
       this.userRepository,
