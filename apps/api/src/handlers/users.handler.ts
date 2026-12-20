@@ -486,6 +486,8 @@ export class UserHandler extends CacheHandler {
             tx
           );
         }
+        // `addProjectUser` built the row before the address existed.
+        await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
       }
 
       // For non-organization scope, assign roles via user_roles; org role is stored on organization_users.role_id only
@@ -551,6 +553,8 @@ export class UserHandler extends CacheHandler {
           tx
         );
       }
+      // The search text holds the address; a replaced address must stop matching too.
+      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
 
       const page = await this.users.getUsers({ ids: [userId], limit: 1 }, tx);
       const user = page.users[0];
@@ -587,6 +591,14 @@ export class UserHandler extends CacheHandler {
         { organizationId, projectId, userId, email },
         tx
       );
+      if (result.linked) {
+        // The link moved one row to the holder: rebuild that row only (the holder's
+        // methods and name did not change, so the holder's other rows are current).
+        await this.projectUsers.syncProjectUserSearchDocument(
+          { projectId, userId: result.toUserId },
+          tx
+        );
+      }
       const page = await this.users.getUsers({ ids: [result.toUserId], limit: 1 }, tx);
       const user = page.users[0];
       if (!user) {

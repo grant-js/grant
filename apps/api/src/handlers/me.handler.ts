@@ -629,6 +629,9 @@ export class MeHandler extends CacheHandler {
         }
       }
 
+      // Self-service has no project scope: every membership of the user is visible.
+      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
+
       return userAuthenticationMethod;
     });
   }
@@ -650,7 +653,12 @@ export class MeHandler extends CacheHandler {
       if (userAuthenticationMethod.userId !== userId) {
         throw new NotFoundError('UserAuthenticationMethod', id);
       }
-      return this.userAuthenticationMethods.deleteUserAuthenticationMethod({ id }, tx);
+      const deleted = await this.userAuthenticationMethods.deleteUserAuthenticationMethod(
+        { id },
+        tx
+      );
+      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
+      return deleted;
     });
   }
 

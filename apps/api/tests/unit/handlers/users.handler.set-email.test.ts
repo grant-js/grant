@@ -63,6 +63,7 @@ function createHandler(
     vi.fn().mockResolvedValue({ method: { id: 'method-1' }, operation: 'added' });
   const publishProjectUserEmailChanged =
     overrides.publishProjectUserEmailChanged ?? vi.fn().mockResolvedValue(undefined);
+  const syncUserProjectSearchDocuments = vi.fn().mockResolvedValue(undefined);
   const getProjectUsers = overrides.getProjectUsers ?? vi.fn().mockResolvedValue([{ userId }]);
   const getUsers =
     overrides.getUsers ??
@@ -77,7 +78,12 @@ function createHandler(
     {} as never,
     { createUser, getUsers } as never,
     {} as never,
-    { addProjectUser, getProjectUsers, publishProjectUserEmailChanged } as never,
+    {
+      addProjectUser,
+      getProjectUsers,
+      publishProjectUserEmailChanged,
+      syncUserProjectSearchDocuments,
+    } as never,
     {} as never,
     {} as never,
     {} as never,
@@ -112,6 +118,7 @@ function createHandler(
     addProjectUser,
     setOrReplaceEmailMethod,
     publishProjectUserEmailChanged,
+    syncUserProjectSearchDocuments,
     getProjectUsers,
     getUsers,
     isAuthorized,
@@ -208,6 +215,36 @@ describe('UserHandler operator set-email', () => {
     expect(createUser).toHaveBeenCalled();
     expect(addProjectUser).toHaveBeenCalled();
     expect(setOrReplaceEmailMethod).not.toHaveBeenCalled();
+  });
+
+  it('rebuilds the search text after the address write, in the same transaction, on set email', async () => {
+    const { handler, setOrReplaceEmailMethod, syncUserProjectSearchDocuments } = createHandler();
+    await handler.setProjectUserEmail({
+      input: { userId, email: 'new@example.test', scope: projectScope },
+    });
+    expect(syncUserProjectSearchDocuments).toHaveBeenCalledWith({ userId }, {});
+    expect(setOrReplaceEmailMethod.mock.invocationCallOrder[0]).toBeLessThan(
+      syncUserProjectSearchDocuments.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('rebuilds the search text after the address write on createUser with an email, not without', async () => {
+    const withEmail = createHandler();
+    await withEmail.handler.createUser({
+      input: { name: 'Member', scope: projectScope, email: 'new@example.test' },
+      actorUserId,
+    });
+    expect(withEmail.syncUserProjectSearchDocuments).toHaveBeenCalledWith({ userId }, {});
+    expect(withEmail.setOrReplaceEmailMethod.mock.invocationCallOrder[0]).toBeLessThan(
+      withEmail.syncUserProjectSearchDocuments.mock.invocationCallOrder[0]
+    );
+
+    const without = createHandler();
+    await without.handler.createUser({
+      input: { name: 'Member', scope: projectScope },
+      actorUserId,
+    });
+    expect(without.syncUserProjectSearchDocuments).not.toHaveBeenCalled();
   });
 
   it('requires project membership to set email', async () => {
