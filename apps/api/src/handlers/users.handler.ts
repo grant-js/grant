@@ -69,6 +69,7 @@ import {
   getProjectIdentityLinkedEmailSubject,
   getProjectIdentityLinkedEmailText,
 } from '@/lib/email/templates/project-identity-linked.template';
+import { enqueueProjectUserSearchDocumentRepairAfterCommit } from '@/lib/enqueue-project-user-search-document-repair.lib';
 import {
   AuthenticationError,
   AuthorizationError,
@@ -414,7 +415,7 @@ export class UserHandler extends CacheHandler {
       await this.assertSetEmailAuthorized(actorUserId);
     }
 
-    return await this.db.withTransaction(async (tx: Transaction) => {
+    const createdUser = await this.db.withTransaction(async (tx: Transaction) => {
       const {
         name,
         scope,
@@ -528,6 +529,20 @@ export class UserHandler extends CacheHandler {
 
       return user;
     });
+
+    if (normalizedEmail) {
+      await this.enqueueSearchDocumentRepair(createdUser.id);
+    }
+    return createdUser;
+  }
+
+  /** Rebuild the user's memberships in other projects once the write has committed. */
+  private async enqueueSearchDocumentRepair(userId: string): Promise<void> {
+    await enqueueProjectUserSearchDocumentRepairAfterCommit({
+      userId,
+      logger: this.logger,
+      scheduleAfterCommit: this.scheduleAfterCommit,
+    });
   }
 
   public async setProjectUserEmail(params: MutationSetProjectUserEmailArgs): Promise<User> {
@@ -536,35 +551,44 @@ export class UserHandler extends CacheHandler {
     const normalizedEmail = this.userAuthenticationMethods.normalizeOperatorEmail(email);
     const projectId = this.extractProjectIdFromScope(scope);
 
-    const { user, previousEmail } = await this.db.withTransaction(async (tx: Transaction) => {
-      const members = await this.projectUsers.getProjectUsers({ projectId, userId }, tx);
-      if (members.length === 0) {
-        throw new NotFoundError('User');
-      }
+    const { user, previousEmail, addressChanged } = await this.db.withTransaction(
+      async (tx: Transaction) => {
+        const members = await this.projectUsers.getProjectUsers({ projectId, userId }, tx);
+        if (members.length === 0) {
+          throw new NotFoundError('User');
+        }
 
-      const { operation, previousEmail } =
-        await this.userAuthenticationMethods.setOrReplaceEmailMethod(
-          { userId, email: normalizedEmail, operation: 'operator-set-email' },
-          tx
-        );
-      if (operation) {
-        await this.projectUsers.publishProjectUserEmailChanged(
-          { projectId, userId, operation },
-          tx
-        );
-      }
-      // The search text holds the address; a replaced address must stop matching too.
-      await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
+        const { operation, previousEmail } =
+          await this.userAuthenticationMethods.setOrReplaceEmailMethod(
+            { userId, email: normalizedEmail, operation: 'operator-set-email' },
+            tx
+          );
+        if (operation) {
+          await this.projectUsers.publishProjectUserEmailChanged(
+            { projectId, userId, operation },
+            tx
+          );
+        }
+        // The search text holds the address; a replaced address must stop matching too.
+        await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
 
-      const page = await this.users.getUsers({ ids: [userId], limit: 1 }, tx);
-      const user = page.users[0];
-      if (!user) {
-        throw new NotFoundError('User');
+        const page = await this.users.getUsers({ ids: [userId], limit: 1 }, tx);
+        const user = page.users[0];
+        if (!user) {
+          throw new NotFoundError('User');
+        }
+        return {
+          user,
+          previousEmail: operation === 'changed' ? previousEmail : undefined,
+          addressChanged: Boolean(operation),
+        };
       }
-      return { user, previousEmail: operation === 'changed' ? previousEmail : undefined };
-    });
+    );
 
     // After the transaction: a call that failed above never reaches this line.
+    if (addressChanged) {
+      await this.enqueueSearchDocumentRepair(userId);
+    }
     if (previousEmail) {
       await this.sendPreviousEmailNotice({ previousEmail, projectId, userId });
     }
@@ -618,6 +642,7 @@ export class UserHandler extends CacheHandler {
         id: `${projectId}:${result.toUserId}`,
       });
       await this.sendLinkedIdentityNotice({ email, projectId, userId: result.toUserId });
+      await this.enqueueSearchDocumentRepair(result.toUserId);
     }
     return user;
   }

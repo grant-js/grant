@@ -9,6 +9,7 @@
     "build:production": "node ../../scripts/docker/build-api-production.mjs",
     "start": "node dist/server.js",
     "migrate": "node dist/migrate.js",
+    "repair:project-user-search-document": "node dist/run-project-user-search-document-repair.js",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "type-check": "tsc --noEmit",

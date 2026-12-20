@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildProjectUserSearchDocument,
+  repairProjectUserSearchDocument,
   syncProjectUserSearchDocument,
   syncUserProjectSearchDocuments,
 } from '@/lib/sync-project-user-search-document.lib';
@@ -108,5 +109,109 @@ describe('syncUserProjectSearchDocuments', () => {
       s.authMethods
     );
     expect(s.updateProjectUserSearchDocument).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('repairProjectUserSearchDocument', () => {
+  const key = { projectId: projectA, userId };
+
+  it('writes conditionally on the text it read', async () => {
+    const s = setup([{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }]);
+    const outcome = await repairProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      { ...key, dryRun: false },
+      undefined,
+      s.authMethods
+    );
+    expect(outcome).toBe('changed');
+    expect(s.updateProjectUserSearchDocument).toHaveBeenCalledTimes(1);
+    expect(s.updateProjectUserSearchDocument.mock.calls[0][0]).toMatchObject({
+      expectedCurrent: 'old',
+    });
+  });
+
+  it('retries once on a miss and writes what the re-read shows', async () => {
+    const s = setup([{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }]);
+    const rows = [{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }];
+    s.updateProjectUserSearchDocument.mockResolvedValueOnce(null).mockResolvedValueOnce({});
+    // The row changes between the first read and write; the second read sees the new text.
+    let reads = 0;
+    (s.projectUsers as never as { getProjectUsers: unknown }).getProjectUsers = vi.fn(async () => {
+      reads++;
+      rows[0].searchDocument = reads === 1 ? 'old' : 'newer';
+      return rows;
+    });
+    const outcome = await repairProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      { ...key, dryRun: false },
+      undefined,
+      s.authMethods
+    );
+    expect(outcome).toBe('changed');
+    expect(s.updateProjectUserSearchDocument).toHaveBeenCalledTimes(2);
+    expect(s.updateProjectUserSearchDocument.mock.calls[1][0]).toMatchObject({
+      expectedCurrent: 'newer',
+    });
+  });
+
+  it('reports a conflict after a second miss, and never writes unconditionally', async () => {
+    const s = setup([{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }]);
+    s.updateProjectUserSearchDocument.mockResolvedValue(null);
+    const outcome = await repairProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      { ...key, dryRun: false },
+      undefined,
+      s.authMethods
+    );
+    expect(outcome).toBe('conflict');
+    expect(s.updateProjectUserSearchDocument).toHaveBeenCalledTimes(2);
+    for (const [args] of s.updateProjectUserSearchDocument.mock.calls) {
+      expect(args.expectedCurrent).toBeDefined();
+    }
+  });
+
+  it('reports unchanged when the re-read shows another writer already stored the same text', async () => {
+    const s = setup([{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }]);
+    const built = await buildProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      key,
+      undefined,
+      s.authMethods
+    );
+    const rows = [{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }];
+    let reads = 0;
+    (s.projectUsers as never as { getProjectUsers: unknown }).getProjectUsers = vi.fn(async () => {
+      reads++;
+      if (reads === 2) {
+        rows[0].searchDocument = built!.searchDocument;
+      }
+      return rows;
+    });
+    s.updateProjectUserSearchDocument.mockResolvedValue(null);
+    const outcome = await repairProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      { ...key, dryRun: false },
+      undefined,
+      s.authMethods
+    );
+    expect(outcome).toBe('unchanged');
+  });
+
+  it('does not write in a dry run', async () => {
+    const s = setup([{ projectId: projectA, userId, metadata: {}, searchDocument: 'old' }]);
+    const outcome = await repairProjectUserSearchDocument(
+      s.projectUsers,
+      s.users,
+      { ...key, dryRun: true },
+      undefined,
+      s.authMethods
+    );
+    expect(outcome).toBe('changed');
+    expect(s.updateProjectUserSearchDocument).not.toHaveBeenCalled();
   });
 });

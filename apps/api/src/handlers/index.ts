@@ -107,7 +107,8 @@ export function createHandlers(
       services.credentials,
       cache,
       services,
-      db
+      db,
+      options?.scheduleAfterCommit
     ),
     apiKeys: new ApiKeysHandler(
       services.apiKeys,

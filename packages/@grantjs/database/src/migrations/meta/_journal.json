@@ -694,6 +694,13 @@
       "when": 1795880544455,
       "tag": "0098_relation_count_indexes_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797774085665,
+      "tag": "0099_project_users_user_id_index",
+      "breakpoints": true
     }
   ]
 }

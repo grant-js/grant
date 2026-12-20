@@ -10,10 +10,14 @@
       // src/run-sync-job.ts is the third, for the same reason: ADR 0002's escape hatch
       // runs `node dist/run-sync-job.js` as a Fargate task, started by the jobs function
       // rather than imported by anything.
+      //
+      // src/run-project-user-search-document-repair.ts is the fourth: the Docker and
+      // Kubernetes way to run the search text repair job.
       "entry": [
         "src/jobs/**/*.job.ts",
         "src/migrate.ts",
         "src/run-sync-job.ts",
+        "src/run-project-user-search-document-repair.ts",
         "tests/**/*.test.ts"
       ],
       "project": ["src/**/*.ts"],

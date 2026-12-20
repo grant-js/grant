@@ -58,6 +58,47 @@ Everything else has safe defaults; you can tighten it later (rate limits, Redis 
 
 On **AWS**, a CDK app deploys the same platform as Lambda functions behind CloudFront, with Aurora Serverless v2 and DynamoDB in place of PostgreSQL and Redis — no host to patch and no idle compute. See [AWS (serverless)](/deployment/aws-serverless).
 
+## Rebuild the project user search text
+
+The project user list search matches a stored text per membership (names and sign-in addresses). It is rebuilt whenever an address is set, linked, added or removed, and the other memberships of that user are rebuilt by a background job (`project-user-search-document-repair`) that those writes enqueue after they commit. The same job repairs rows written before that was the case (a user found by name but not by address, or the other way round). Run it once after upgrading to the release that carries it: a dry run first, then the write, then a dry run that reports zero changes.
+
+It takes an optional payload: `dryRun` (boolean), and `projectId` or `userId` (UUIDs) to narrow the scope. Without `dryRun` it writes. It is idempotent and safe while imports run: a row that is already current is not written.
+
+**AWS.** Invoke the jobs function (the Lambda whose name contains `Jobs`; it has no URL) directly:
+
+```bash
+aws lambda invoke --function-name <jobs-function> --cli-binary-format raw-in-base64-out \
+  --payload '{"jobId": "project-user-search-document-repair", "payload": {"dryRun": true}}' out.json && cat out.json
+aws lambda invoke --function-name <jobs-function> --cli-binary-format raw-in-base64-out \
+  --payload '{"jobId": "project-user-search-document-repair", "payload": {}}' out.json && cat out.json
+```
+
+A Lambda run stops at 15 minutes. On a large installation narrow the run with `projectId`, or invoke it again: rows already rebuilt are skipped.
+
+**Docker and Kubernetes.** Run the standalone entry in the API image, with the API's environment:
+
+```bash
+# Docker Compose
+docker compose run --rm api node dist/run-project-user-search-document-repair.js --dry-run
+docker compose run --rm api node dist/run-project-user-search-document-repair.js
+
+# Kubernetes: <api-deployment> is the chart's API Deployment (see `kubectl get deploy`).
+# Or run the same command in a one-off Job that uses the API image and the same environment.
+kubectl exec deploy/<api-deployment> -- \
+  node dist/run-project-user-search-document-repair.js --dry-run
+```
+
+Both flags `--project-id <uuid>` and `--user-id <uuid>` narrow the run. The process exits `0` when no row failed and `1` otherwise.
+
+**Reading the counts.** The result is `{"dryRun": …, "scanned": N, "changed": N, "conflicts": N, "failed": N}` (printed as one JSON line by the standalone entry, in `result.data` on AWS) and the logs carry the same counts and nothing else: never names, addresses or search text.
+
+- `scanned`: membership rows read.
+- `changed`: rows whose text differed. In a dry run these are the rows a real run would rewrite; in a real run, the rows it rewrote.
+- `conflicts`: rows another writer changed between the run's read and its write (checked again once). The run does not overwrite them; that writer's text stands, and a run repeated while nothing else is writing reports zero.
+- `failed`: rows that could not be rebuilt. The run carries on with the rest; run it again, and look at the API logs for the error class if it persists.
+
+A dry run that reports `changed: 0` means every row is current.
+
 ## Next steps
 
 - **Walkthrough**: [Docker deployment](/deployment/docker)

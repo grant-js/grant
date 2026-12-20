@@ -29,6 +29,7 @@ import { buildDelta, resolveExternalKeys } from '@/lib/events';
 import { hydratePictureUrls, picturePathWhenSettingUrl } from '@/lib/picture-url.lib';
 import { resolveProjectScope } from '@/lib/project-scope-resolver.lib';
 import {
+  repairProjectUserSearchDocument,
   syncProjectUserSearchDocument,
   syncUserProjectSearchDocuments,
 } from '@/lib/sync-project-user-search-document.lib';
@@ -247,6 +248,26 @@ export class ProjectUserService implements IProjectUserService {
     transaction?: Transaction
   ): Promise<void> {
     await syncUserProjectSearchDocuments(
+      this.projectUserRepository,
+      this.userRepository,
+      params,
+      transaction,
+      this.userAuthenticationMethods
+    );
+  }
+
+  public async listProjectUserKeys(
+    params: { afterId?: string; limit: number; projectId?: string; userId?: string },
+    transaction?: Transaction
+  ): Promise<Array<{ id: string; projectId: string; userId: string }>> {
+    return this.projectUserRepository.listProjectUserKeys(params, transaction);
+  }
+
+  public async repairProjectUserSearchDocument(
+    params: { projectId: string; userId: string; dryRun: boolean },
+    transaction?: Transaction
+  ): Promise<'changed' | 'unchanged' | 'missing' | 'conflict'> {
+    return repairProjectUserSearchDocument(
       this.projectUserRepository,
       this.userRepository,
       params,

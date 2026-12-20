@@ -6,7 +6,9 @@
  * set email, an identity link, and the self-service add and remove of an address.
  * Everything goes through the user list search (GraphQL `users` with `search`), the way the
  * console searches; addresses are synthetic. The project-scoped requests run under the
- * restricted database role (row-level security on `app.current_project_id`).
+ * restricted database role (row-level security on `app.current_project_id`), so they rebuild
+ * only their own project's row; the user's other memberships are rebuilt by the repair job
+ * the writers enqueue after the commit.
  */
 import {
   CreateMyUserAuthenticationMethodDocument,
@@ -126,23 +128,33 @@ describe('Project user search follows address writes', () => {
     expect(await searchIds(projectId, replaced)).not.toContain(memberId);
   });
 
-  it('set email under the restricted role rebuilds the current project row only', async () => {
+  it("set email: the user's membership in a second project is rebuilt by the enqueued repair job", async () => {
     // A second membership of the same user, written without a rebuild. A project-scoped
-    // request cannot see it (row-level security), so it keeps the column default until the
-    // repair job's after-commit enqueue (next slice) rebuilds it.
+    // request cannot see it (row-level security), so the request rebuilds only its own
+    // project's row; the job enqueued after the commit rebuilds the other one. The e2e API
+    // runs the node-cron adapter, which dispatches an enqueued job in-process, so the job
+    // runs in this scenario and the row is polled until it is rebuilt.
     await addProjectUserForE2e(otherProjectId, memberId);
     const next = `second-${stamp}@example.test`;
+    const otherText = async () =>
+      (
+        await query<{ search_document: string }>`
+          SELECT search_document FROM project_users
+          WHERE project_id = ${otherProjectId}::uuid AND user_id = ${memberId}::uuid AND deleted_at IS NULL
+        `
+      )[0].search_document;
+    expect(await otherText()).toBe('');
+
     const res = await gql(SetProjectUserEmailDocument, {
       input: { userId: memberId, email: next, scope: scopeOf(projectId) },
     });
     expect(res.body.errors, JSON.stringify(res.body.errors)).toBeUndefined();
 
     expect(await searchIds(projectId, next)).toContain(memberId);
-    const other = await query<{ search_document: string }>`
-      SELECT search_document FROM project_users
-      WHERE project_id = ${otherProjectId}::uuid AND user_id = ${memberId}::uuid AND deleted_at IS NULL
-    `;
-    expect(other[0].search_document).toBe('');
+    await expect
+      .poll(async () => (await otherText()).includes(next), { timeout: 15_000, interval: 250 })
+      .toBe(true);
+    expect(await searchIds(otherProjectId, next)).toContain(memberId);
   });
 
   it('set email with the same address does not rewrite the row', async () => {
