@@ -51,6 +51,7 @@ export * from './primary-tag-selector';
 export * from './refresh-button';
 export * from './relation-count-chip';
 export * from './relation-list-card';
+export * from './row-actions-menu';
 export * from './row-link';
 export * from './scroll-badges';
 export * from './search';

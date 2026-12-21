@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { DataTableColGroup } from '@/components/common/data-table-colgroup';
+import { RowActionsMenuScope } from '@/components/common/row-actions-menu';
 import {
   Table,
   TableBody,
@@ -264,6 +265,18 @@ function DataTableCellContent({
 }
 
 /**
+ * The actions column stays at the right edge while the table scrolls sideways. Its background is
+ * opaque (the row's hover, selected and focus tints, flattened onto the page background), so the
+ * cells that slide under it do not show through. Below popovers and menus (z-50).
+ */
+const ACTIONS_PINNED_CLASS =
+  'sticky right-0 z-[1] bg-background group-hover/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted';
+const ACTIONS_PINNED_FOCUS_CLASS =
+  'group-focus-within/row:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]';
+/** A hairline where the data cells end, so cells sliding under the pinned column read as cut. */
+const ACTIONS_PINNED_EDGE_CLASS = 'shadow-[inset_1px_0_0_var(--border)]';
+
+/**
  * A table whose caller keeps no column state (no picker) still resizes: the state, saved per user
  * and table like everywhere else, lives here. A caller that passes columns from
  * `useDataTableColumnState` / `usePageTableColumnVisibility` owns its state, so this adds nothing.
@@ -408,7 +421,9 @@ function DataTableView<T>({
   }
 
   return (
-    <div ref={rootRef} className="min-w-0 rounded-md border" data-table-id={tableId}>
+    // `isolate`: the pinned actions column keeps its z-index inside the table, under the page's
+    // sticky toolbar and footer.
+    <div ref={rootRef} className="isolate min-w-0 rounded-md border" data-table-id={tableId}>
       <Table
         className={cn(tableLayoutClass)}
         style={dataTableMinWidthStyle(
@@ -472,7 +487,11 @@ function DataTableView<T>({
               );
             })}
             {actionsColumn && (
-              <TableHead style={detailTableColumnStyle(DATA_TABLE_ACTIONS_COLUMN_WIDTH, 'fixed')} />
+              <TableHead
+                className={cn(ACTIONS_PINNED_CLASS, ACTIONS_PINNED_EDGE_CLASS)}
+                data-actions-column
+                style={detailTableColumnStyle(DATA_TABLE_ACTIONS_COLUMN_WIDTH, 'fixed')}
+              />
             )}
             {showFiller && <TableHead aria-hidden data-column-filler className="p-0" />}
           </TableRow>
@@ -496,52 +515,67 @@ function DataTableView<T>({
             const rowHref = getRowHref?.(item);
 
             return (
-              <TableRow
-                key={rowIndex}
-                {...rowLinkProps(rowHref)}
-                className={cn(rowHref && 'cursor-pointer focus-within:bg-muted/50')}
-                data-row-link={rowHref ? '' : undefined}
-              >
-                {columns.map((column, index) => {
-                  const truncate = shouldTruncateDataTableColumn(column);
-                  const rendered = column.render(item);
-                  const content =
-                    rowHref && index === rowLinkColumnIndex ? (
-                      <RowLinkAnchor href={rowHref}>{rendered}</RowLinkAnchor>
-                    ) : (
-                      rendered
-                    );
+              <RowActionsMenuScope key={rowIndex}>
+                {(menuHandlers) => (
+                  <TableRow
+                    {...rowLinkProps(rowHref)}
+                    {...menuHandlers}
+                    className={cn(
+                      'group/row',
+                      rowHref && 'cursor-pointer focus-within:bg-muted/50'
+                    )}
+                    data-row-link={rowHref ? '' : undefined}
+                  >
+                    {columns.map((column, index) => {
+                      const truncate = shouldTruncateDataTableColumn(column);
+                      const rendered = column.render(item);
+                      const content =
+                        rowHref && index === rowLinkColumnIndex ? (
+                          <RowLinkAnchor href={rowHref}>{rendered}</RowLinkAnchor>
+                        ) : (
+                          rendered
+                        );
 
-                  return (
-                    <TableCell
-                      key={column.key}
-                      className={cn(
-                        truncate && 'min-w-0 overflow-hidden',
-                        column.className,
-                        alignClass(column),
-                        dataCellPaddingClass(column)
-                      )}
-                      data-column-key={column.key}
-                      style={detailTableColumnStyle(layouts[index].width, layouts[index].mode)}
-                    >
-                      <DataTableCellContent
-                        truncate={truncate}
-                        fitContent={isFittableColumn(column)}
-                        justifyClass={alignJustifyClass(column)}
-                        columnKey={column.key}
+                      return (
+                        <TableCell
+                          key={column.key}
+                          className={cn(
+                            truncate && 'min-w-0 overflow-hidden',
+                            column.className,
+                            alignClass(column),
+                            dataCellPaddingClass(column)
+                          )}
+                          data-column-key={column.key}
+                          style={detailTableColumnStyle(layouts[index].width, layouts[index].mode)}
+                        >
+                          <DataTableCellContent
+                            truncate={truncate}
+                            fitContent={isFittableColumn(column)}
+                            justifyClass={alignJustifyClass(column)}
+                            columnKey={column.key}
+                          >
+                            {content}
+                          </DataTableCellContent>
+                        </TableCell>
+                      );
+                    })}
+                    {actionsColumn && (
+                      <TableCell
+                        className={cn(
+                          'px-2',
+                          ACTIONS_PINNED_CLASS,
+                          rowHref && ACTIONS_PINNED_FOCUS_CLASS,
+                          ACTIONS_PINNED_EDGE_CLASS
+                        )}
+                        data-actions-column
                       >
-                        {content}
-                      </DataTableCellContent>
-                    </TableCell>
-                  );
-                })}
-                {actionsColumn && (
-                  <TableCell className="px-2">
-                    <div className="flex justify-center">{actionsColumn.render(item)}</div>
-                  </TableCell>
+                        <div className="flex justify-center">{actionsColumn.render(item)}</div>
+                      </TableCell>
+                    )}
+                    {showFiller && <TableCell aria-hidden data-column-filler className="p-0" />}
+                  </TableRow>
                 )}
-                {showFiller && <TableCell aria-hidden data-column-filler className="p-0" />}
-              </TableRow>
+              </RowActionsMenuScope>
             );
           })}
         </TableBody>

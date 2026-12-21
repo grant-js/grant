@@ -61,7 +61,7 @@ export function DashboardLayout({
           {footer && (
             <div
               data-slot="dashboard-footer"
-              className="sticky bottom-0 w-full min-w-0 border-t bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 [&>*]:w-full [&>*]:min-w-0"
+              className="sticky bottom-0 z-10 w-full min-w-0 border-t bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 [&>*]:w-full [&>*]:min-w-0"
             >
               {footer}
             </div>

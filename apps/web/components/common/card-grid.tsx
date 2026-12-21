@@ -6,6 +6,7 @@ import { BaseEntity, EmptyState, EmptyStateProps, SkeletonConfig } from '@/compo
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
+import { RowActionsMenuScope } from './row-actions-menu';
 import { CardLinkOverlay, rowLinkProps } from './row-link';
 
 export interface CardGridProps<TEntity extends BaseEntity> {
@@ -41,18 +42,25 @@ function LinkableCard({
   children: ReactNode;
 }) {
   return (
-    <Card
-      {...rowLinkProps(href)}
-      className={cn(
-        'group relative h-full',
-        href && 'cursor-pointer transition-shadow hover:shadow-md',
-        className
+    <RowActionsMenuScope>
+      {(menuHandlers) => (
+        <Card
+          {...rowLinkProps(href)}
+          {...menuHandlers}
+          className={cn(
+            // `isolate`: the card's own layers (link overlay under header/body/footer) stay inside
+            // the card, under the page's sticky toolbar and footer.
+            'group relative isolate h-full',
+            href && 'cursor-pointer transition-shadow hover:shadow-md',
+            className
+          )}
+          data-row-link={href ? '' : undefined}
+        >
+          {href ? <CardLinkOverlay href={href} label={label} /> : null}
+          {children}
+        </Card>
       )}
-      data-row-link={href ? '' : undefined}
-    >
-      {href ? <CardLinkOverlay href={href} label={label} /> : null}
-      {children}
-    </Card>
+    </RowActionsMenuScope>
   );
 }
 

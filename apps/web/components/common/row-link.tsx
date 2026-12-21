@@ -54,6 +54,36 @@ function shouldIgnoreRowClick(
   return hasSelectionIn(container);
 }
 
+/** Marks the link stretched over a card: for a right-click it is the card, not a link. */
+const CARD_OVERLAY_ATTRIBUTE = 'data-row-link-overlay';
+
+/**
+ * Whether a right-click on `container` (a table row or a card) keeps the browser's own menu:
+ * Shift+right-click, a touch long-press, a right-click on a link (the row's name link keeps its
+ * "open in new tab"), a control, a text input or selected text, or one that came through a portal.
+ * The link stretched over a card does not count as a link.
+ */
+export function shouldIgnoreContextMenu(
+  event: Pick<MouseEvent, 'target' | 'defaultPrevented' | 'shiftKey' | 'nativeEvent'>,
+  container: HTMLElement
+): boolean {
+  if (event.shiftKey || event.defaultPrevented) return true;
+  if ((event.nativeEvent as { pointerType?: string } | undefined)?.pointerType === 'touch') {
+    return true;
+  }
+  const target = event.target;
+  if (!(target instanceof Element) || !container.contains(target)) return true;
+  const interactive = target.closest(INTERACTIVE_SELECTOR);
+  if (
+    interactive &&
+    container.contains(interactive) &&
+    !interactive.hasAttribute(CARD_OVERLAY_ATTRIBUTE)
+  ) {
+    return true;
+  }
+  return hasSelectionIn(container);
+}
+
 export interface RowLinkProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void;
   onAuxClick?: (event: MouseEvent<HTMLElement>) => void;
@@ -143,6 +173,7 @@ export function CardLinkOverlay({ href, label }: { href: string; label: string }
       href={href}
       aria-label={label}
       data-row-link-anchor=""
+      data-row-link-overlay=""
       className="absolute inset-0 z-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     />
   );
