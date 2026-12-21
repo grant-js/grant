@@ -20,6 +20,66 @@ const scope = { tenant: 'ORGANIZATION_PROJECT', id: 'org-1:project-1' } as never
 const conflict = () =>
   Object.assign(new Error('raw API text'), { errors: [{ extensions: { code: 'CONFLICT' } }] });
 
+const heldByMember = () =>
+  Object.assign(new Error('raw API text'), {
+    errors: [{ extensions: { code: 'CONFLICT', reason: 'EMAIL_HELD_BY_PROJECT_MEMBER' } }],
+  });
+
+describe('useUserMutations an address held by a member of this project', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('createUser: never offers the link, says why, and rethrows', async () => {
+    mutate.mockRejectedValue(heldByMember());
+    const onConflict = vi.fn();
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(
+      result.current.createUser(
+        { scope, name: 'A', email: 'held@example.test' },
+        { onConflict, conflictDescription: 'generic' }
+      )
+    ).rejects.toThrow();
+
+    expect(onConflict).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('users.notifications.createError', {
+      description: 'users.notifications.emailHeldByMember',
+    });
+  });
+
+  it('setProjectUserEmail: never offers the link, says why, and rethrows', async () => {
+    mutate.mockRejectedValue(heldByMember());
+    const onConflict = vi.fn();
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(
+      result.current.setProjectUserEmail(
+        { userId: 'u-1', email: 'held@example.test', scope } as never,
+        { onConflict }
+      )
+    ).rejects.toThrow();
+
+    expect(onConflict).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('users.notifications.setEmailError', {
+      description: 'users.notifications.emailHeldByMember',
+    });
+  });
+
+  it('a conflict without the reason still opens the link step', async () => {
+    mutate.mockRejectedValue(conflict());
+    const onConflict = vi.fn();
+    const { result } = renderHook(() => useUserMutations());
+
+    await expect(
+      result.current.setProjectUserEmail(
+        { userId: 'u-1', email: 'held@example.test', scope } as never,
+        { onConflict }
+      )
+    ).rejects.toThrow();
+
+    expect(onConflict).toHaveBeenCalledOnce();
+  });
+});
+
 describe('useUserMutations createUser', () => {
   beforeEach(() => vi.clearAllMocks());
 

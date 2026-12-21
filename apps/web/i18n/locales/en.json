@@ -952,7 +952,12 @@
       "rolesLoading": "Loading roles...",
       "noRolesAvailable": "No roles available",
       "tagsLoading": "Loading tags...",
-      "noTagsAvailable": "No tags available"
+      "noTagsAvailable": "No tags available",
+      "password": "Password (optional)",
+      "confirmPassword": "Confirm password",
+      "passwordHint": "Set an initial password so they can sign in to this project right away. Share it with them through a secure channel. Leave empty to create them without one.",
+      "passwordRefused": "The password was refused. Choose one that meets the password rules.",
+      "emailHeldByMember": "A member of this project already uses this email address."
     },
     "roles": {
       "admin": "Administrator",
@@ -1002,7 +1007,7 @@
       "description": "The address {email} belongs to an existing user of your organization who is not in this project.",
       "consequences": "That user takes this project user's place: its roles, groups, permissions, API keys and project password move to them, and this project user is removed. Only this project changes, and they get an email saying so.",
       "createDescription": "The address {email} already belongs to another user.",
-      "createConsequences": "If you confirm, the user is created without the email address and then linked to that existing user. They become the project member with the roles, groups, permissions and tags chosen in this form, and they get an email saying so. The link only works when they are a member of your organization and not yet in this project; otherwise it is refused and the new user stays in the project without an email address.",
+      "createConsequences": "If you confirm, the user is created without the email address and then linked to that existing user. They become the project member with the roles, groups, permissions and tags chosen in this form, and they get an email saying so. The link only works when they are a member of your organization; otherwise it is refused and the new user stays in the project without an email address.",
       "confirm": "Link user",
       "cancel": "Cancel",
       "linking": "Linking..."
@@ -1026,11 +1031,13 @@
       "setEmailSuccess": "Email set",
       "setEmailError": "Failed to set email",
       "setEmailConflict": "Another user already has this email address.",
+      "emailHeldByMember": "A member of this project already uses this email address. Use a different address.",
       "setEmailConflictHasSignIn": "Another user already has this email address. This user already has its own sign-in, so it can't be linked to that user.",
       "linkIdentitySuccess": "Project user linked to the existing user",
       "createEmailConflictNoLink": "Another user already has this email address. You are not allowed to link a user to it. Ask an administrator, or create the user without an email address.",
       "createEmailConflictAccountProject": "Another user already has this email address. Use a different address, or create the user without one.",
       "createdWithoutEmail": "The user was created without an email address, but linking it to the existing user failed. Use Set email on the user to try again.",
+      "createPasswordNotApplied": "The password you typed is not applied when linking. Set it from the user's page afterwards (Set password).",
       "createdWithoutEmailCannotLink": "The user was created without an email address. The user who has this address cannot be linked to this project: they are already a member of it, or they are not part of the organization. You can delete the created user if you do not need it.",
       "linkIdentityError": "Failed to link the project user",
       "setPasswordSuccess": "Password set",
@@ -1090,7 +1097,7 @@
     },
     "info": {
       "generalTitle": "General",
-      "generalDescription": "Name, avatar, authentication methods, and audit information for this user.",
+      "generalDescription": "Name, avatar, and audit information for this user.",
       "title": "User Information",
       "userId": "User ID",
       "tableField": "Field",
@@ -1100,6 +1107,11 @@
       "authMethods": "Authentication methods",
       "metadata": "Metadata",
       "metadataDescription": "Optional JSON metadata used in permission conditions."
+    },
+    "signIn": {
+      "title": "Sign-in",
+      "description": "How this user signs in to this project. Set an email address or a password for them.",
+      "empty": "This user has no sign-in method in this project yet."
     },
     "roles": {
       "title": "Roles",

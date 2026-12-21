@@ -26,7 +26,7 @@ import {
   TranslatedFormMessage,
 } from '@/components/ui/form';
 import { useRequiresEmailVerificationForMutation } from '@/hooks/auth';
-import { useScopeFromParams } from '@/hooks/common';
+import { useProjectUserScope } from '@/hooks/common';
 import { useUserMutations } from '@/hooks/users';
 import { useUsersStore } from '@/stores/users.store';
 
@@ -34,14 +34,19 @@ import { type SetProjectUserPasswordFormValues, setProjectUserPasswordSchema } f
 
 const emptyValues: SetProjectUserPasswordFormValues = { password: '', confirmPassword: '' };
 
+interface UserSetPasswordDialogProps {
+  /** Called after the password was set (the detail page refetches; the users list needs nothing). */
+  onDone?: () => unknown;
+}
+
 /**
  * Lets an operator set a project user's password. The password lives only in the form
  * state while the dialog is open: the form is cleared on every close and after a
  * successful submit, nothing is put in the store, and no toast repeats the value.
  */
-export function UserSetPasswordDialog() {
+export function UserSetPasswordDialog({ onDone }: UserSetPasswordDialogProps = {}) {
   const t = useTranslations('users.setPasswordDialog');
-  const scope = useScopeFromParams();
+  const scope = useProjectUserScope();
   const { setProjectUserPassword } = useUserMutations();
   const userToSetPassword = useUsersStore((state) => state.userToSetPassword);
   const setUserToSetPassword = useUsersStore((state) => state.setUserToSetPassword);
@@ -95,6 +100,7 @@ export function UserSetPasswordDialog() {
       });
       form.reset(emptyValues);
       setUserToSetPassword(null);
+      await onDone?.();
     } catch {
       // The mutation hook has already shown the error toast. The form keeps the typed
       // values so the operator can correct them and retry.

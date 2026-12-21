@@ -948,7 +948,13 @@
       "rolesLoading": "Rollen werden geladen...",
       "noRolesAvailable": "Keine Rollen verfügbar",
       "tagsLoading": "Tags werden geladen...",
-      "noTagsAvailable": "Keine Tags verfügbar"
+      "noTagsAvailable": "Keine Tags verfügbar",
+      "password": "Passwort (optional)",
+      "confirmPassword": "Passwort bestätigen",
+      "passwordHint": "Legen Sie ein Anfangspasswort fest, damit sich der Benutzer sofort in diesem Projekt anmelden kann. Geben Sie es über einen sicheren Kanal weiter. Leer lassen, um den Benutzer ohne Passwort anzulegen.",
+      "passwordRefused": "Das Passwort wurde abgelehnt. Wählen Sie eines, das die Passwortregeln erfüllt.",
+      "emailHeldByMember": "Ein Mitglied dieses Projekts verwendet diese E-Mail-Adresse bereits.",
+      "selectTagsFirstForPrimaryTag": "Wählen Sie zuerst Tags aus, um einen primären Tag festzulegen."
     },
     "roles": {
       "admin": "Administrator",
@@ -987,7 +993,7 @@
       "description": "Die Adresse {email} gehört einem bestehenden Benutzer Ihrer Organisation, der nicht in diesem Projekt ist.",
       "consequences": "Dieser Benutzer übernimmt den Platz dieses Projektbenutzers: Rollen, Gruppen, Berechtigungen, API-Schlüssel und das Projektpasswort gehen auf ihn über, und dieser Projektbenutzer wird entfernt. Nur dieses Projekt ändert sich, und er erhält eine E-Mail darüber.",
       "createDescription": "Die Adresse {email} gehört bereits einem anderen Benutzer.",
-      "createConsequences": "Wenn Sie bestätigen, wird der Benutzer ohne E-Mail-Adresse erstellt und anschließend mit diesem bestehenden Benutzer verknüpft. Dieser wird Projektmitglied mit den Rollen, Gruppen, Berechtigungen und Tags aus diesem Formular und erhält eine E-Mail darüber. Die Verknüpfung klappt nur, wenn er Mitglied Ihrer Organisation und noch nicht in diesem Projekt ist; andernfalls wird sie abgelehnt, und der neue Benutzer bleibt ohne E-Mail-Adresse im Projekt.",
+      "createConsequences": "Wenn Sie bestätigen, wird der Benutzer ohne E-Mail-Adresse erstellt und anschließend mit diesem bestehenden Benutzer verknüpft. Dieser wird Projektmitglied mit den Rollen, Gruppen, Berechtigungen und Tags aus diesem Formular und erhält eine E-Mail darüber. Die Verknüpfung klappt nur, wenn er Mitglied Ihrer Organisation ist; andernfalls wird sie abgelehnt, und der neue Benutzer bleibt ohne E-Mail-Adresse im Projekt.",
       "confirm": "Benutzer verknüpfen",
       "cancel": "Abbrechen",
       "linking": "Wird verknüpft..."
@@ -1011,11 +1017,13 @@
       "setEmailSuccess": "E-Mail festgelegt",
       "setEmailError": "E-Mail konnte nicht festgelegt werden",
       "setEmailConflict": "Ein anderer Benutzer hat diese E-Mail-Adresse bereits.",
+      "emailHeldByMember": "Ein Mitglied dieses Projekts verwendet diese E-Mail-Adresse bereits. Verwenden Sie eine andere Adresse.",
       "setEmailConflictHasSignIn": "Ein anderer Benutzer hat diese E-Mail-Adresse bereits. Dieser Benutzer hat bereits eine eigene Anmeldung und kann daher nicht mit diesem Benutzer verknüpft werden.",
       "linkIdentitySuccess": "Projektbenutzer mit dem bestehenden Benutzer verknüpft",
       "createEmailConflictNoLink": "Ein anderer Benutzer hat diese E-Mail-Adresse bereits. Sie dürfen keinen Benutzer damit verknüpfen. Bitten Sie Ihren Administrator darum, oder erstellen Sie den Benutzer ohne E-Mail-Adresse.",
       "createEmailConflictAccountProject": "Ein anderer Benutzer hat diese E-Mail-Adresse bereits. Verwenden Sie eine andere Adresse oder erstellen Sie den Benutzer ohne E-Mail-Adresse.",
       "createdWithoutEmail": "Der Benutzer wurde ohne E-Mail-Adresse erstellt, die Verknüpfung mit dem bestehenden Benutzer ist aber fehlgeschlagen. Versuchen Sie es erneut mit „E-Mail festlegen“ am Benutzer.",
+      "createPasswordNotApplied": "Das eingegebene Passwort wird beim Verknüpfen nicht übernommen. Legen Sie es danach auf der Seite des Benutzers fest („Passwort festlegen“).",
       "createdWithoutEmailCannotLink": "Der Benutzer wurde ohne E-Mail-Adresse erstellt. Der Benutzer mit dieser Adresse kann nicht mit diesem Projekt verknüpft werden: Er ist bereits Mitglied des Projekts oder gehört nicht zur Organisation. Sie können den erstellten Benutzer löschen, wenn Sie ihn nicht benötigen.",
       "linkIdentityError": "Projektbenutzer konnte nicht verknüpft werden",
       "setPasswordSuccess": "Passwort festgelegt",
@@ -1077,7 +1085,15 @@
       "created": "Erstellt",
       "updated": "Aktualisiert",
       "authMethods": "Anmeldemethoden",
-      "metadata": "Metadaten"
+      "metadata": "Metadaten",
+      "generalTitle": "Allgemein",
+      "generalDescription": "Name, Avatar und Audit-Informationen dieses Benutzers.",
+      "metadataDescription": "Optionale JSON-Metadaten, die in Berechtigungsbedingungen verwendet werden."
+    },
+    "signIn": {
+      "title": "Anmeldung",
+      "description": "Wie sich dieser Benutzer in diesem Projekt anmeldet. Legen Sie eine E-Mail-Adresse oder ein Passwort für ihn fest.",
+      "empty": "Dieser Benutzer hat in diesem Projekt noch keine Anmeldemethode."
     },
     "roles": {
       "title": "Rollen",
@@ -1136,7 +1152,8 @@
       "table": {
         "name": "Name",
         "color": "Farbe"
-      }
+      },
+      "description": "Tags für diesen Benutzer zuweisen oder entfernen."
     },
     "apiKeys": {
       "title": "API-Schlüssel",
@@ -1384,6 +1401,10 @@
     "loading": {
       "title": "Benutzer wird geladen...",
       "error": "Fehler beim Laden des Benutzers"
+    },
+    "create": {
+      "title": "Benutzer erstellen",
+      "generalDescription": "Geben Sie den Namen des neuen Benutzers ein."
     }
   },
   "role": {

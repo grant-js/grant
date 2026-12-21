@@ -34,7 +34,7 @@ vi.mock('@grantjs/client/react', () => ({
 }));
 
 vi.mock('@/hooks/auth', () => ({ useRequiresEmailVerificationForMutation: () => false }));
-vi.mock('@/hooks/common', () => ({ useScopeFromParams: () => state.scope }));
+vi.mock('@/hooks/common', () => ({ useProjectUserScope: () => state.scope }));
 vi.mock('@/hooks/users', () => ({
   useUserMutations: () => ({ setProjectUserEmail, linkProjectUserIdentity }),
 }));
@@ -153,5 +153,24 @@ describe('UserSetEmailDialog identity link step', () => {
     await waitFor(() => expect(setProjectUserEmail).toHaveBeenCalled());
 
     expect(setProjectUserEmail.mock.calls[0][1]).toBeUndefined();
+  });
+
+  it('tells onDone about a plain set, and about a link with the holder id', async () => {
+    const onDone = vi.fn();
+    setProjectUserEmail.mockResolvedValue({ id: 'user-1' });
+    const { unmount } = render(<UserSetEmailDialog onDone={onDone} />);
+
+    fireEvent.click(screen.getByText('submit-email'));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({}));
+    unmount();
+
+    onDone.mockClear();
+    refuseWithConflict();
+    linkProjectUserIdentity.mockResolvedValue({ id: 'holder-1' });
+    render(<UserSetEmailDialog onDone={onDone} />);
+    fireEvent.click(screen.getByText('submit-email'));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('users.linkIdentityDialog.confirm'));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ linkedUserId: 'holder-1' }));
   });
 });

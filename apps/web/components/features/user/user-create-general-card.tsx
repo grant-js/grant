@@ -6,7 +6,13 @@ import { getTagBorderClasses, TagColor } from '@grantjs/constants';
 import { UserPlus } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 
-import { Avatar, FeatureModuleCard, PrimaryTagSelector } from '@/components/common';
+import {
+  Avatar,
+  FeatureModuleCard,
+  PasswordInput,
+  PasswordStrengthIndicator,
+  PrimaryTagSelector,
+} from '@/components/common';
 import {
   FormControl,
   FormField,
@@ -23,9 +29,14 @@ import type { UserCreateFormValues } from '../users/user-types';
 
 interface UserCreateGeneralCardProps {
   showEmailField?: boolean;
+  /** Optional password and confirm fields; shown when the operator may `ProjectUser:SetPassword`. */
+  showPasswordField?: boolean;
 }
 
-export function UserCreateGeneralCard({ showEmailField = false }: UserCreateGeneralCardProps) {
+export function UserCreateGeneralCard({
+  showEmailField = false,
+  showPasswordField = false,
+}: UserCreateGeneralCardProps) {
   const t = useTranslations('user');
   const tUsers = useTranslations('users');
   const tCommon = useTranslations('common');
@@ -34,6 +45,7 @@ export function UserCreateGeneralCard({ showEmailField = false }: UserCreateGene
   const nameValue = form.watch('name');
   const tagIds = form.watch('tagIds') ?? [];
   const primaryTagId = form.watch('primaryTagId');
+  const passwordValue = form.watch('password') ?? '';
   const { tags, loading: tagsLoading } = useTags({
     scope: scope!,
     page: 1,
@@ -92,6 +104,46 @@ export function UserCreateGeneralCard({ showEmailField = false }: UserCreateGene
                 </FormItem>
               )}
             />
+          ) : null}
+          {showPasswordField ? (
+            <>
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{tUsers('form.password')}</FormLabel>
+                    <FormControl>
+                      <PasswordInput
+                        {...field}
+                        value={field.value ?? ''}
+                        autoComplete="new-password"
+                      />
+                    </FormControl>
+                    <p className="text-muted-foreground text-sm">{tUsers('form.passwordHint')}</p>
+                    <TranslatedFormMessage />
+                    <PasswordStrengthIndicator password={passwordValue} />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{tUsers('form.confirmPassword')}</FormLabel>
+                    <FormControl>
+                      <PasswordInput
+                        {...field}
+                        value={field.value ?? ''}
+                        autoComplete="new-password"
+                      />
+                    </FormControl>
+                    <TranslatedFormMessage />
+                  </FormItem>
+                )}
+              />
+            </>
           ) : null}
           <PrimaryTagSelector
             control={form.control}

@@ -24,6 +24,8 @@ interface UserLinkIdentityDialogProps {
    * know who holds the address, so the text states what the link needs.
    */
   variant?: 'setEmail' | 'create';
+  /** An extra line under the consequences, for what the link does not carry over. */
+  note?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -36,6 +38,7 @@ export function UserLinkIdentityDialog({
   email,
   isLinking,
   variant = 'setEmail',
+  note,
   onConfirm,
   onCancel,
 }: UserLinkIdentityDialogProps) {
@@ -61,6 +64,7 @@ export function UserLinkIdentityDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <p className="text-sm text-muted-foreground">{t(consequencesKey)}</p>
+        {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLinking}>{t('cancel')}</AlertDialogCancel>
           <AlertDialogAction

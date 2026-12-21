@@ -4,9 +4,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ADDRESS = 'holder@example.test';
+const PASSWORD = 'Synthetic-Pw#7zq!';
 const state = {
   scope: { tenant: Tenant.OrganizationProject as Tenant, id: 'org-1:project-1' },
-  grants: { Create: true, SetEmail: true, LinkIdentity: true } as Record<string, boolean>,
+  grants: { Create: true, SetEmail: true, LinkIdentity: true, SetPassword: true } as Record<
+    string,
+    boolean
+  >,
   linkGrantLoading: false,
 };
 const toastError = vi.fn();
@@ -83,12 +87,30 @@ vi.mock('@/components/layout', () => ({
 vi.mock('@/components/features/user/user-create-general-card', async () => {
   const { useFormContext } = await import('react-hook-form');
   return {
-    UserCreateGeneralCard: () => {
-      const { register } = useFormContext();
+    UserCreateGeneralCard: ({
+      showPasswordField = false,
+    }: {
+      showEmailField?: boolean;
+      showPasswordField?: boolean;
+    }) => {
+      const { register, formState } = useFormContext();
       return (
         <div>
           <input aria-label="name" {...register('name')} />
           <input aria-label="email" {...register('email')} />
+          <span data-testid="email-error">{String(formState.errors.email?.message ?? '')}</span>
+          {showPasswordField ? (
+            <>
+              <input aria-label="password" {...register('password')} />
+              <input aria-label="confirm" {...register('confirmPassword')} />
+              <span data-testid="password-error">
+                {String(formState.errors.password?.message ?? '')}
+              </span>
+              <span data-testid="confirm-error">
+                {String(formState.errors.confirmPassword?.message ?? '')}
+              </span>
+            </>
+          ) : null}
         </div>
       );
     },
@@ -140,7 +162,7 @@ describe('UserCreateViewer email conflict', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.scope = { tenant: Tenant.OrganizationProject, id: 'org-1:project-1' };
-    state.grants = { Create: true, SetEmail: true, LinkIdentity: true };
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: true, SetPassword: true };
     state.linkGrantLoading = false;
     refuseEmailedCreate();
   });
@@ -157,6 +179,29 @@ describe('UserCreateViewer email conflict', () => {
     expect(createUser.mock.calls[0][0]).toMatchObject({ email: ADDRESS });
     expect(linkProjectUserIdentity).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('does not open the link step when a member of this project holds the address', async () => {
+    createUser.mockImplementation(async (input: { email?: string }) => {
+      if (input.email) {
+        throw Object.assign(new Error('held'), {
+          errors: [{ extensions: { code: 'CONFLICT', reason: 'EMAIL_HELD_BY_PROJECT_MEMBER' } }],
+        });
+      }
+      return { id: 'created-1' };
+    });
+    await fillAndSubmit();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('email-error').textContent).toBe('users.form.emailHeldByMember')
+    );
+    expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull();
+    expect(createUser).toHaveBeenCalledTimes(1);
+    expect(linkProjectUserIdentity).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    // Nothing was created and the typed values stay in the form.
+    expect((screen.getByLabelText('name') as HTMLInputElement).value).toBe('Operator');
+    expect((screen.getByLabelText('email') as HTMLInputElement).value).toBe(ADDRESS);
   });
 
   it('on confirm creates without the email, then links, then opens the linked user', async () => {
@@ -322,7 +367,7 @@ describe('UserCreateViewer email conflict', () => {
   });
 
   it('without LinkIdentity offers no link and passes a conflict message', async () => {
-    state.grants = { Create: true, SetEmail: true, LinkIdentity: false };
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: false, SetPassword: true };
     await fillAndSubmit();
 
     expect(createUser.mock.calls[0][1]).toEqual({
@@ -339,5 +384,140 @@ describe('UserCreateViewer email conflict', () => {
       conflictDescription: 'users.notifications.createEmailConflictAccountProject',
     });
     expect(screen.queryByText('users.linkIdentityDialog.title')).toBeNull();
+  });
+});
+
+describe('UserCreateViewer password', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.scope = { tenant: Tenant.OrganizationProject, id: 'org-1:project-1' };
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: true, SetPassword: true };
+    state.linkGrantLoading = false;
+    createUser.mockResolvedValue({ id: 'created-1' });
+  });
+
+  function fill(values: { password?: string; confirm?: string; email?: string }) {
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Operator' } });
+    if (values.email) {
+      fireEvent.change(screen.getByLabelText('email'), { target: { value: values.email } });
+    }
+    if (values.password !== undefined) {
+      fireEvent.change(screen.getByLabelText('password'), { target: { value: values.password } });
+    }
+    if (values.confirm !== undefined) {
+      fireEvent.change(screen.getByLabelText('confirm'), { target: { value: values.confirm } });
+    }
+    fireEvent.click(screen.getByText('submit-create'));
+  }
+
+  it('hides the password fields without SetPassword and sends no password', async () => {
+    state.grants = { Create: true, SetEmail: true, LinkIdentity: true, SetPassword: false };
+    render(<UserCreateViewer sidebar={null} />);
+    expect(screen.queryByLabelText('password')).toBeNull();
+    fill({});
+    await waitFor(() => expect(createUser).toHaveBeenCalled());
+    expect(createUser.mock.calls[0][0]).not.toHaveProperty('password');
+  });
+
+  it('hides the password fields outside a project scope', () => {
+    state.scope = { tenant: Tenant.Organization, id: 'org-1' };
+    render(<UserCreateViewer sidebar={null} />);
+    expect(screen.queryByLabelText('password')).toBeNull();
+  });
+
+  it('sends nothing for an empty password', async () => {
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ password: '', confirm: '' });
+    await waitFor(() => expect(createUser).toHaveBeenCalled());
+    expect(createUser.mock.calls[0][0]).not.toHaveProperty('password');
+    expect(createUser.mock.calls[0][0]).not.toHaveProperty('confirmPassword');
+  });
+
+  it('blocks a mismatch and a policy failure', async () => {
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ password: PASSWORD, confirm: `${PASSWORD}x` });
+    await waitFor(() =>
+      expect(screen.getByTestId('confirm-error').textContent).toBe(
+        'errors.validation.passwordMismatch'
+      )
+    );
+    expect(createUser).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('password'), { target: { value: 'short' } });
+    fireEvent.change(screen.getByLabelText('confirm'), { target: { value: 'short' } });
+    fireEvent.click(screen.getByText('submit-create'));
+    await waitFor(() =>
+      expect(screen.getByTestId('password-error').textContent).toBe(
+        'errors.validation.passwordMin8'
+      )
+    );
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it('sends the password with the create, once, and not the confirm field', async () => {
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ password: PASSWORD, confirm: PASSWORD });
+    await waitFor(() => expect(createUser).toHaveBeenCalledTimes(1));
+    expect(createUser.mock.calls[0][0]).toMatchObject({ name: 'Operator', password: PASSWORD });
+    expect(createUser.mock.calls[0][0]).not.toHaveProperty('confirmPassword');
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/users/created-1'));
+  });
+
+  it('shows a policy refusal on the field without echoing the value', async () => {
+    createUser.mockRejectedValue(
+      Object.assign(new Error('refused'), {
+        errors: [{ extensions: { code: 'VALIDATION_ERROR' } }],
+      })
+    );
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ password: PASSWORD, confirm: PASSWORD });
+    await waitFor(() =>
+      expect(screen.getByTestId('password-error').textContent).toBe('users.form.passwordRefused')
+    );
+    expect(document.body.textContent).not.toContain(PASSWORD);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the password out of the link path: the re-create omits it and a note says so', async () => {
+    createUser.mockImplementation(
+      async (input: { email?: string }, options?: { onConflict?: () => void }) => {
+        if (input.email) {
+          options?.onConflict?.();
+          throw conflict();
+        }
+        return { id: 'created-1' };
+      }
+    );
+    linkProjectUserIdentity.mockResolvedValue({ id: 'holder-1' });
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ email: ADDRESS, password: PASSWORD, confirm: PASSWORD });
+    await waitFor(() => expect(createUser).toHaveBeenCalledTimes(1));
+    expect(createUser.mock.calls[0][0]).toMatchObject({ email: ADDRESS, password: PASSWORD });
+
+    expect(await screen.findByText('users.notifications.createPasswordNotApplied')).toBeTruthy();
+    fireEvent.click(screen.getByText('users.linkIdentityDialog.confirm'));
+
+    await waitFor(() => expect(linkProjectUserIdentity).toHaveBeenCalled());
+    expect(createUser).toHaveBeenCalledTimes(2);
+    expect(createUser.mock.calls[1][0]).not.toHaveProperty('password');
+    expect(createUser.mock.calls[1][0]).not.toHaveProperty('email');
+    expect(JSON.stringify(linkProjectUserIdentity.mock.calls[0])).not.toContain(PASSWORD);
+    expect((screen.getByLabelText('password') as HTMLInputElement).value).toBe('');
+  });
+
+  it('shows no password note on the link step when none was typed', async () => {
+    refuseEmailedCreate();
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ email: ADDRESS });
+    expect(await screen.findByText('users.linkIdentityDialog.title')).toBeTruthy();
+    expect(screen.queryByText('users.notifications.createPasswordNotApplied')).toBeNull();
+  });
+
+  it('clears the password fields after a successful create', async () => {
+    render(<UserCreateViewer sidebar={null} />);
+    fill({ password: PASSWORD, confirm: PASSWORD });
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect((screen.getByLabelText('password') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('confirm') as HTMLInputElement).value).toBe('');
   });
 });
