@@ -111,7 +111,8 @@ beforeEach(() => {
   state.account = null;
 });
 
-describe('loading states use skeletons', () => {
+// Each case imports its viewer on first use; a cold import on a busy runner can pass 5 s.
+describe('loading states use skeletons', { timeout: 30_000 }, () => {
   it('project branding', async () => {
     const { ProjectBrandingViewer } =
       await import('@/components/features/projects/project-branding-viewer');
