@@ -124,11 +124,22 @@ export function createUserRoutes(fallback?: RequestContext) {
       action: ResourceAction.Create,
     }),
     async (req: TypedRequest<{ body: typeof createUserRequestSchema }>, res: Response) => {
-      const { name, scope, roleIds, groupIds, permissionIds, tagIds, primaryTagId, email } =
-        req.body;
+      const {
+        name,
+        scope,
+        roleIds,
+        groupIds,
+        permissionIds,
+        tagIds,
+        primaryTagId,
+        email,
+        password,
+      } = req.body;
 
       const actorUserId = requestContext(req, fallback).user?.userId;
-      if (email !== undefined && email !== null && !actorUserId) {
+      const setsSignIn =
+        (email !== undefined && email !== null) || (password !== undefined && password !== null);
+      if (setsSignIn && !actorUserId) {
         throw new AuthenticationError('Authentication required');
       }
 
@@ -142,6 +153,7 @@ export function createUserRoutes(fallback?: RequestContext) {
           tagIds,
           primaryTagId,
           email,
+          password,
         },
         actorUserId,
       });

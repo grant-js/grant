@@ -793,6 +793,13 @@ export type CreateUserInput = {
   groupIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   metadata?: InputMaybe<Scalars['JSON']['input']>;
   name: Scalars['String']['input'];
+  /**
+   * Optional. Project-scope create only. Sets the new member's project password, as written, in the
+   * same transaction as the create: if the password cannot be stored, the user is not created.
+   * Must meet the password policy. Never returned, logged or echoed in an error. Requires
+   * `ProjectUser:SetPassword` in addition to `User:Create`.
+   */
+  password?: InputMaybe<Scalars['String']['input']>;
   permissionIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   pictureUrl?: InputMaybe<Scalars['String']['input']>;
   primaryTagId?: InputMaybe<Scalars['ID']['input']>;

@@ -74,6 +74,7 @@ const REASON_TRANSLATION_KEYS: Record<string, string> = {
   OWNERSHIP_TRANSFER_TARGET_NOT_MEMBER: 'errors.ownershipTransfer.targetNotMember',
   OWNERSHIP_TRANSFER_TARGET_DEACTIVATED: 'errors.ownershipTransfer.targetDeactivated',
   OWNERSHIP_TRANSFER_TARGET_UNVERIFIED: 'errors.ownershipTransfer.targetUnverified',
+  EMAIL_HELD_BY_PROJECT_MEMBER: 'errors.projectUser.emailHeldByMember',
 };
 
 function reasonTranslationKey(reason: string | undefined): string | undefined {

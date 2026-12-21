@@ -2,8 +2,8 @@ import { ResourceAction, ResourceSlug } from '@grantjs/constants';
 import { Tenant } from '@grantjs/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UserHandler } from '@/handlers/users.handler';
-import { AuthorizationError, NotFoundError, ValidationError } from '@/lib/errors';
+import { EMAIL_HELD_BY_PROJECT_MEMBER, UserHandler } from '@/handlers/users.handler';
+import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 
 const loggerWarn = vi.hoisted(() => vi.fn());
 const enqueue = vi.hoisted(() => vi.fn());
@@ -40,6 +40,7 @@ function createHandler(
     getUsers?: ReturnType<typeof vi.fn>;
     sendProjectEmailChanged?: ReturnType<typeof vi.fn>;
     getProjects?: ReturnType<typeof vi.fn>;
+    getUserAuthenticationMethodByProvider?: ReturnType<typeof vi.fn>;
     /** `false` builds the handler without the after-commit hook. */
     withAfterCommit?: boolean;
   } = {}
@@ -88,6 +89,8 @@ function createHandler(
     reason: overrides.authAuthorized === false ? 'missing permission' : undefined,
   });
   const normalizeOperatorEmail = vi.fn((email: string) => email.trim().toLowerCase());
+  const getUserAuthenticationMethodByProvider =
+    overrides.getUserAuthenticationMethodByProvider ?? vi.fn().mockResolvedValue(null);
 
   const handler = new UserHandler(
     {} as never,
@@ -106,7 +109,11 @@ function createHandler(
     {} as never,
     {} as never,
     {} as never,
-    { normalizeOperatorEmail, setOrReplaceEmailMethod } as never,
+    {
+      normalizeOperatorEmail,
+      setOrReplaceEmailMethod,
+      getUserAuthenticationMethodByProvider,
+    } as never,
     {} as never,
     { users: { has: vi.fn().mockResolvedValue(false) } } as never,
     {} as never,
@@ -140,21 +147,32 @@ function createHandler(
     getUsers,
     isAuthorized,
     normalizeOperatorEmail,
+    getUserAuthenticationMethodByProvider,
   };
 }
 
 describe('UserHandler operator set-email', () => {
   it('checks ProjectUser:SetEmail before any insert when createUser includes email', async () => {
-    const { handler, withTransaction, createUser, isAuthorized } = createHandler({
+    // The holder IS a member: a caller without SetEmail must still get Forbidden, with no lookup.
+    const getUserAuthenticationMethodByProvider = vi
+      .fn()
+      .mockResolvedValue({ userId: '30000000-0000-4000-8000-0000000000cc' });
+    const { handler, withTransaction, createUser, isAuthorized, getProjectUsers } = createHandler({
       authAuthorized: false,
+      getUserAuthenticationMethodByProvider,
+      getProjectUsers: vi.fn().mockResolvedValue([{ userId }]),
     });
 
-    await expect(
-      handler.createUser({
+    const failure = await handler
+      .createUser({
         input: { name: 'Member', scope: projectScope, email: 'ada@example.com' },
         actorUserId,
       })
-    ).rejects.toBeInstanceOf(AuthorizationError);
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AuthorizationError);
+    expect(failure).not.toBeInstanceOf(ConflictError);
+    expect(getUserAuthenticationMethodByProvider).not.toHaveBeenCalled();
+    expect(getProjectUsers).not.toHaveBeenCalled();
 
     expect(isAuthorized).toHaveBeenCalledWith(
       {
@@ -165,6 +183,96 @@ describe('UserHandler operator set-email', () => {
     );
     expect(withTransaction).not.toHaveBeenCalled();
     expect(createUser).not.toHaveBeenCalled();
+  });
+
+  describe('an address held by a member of this project', () => {
+    const holderId = '30000000-0000-4000-8000-0000000000cc';
+    const holder = { userId: holderId, provider: 'email', providerId: 'ada@example.com' };
+
+    it('refuses createUser with the stable reason before any write, naming no holder', async () => {
+      const { handler, withTransaction, createUser, getProjectUsers, setOrReplaceEmailMethod } =
+        createHandler({
+          getUserAuthenticationMethodByProvider: vi.fn().mockResolvedValue(holder),
+          getProjectUsers: vi.fn().mockResolvedValue([{ userId: holderId }]),
+        });
+
+      const failure = await handler
+        .createUser({
+          input: { name: 'Member', scope: projectScope, email: ' Ada@Example.com ' },
+          actorUserId,
+        })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ConflictError);
+      expect((failure as ConflictError).reason).toBe(EMAIL_HELD_BY_PROJECT_MEMBER);
+      expect(JSON.stringify(failure)).not.toContain(holderId);
+      expect((failure as ConflictError).message).not.toContain(holderId);
+      expect(getProjectUsers).toHaveBeenCalledWith({ projectId, userId: holderId }, undefined);
+      expect(withTransaction).not.toHaveBeenCalled();
+      expect(createUser).not.toHaveBeenCalled();
+      expect(setOrReplaceEmailMethod).not.toHaveBeenCalled();
+    });
+
+    it('refuses setProjectUserEmail with the same reason and writes nothing', async () => {
+      const getProjectUsers = vi
+        .fn()
+        .mockImplementation(async ({ userId: id }: { userId: string }) => [{ userId: id }]);
+      const { handler, setOrReplaceEmailMethod, publishProjectUserEmailChanged } = createHandler({
+        getUserAuthenticationMethodByProvider: vi.fn().mockResolvedValue(holder),
+        getProjectUsers,
+      });
+
+      const failure = await handler
+        .setProjectUserEmail({
+          input: { userId, email: 'ada@example.com', scope: projectScope },
+        })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ConflictError);
+      expect((failure as ConflictError).reason).toBe(EMAIL_HELD_BY_PROJECT_MEMBER);
+      expect(getProjectUsers).toHaveBeenCalledWith(
+        { projectId, userId: holderId },
+        expect.anything()
+      );
+      expect(setOrReplaceEmailMethod).not.toHaveBeenCalled();
+      expect(publishProjectUserEmailChanged).not.toHaveBeenCalled();
+    });
+
+    it('leaves a holder who is not a member of this project to the generic conflict', async () => {
+      const { handler, setOrReplaceEmailMethod, createUser } = createHandler({
+        getUserAuthenticationMethodByProvider: vi.fn().mockResolvedValue(holder),
+        getProjectUsers: vi.fn().mockResolvedValue([]),
+        setOrReplaceEmailMethod: vi
+          .fn()
+          .mockRejectedValue(
+            new ConflictError('This authentication method is already connected to another account')
+          ),
+      });
+
+      const failure = await handler
+        .createUser({
+          input: { name: 'Member', scope: projectScope, email: 'ada@example.com' },
+          actorUserId,
+        })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(ConflictError);
+      expect((failure as ConflictError).reason).toBeUndefined();
+      expect(createUser).toHaveBeenCalled();
+      expect(setOrReplaceEmailMethod).toHaveBeenCalled();
+    });
+
+    it('does not refuse the member who already holds the address (a no-op set)', async () => {
+      const { handler, setOrReplaceEmailMethod } = createHandler({
+        getUserAuthenticationMethodByProvider: vi
+          .fn()
+          .mockResolvedValue({ userId, provider: 'email', providerId: 'ada@example.com' }),
+      });
+      await handler.setProjectUserEmail({
+        input: { userId, email: 'ada@example.com', scope: projectScope },
+      });
+      expect(setOrReplaceEmailMethod).toHaveBeenCalled();
+    });
   });
 
   it('rejects email on a non-project create', async () => {

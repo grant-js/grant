@@ -47,6 +47,7 @@ import {
   UploadUrl,
   UploadUserPictureInput,
   User,
+  UserAuthenticationMethodProvider,
   UserGroup,
   UserPage,
   UserPermission,
@@ -74,6 +75,7 @@ import {
   AuthenticationError,
   AuthorizationError,
   BadRequestError,
+  ConflictError,
   NotFoundError,
   ValidationError,
 } from '@/lib/errors';
@@ -99,6 +101,9 @@ export type RequestUserPictureUploadUrlHandlerParams = RequestUserPictureUploadU
 export type ConfirmUserPictureUploadHandlerParams = ConfirmUserPictureUploadInput & {
   actorUserId: string;
 };
+
+/** Stable `reason` of the refusal when an operator-set address is held by a member of the project. */
+export const EMAIL_HELD_BY_PROJECT_MEMBER = 'EMAIL_HELD_BY_PROJECT_MEMBER';
 
 export class UserHandler extends CacheHandler {
   private readonly logger = createLogger('UserHandler');
@@ -386,19 +391,65 @@ export class UserHandler extends CacheHandler {
     this.assertProjectScope(scope, 'Email');
   }
 
-  private async assertSetEmailAuthorized(actorUserId: string | undefined): Promise<void> {
+  /**
+   * `createUser`'s transport checks `User:Create` only, so the sign-in fields it accepts are
+   * checked here, one permission per field. The check runs in the request's authorized scope,
+   * which the transport guards pin to `input.scope` (`lib/authorization/operation-scope.ts`);
+   * no scope override is passed.
+   */
+  private async assertProjectUserActionAuthorized(
+    actorUserId: string | undefined,
+    action: typeof ResourceAction.SetEmail | typeof ResourceAction.SetPassword
+  ): Promise<void> {
     if (!actorUserId) {
       throw new AuthenticationError('Authentication required');
     }
     const result = await this.auth.isAuthorized(
       {
-        permission: { resource: ResourceSlug.ProjectUser, action: ResourceAction.SetEmail },
+        permission: { resource: ResourceSlug.ProjectUser, action },
         context: {},
       },
       actorUserId
     );
     if (!result.authorized) {
       throw new AuthorizationError('Forbidden', result.reason ?? undefined);
+    }
+  }
+
+  /**
+   * The one refusal both `createUser` and `setProjectUserEmail` go through when the address is
+   * already held by a live member of this project. Without it the create's conflict would open
+   * the link step, whose second call is refused for the same reason and leaves a stray user.
+   * Every other conflict (a holder outside this project) keeps the generic message from
+   * `setOrReplaceEmailMethod`, so nothing is said about holders elsewhere, and the holder's id
+   * is never returned. A refusal is thrown before any write.
+   */
+  private async assertAddressNotHeldByProjectMember(
+    params: { projectId: string; email: string; userId?: string },
+    tx?: Transaction
+  ): Promise<void> {
+    const { projectId, email, userId } = params;
+    const holder = await this.userAuthenticationMethods.getUserAuthenticationMethodByProvider(
+      UserAuthenticationMethodProvider.Email,
+      email,
+      undefined,
+      tx
+    );
+    if (!holder || holder.userId === userId) {
+      return;
+    }
+    const memberships = await this.projectUsers.getProjectUsers(
+      { projectId, userId: holder.userId },
+      tx
+    );
+    if (memberships.length > 0) {
+      throw new ConflictError(
+        'A member of this project already uses this address',
+        'User',
+        'email',
+        undefined,
+        EMAIL_HELD_BY_PROJECT_MEMBER
+      );
     }
   }
 
@@ -412,7 +463,21 @@ export class UserHandler extends CacheHandler {
     if (hasEmail) {
       this.assertProjectScopeForEmail(input.scope);
       normalizedEmail = this.userAuthenticationMethods.normalizeOperatorEmail(rawEmail);
-      await this.assertSetEmailAuthorized(actorUserId);
+      await this.assertProjectUserActionAuthorized(actorUserId, ResourceAction.SetEmail);
+    }
+    // An empty string counts as given: it reaches the policy, which refuses it.
+    const password = input.password ?? undefined;
+    if (password !== undefined) {
+      this.assertProjectScope(input.scope, 'Password');
+      await this.assertProjectUserActionAuthorized(actorUserId, ResourceAction.SetPassword);
+      this.credentials.assertPasswordMeetsPolicy(password);
+    }
+    // After every permission check: a caller who may not set the fields learns nothing about holders.
+    if (normalizedEmail) {
+      await this.assertAddressNotHeldByProjectMember({
+        projectId: this.extractProjectIdFromScope(input.scope),
+        email: normalizedEmail,
+      });
     }
 
     const createdUser = await this.db.withTransaction(async (tx: Transaction) => {
@@ -491,6 +556,13 @@ export class UserHandler extends CacheHandler {
         await this.projectUsers.syncUserProjectSearchDocuments({ userId }, tx);
       }
 
+      if (password !== undefined) {
+        await this.writeProjectUserPassword(
+          { projectId: this.extractProjectIdFromScope(scope), userId, password },
+          tx
+        );
+      }
+
       // For non-organization scope, assign roles via user_roles; org role is stored on organization_users.role_id only
       if (roleIds && roleIds.length > 0 && scope.tenant !== Tenant.Organization) {
         await Promise.all(
@@ -558,6 +630,10 @@ export class UserHandler extends CacheHandler {
           throw new NotFoundError('User');
         }
 
+        await this.assertAddressNotHeldByProjectMember(
+          { projectId, email: normalizedEmail, userId },
+          tx
+        );
         const { operation, previousEmail } =
           await this.userAuthenticationMethods.setOrReplaceEmailMethod(
             { userId, email: normalizedEmail, operation: 'operator-set-email' },
@@ -701,6 +777,22 @@ export class UserHandler extends CacheHandler {
   }
 
   /**
+   * The one project credential write for an operator-set password, shared by
+   * `setProjectUserPassword` and `createUser`. Policy and permission are the caller's, before
+   * its transaction. It does not revoke project-app grants (a user being created has none).
+   */
+  private async writeProjectUserPassword(
+    params: { projectId: string; userId: string; password: string },
+    tx: Transaction
+  ): Promise<void> {
+    const { projectId, userId, password } = params;
+    await this.credentials.setPassword(
+      { scope: { scope: 'project', projectId }, userId, password, source: 'admin-set' },
+      tx
+    );
+  }
+
+  /**
    * Operator-set project password (`ProjectUser:SetPassword`, enforced by the transport).
    * The policy is checked first, before any transaction or write, and a refusal never
    * contains the value. The transport guard refuses an input scope that differs from the
@@ -723,10 +815,7 @@ export class UserHandler extends CacheHandler {
         throw new NotFoundError('User');
       }
 
-      await this.credentials.setPassword(
-        { scope: { scope: 'project', projectId }, userId, password, source: 'admin-set' },
-        tx
-      );
+      await this.writeProjectUserPassword({ projectId, userId, password }, tx);
       await this.projectOAuthGrants.revokeAllForUserInProject(projectId, userId, tx);
 
       const page = await this.users.getUsers({ ids: [userId], limit: 1 }, tx);

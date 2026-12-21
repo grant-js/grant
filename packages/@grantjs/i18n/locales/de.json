@@ -183,6 +183,9 @@
       "targetNotMember": "Der neue Eigentümer muss aktuelles Mitglied dieser Organisation sein",
       "targetDeactivated": "Das Konto des neuen Eigentümers ist deaktiviert",
       "targetUnverified": "Der neue Eigentümer muss eine bestätigte E-Mail-Adresse haben"
+    },
+    "projectUser": {
+      "emailHeldByMember": "Ein Mitglied dieses Projekts verwendet diese E-Mail-Adresse bereits"
     }
   },
   "common": {

@@ -117,10 +117,10 @@ for (const m of mutations) {
   fs.writeFileSync(FILE, original.replace(m.from, m.to));
   let status;
   try {
-    execSync(
-      'CI=1 pnpm --filter grant-api exec vitest run tests/unit/handlers/base/ 2>&1',
-      { encoding: 'utf8', stdio: 'pipe' }
-    );
+    execSync('CI=1 pnpm --filter grant-api exec vitest run tests/unit/handlers/base/ 2>&1', {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
     status = 'SURVIVED (suite is blind to this)';
   } catch (e) {
     const out = String(e.stdout || '');
@@ -135,6 +135,8 @@ fs.writeFileSync(FILE, original);
 console.log('\nmutation                                                          result');
 console.log('-'.repeat(96));
 for (const r of results) console.log(r.name.padEnd(64), r.status);
-const survived = results.filter((r) => r.status.startsWith('SURVIVED') || r.status === 'ANCHOR NOT FOUND');
+const survived = results.filter(
+  (r) => r.status.startsWith('SURVIVED') || r.status === 'ANCHOR NOT FOUND'
+);
 console.log(`\n${results.length - survived.length}/${results.length} mutations killed`);
 process.exit(survived.length ? 1 : 0);

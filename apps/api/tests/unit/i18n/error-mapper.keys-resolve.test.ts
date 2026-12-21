@@ -69,6 +69,7 @@ const STATIC_KEY_ERRORS: GrantException[] = [
     undefined,
     'OWNERSHIP_TRANSFER_TARGET_UNVERIFIED'
   ),
+  new ConflictError('Held', 'User', 'email', undefined, 'EMAIL_HELD_BY_PROJECT_MEMBER'),
 ];
 
 /** `a.b.c` against the nested catalogue — how i18next resolves with `keySeparator: '.'`. */
