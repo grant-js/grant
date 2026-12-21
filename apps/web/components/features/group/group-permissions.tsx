@@ -15,13 +15,11 @@ import {
   DETAIL_CHECKBOX_COLUMN,
   DETAIL_CHECKBOX_SKELETON,
   DETAIL_CONTENT_COLUMN_CLASS,
-  DETAIL_ENTITY_LINK_SKELETON,
   DETAIL_ICON_COLUMN,
   DETAIL_ICON_SKELETON,
   DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   DetailTableCheckboxCell,
   DetailTableIconCell,
   FeatureModuleCard,
@@ -39,12 +37,11 @@ import { PermissionConditionChip } from '@/components/features/permissions/permi
 import { PermissionSorter } from '@/components/features/permissions/permission-sorter';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useScopeFromParams } from '@/hooks/common';
 import { useGroupMutations } from '@/hooks/groups';
 import { usePermissions } from '@/hooks/permissions';
 import { resolveDetailQueryIds } from '@/lib/detail-attachment-filter';
-import { permissionLabelText, withTranslatedResource } from '@/lib/permission-label';
 import { transformTagsToBadges } from '@/lib/tag';
 import { cn } from '@/lib/utils';
 import { useGroupStore } from '@/stores/group.store';
@@ -58,6 +55,7 @@ interface GroupPermissionsProps {
 }
 
 export function GroupPermissions({ group }: GroupPermissionsProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('group.permissions');
   const translateName = useNameTranslator();
   const permissionName = usePermissionName();
@@ -267,11 +265,6 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
         <ScrollBadges items={transformTagsToBadges(permission.tags)} height={60} />
       ),
     },
-    detailEntityLinkColumn<Permission>(
-      'permission',
-      (permission) => permission.id,
-      (permission) => permissionLabelText(withTranslatedResource(permission, translateName))
-    ),
   ];
 
   const {
@@ -292,7 +285,6 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
       { key: 'action', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'condition', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -358,6 +350,7 @@ export function GroupPermissions({ group }: GroupPermissionsProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(permission) => entityHref('permissions', permission.id)}
       />
     </FeatureModuleCard>
   );

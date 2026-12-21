@@ -12,11 +12,10 @@ import {
   CardHeader,
   CopyToClipboard,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
   ScrollBadges,
 } from '@/components/common';
-import { usePageCardFields, useScopeFromParams } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectAppsStore } from '@/stores/project-apps.store';
 
@@ -26,6 +25,7 @@ import { ProjectAppCardSkeleton } from './project-app-card-skeleton';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
 
 export function ProjectAppCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectApps');
   const tCommon = useTranslations('common');
 
@@ -146,17 +146,9 @@ export function ProjectAppCards() {
           ])}
         />
       )}
-      renderFooter={(app: ProjectApp) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <ProjectAppAudit projectApp={app} />
-          <EntityNavigationButton
-            entitySegment="apps"
-            entityId={app.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(app) => entityHref('apps', app.id)}
+      getLabel={(app) => app.name || app.clientId}
+      renderFooter={(app: ProjectApp) => <ProjectAppAudit projectApp={app} />}
     />
   );
 }

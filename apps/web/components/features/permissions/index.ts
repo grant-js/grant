@@ -7,7 +7,6 @@ export * from './permission-create-viewer';
 export * from './permission-delete-dialog';
 export * from './permission-edit-dialog';
 export * from './permission-limit';
-export * from './permission-navigation-button';
 export * from './permission-pagination';
 export * from './permission-search';
 export * from './permission-sorter';

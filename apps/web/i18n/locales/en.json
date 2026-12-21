@@ -913,7 +913,6 @@
       "setEmail": "Set email",
       "setPassword": "Set password",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -1241,8 +1240,7 @@
       "actions": {
         "rotate": "Rotate",
         "revoke": "Revoke",
-        "delete": "Delete",
-        "view": "View"
+        "delete": "Delete"
       },
       "revokeDialog": {
         "title": "Revoke API Key",
@@ -1820,7 +1818,6 @@
       "create": "Create Role",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2075,8 +2072,7 @@
     "actions": {
       "edit": "Edit",
       "delete": "Delete",
-      "test": "Test app",
-      "view": "View app details"
+      "test": "Test app"
     },
     "notifications": {
       "createSuccess": "Project app created",
@@ -2148,7 +2144,6 @@
       "create": "Create Resource",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View resource details",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2303,7 +2298,6 @@
       "create": "Create Group",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "update": "Update",
       "cancel": "Cancel",
       "creating": "Creating...",
@@ -2620,7 +2614,6 @@
       "create": "Create Permission",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2997,7 +2990,6 @@
       "create": "Create Organization",
       "edit": "Edit",
       "settings": "Settings",
-      "view": "View Organization",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -3203,7 +3195,6 @@
       "create": "Create Project",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View Project",
       "cancel": "Cancel",
       "updating": "Updating..."
     },
@@ -4380,9 +4371,7 @@
       "status": "Status",
       "audit": "Audit"
     },
-    "actions": {
-      "view": "View subscription"
-    },
+    "actions": {},
     "status": {
       "active": "Active",
       "inactive": "Inactive"
@@ -4841,7 +4830,6 @@
       "description": "Try clearing filters or searching for a different job name."
     },
     "actions": {
-      "view": "View job details",
       "downloadPayload": "Download payload",
       "downloadExport": "Download export",
       "cancel": "Cancel job"

@@ -5,14 +5,8 @@ import { useTranslations } from 'next-intl';
 import { ApiKey } from '@grantjs/schema';
 import { Calendar, KeyRound, Shield } from 'lucide-react';
 
-import {
-  CardBody,
-  CardGrid,
-  CardHeader,
-  CopyToClipboard,
-  EntityNavigationButton,
-} from '@/components/common';
-import { usePageCardFields, useScopeFromParams } from '@/hooks/common';
+import { CardBody, CardGrid, CardHeader, CopyToClipboard } from '@/components/common';
+import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { isProjectApiKeyScope } from '@/lib/api-key-grants';
 import { useApiKeysStore } from '@/stores/api-keys.store';
 
@@ -24,6 +18,7 @@ import { ApiKeyGrant } from './api-key-grant';
 
 export function ApiKeyCards() {
   const t = useTranslations('user.apiKeys');
+  const entityHref = useEntityDetailHref();
   const scope = useScopeFromParams();
   const apiKeys = useApiKeysStore((state) => state.apiKeys);
   const loading = useApiKeysStore((state) => state.loading);
@@ -178,21 +173,10 @@ export function ApiKeyCards() {
           ])}
         />
       )}
-      renderFooter={(apiKey: ApiKey) =>
-        showRole ? (
-          <div className="flex w-full items-center justify-between gap-2">
-            <ApiKeyAudit apiKey={apiKey} />
-            <EntityNavigationButton
-              entitySegment="api-keys"
-              entityId={apiKey.id}
-              ariaLabel={t('actions.view')}
-              size="lg"
-            />
-          </div>
-        ) : (
-          <ApiKeyAudit apiKey={apiKey} />
-        )
-      }
+      // Only project keys have a detail page.
+      getHref={showRole ? (apiKey) => entityHref('api-keys', apiKey.id) : undefined}
+      getLabel={(apiKey) => apiKey.name || apiKey.clientId}
+      renderFooter={(apiKey: ApiKey) => <ApiKeyAudit apiKey={apiKey} />}
     />
   );
 }

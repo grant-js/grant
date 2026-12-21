@@ -13,7 +13,7 @@ import {
   EntityCreateNavigateButton,
   RelationCountChip,
 } from '@/components/common';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -24,9 +24,9 @@ import { useRolesStore } from '@/stores/roles.store';
 import { RoleActions } from './role-actions';
 import { RoleAudit } from './role-audit';
 import { RoleCardSkeleton } from './role-card-skeleton';
-import { RoleNavigationButton } from './role-navigation-button';
 
 export function RoleCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('roles');
   const tCommon = useTranslations('common');
 
@@ -143,12 +143,9 @@ export function RoleCards() {
           ])}
         />
       )}
-      renderFooter={(role: Role) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <RoleAudit role={role} />
-          <RoleNavigationButton role={role} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(role) => entityHref('roles', role.id)}
+      getLabel={(role) => role.name}
+      renderFooter={(role: Role) => <RoleAudit role={role} />}
     />
   );
 }

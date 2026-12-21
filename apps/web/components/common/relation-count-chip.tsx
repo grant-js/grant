@@ -1,14 +1,14 @@
 'use client';
 
 import { type ReactNode } from 'react';
-import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ExternalLink } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { type RelationPreviewTarget, useRelationPreview } from '@/hooks/common';
+import { useEntityDetailHref } from '@/hooks/common/use-entity-detail-href';
 import { Link } from '@/i18n/navigation';
-import { type EntitySegment, getEntityDetailUrl } from '@/lib/entity-detail-url';
+import type { EntitySegment } from '@/lib/entity-detail-url';
 import { comparePermissionLabels, withTranslatedResource } from '@/lib/permission-label';
 import { relationAnchorHref } from '@/lib/relation-anchor';
 import { translateNameKey } from '@/lib/translate-or-raw';
@@ -74,23 +74,6 @@ interface PreviewState {
   /** Called on the first open; absent when the items are already loaded. */
   load?: () => void;
   called: boolean;
-}
-
-function useDetailUrl() {
-  const params = useParams();
-  return (segment: EntitySegment, id: string): string | null => {
-    try {
-      return getEntityDetailUrl({
-        organizationId: params.organizationId as string | undefined,
-        accountId: params.accountId as string | undefined,
-        projectId: params.projectId as string | undefined,
-        entitySegment: segment,
-        entityId: id,
-      });
-    } catch {
-      return null;
-    }
-  };
 }
 
 interface CountChipPopoverProps {
@@ -235,7 +218,7 @@ export function RelationCountChip({
 }: RelationCountChipProps) {
   const target = { entity, relation } as RelationPreviewTarget;
   const preview = useRelationPreview(target, entityId);
-  const detailUrl = useDetailUrl();
+  const detailUrl = useEntityDetailHref();
 
   const relationSegment = RELATION_SEGMENT[relation];
   const viewAllHref =
@@ -290,7 +273,7 @@ export function LoadedCountChip({
   kind,
   children,
 }: LoadedCountChipProps) {
-  const detailUrl = useDetailUrl();
+  const detailUrl = useEntityDetailHref();
   return (
     <CountChipPopover
       count={count}

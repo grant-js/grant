@@ -6,7 +6,6 @@ export * from './user-create-viewer';
 export * from './user-delete-dialog';
 export * from './user-edit-dialog';
 export * from './user-limit';
-export * from './user-navigation-button';
 export * from './user-pagination';
 export * from './user-search';
 export * from './user-set-email-dialog';

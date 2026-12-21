@@ -6,7 +6,6 @@ export * from './role-create-viewer';
 export * from './role-delete-dialog';
 export * from './role-edit-dialog';
 export * from './role-limit';
-export * from './role-navigation-button';
 export * from './role-pagination';
 export * from './role-search';
 export * from './role-sorter';

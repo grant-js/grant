@@ -13,11 +13,8 @@ import {
   RelationCountChip,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -28,11 +25,11 @@ import { useGroupsStore } from '@/stores/groups.store';
 
 import { GroupActions } from './group-actions';
 import { GroupAudit } from './group-audit';
-import { GroupNavigationButton } from './group-navigation-button';
 
 const TABLE_ID = 'groups.list';
 
 export function GroupTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('groups');
   const tCommon = useTranslations('common');
 
@@ -149,12 +146,6 @@ export function GroupTable() {
       width: '200px',
       render: (group: Group) => <GroupAudit group={group} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (group: Group) => <GroupNavigationButton group={group} size="sm" round={false} />,
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -171,7 +162,6 @@ export function GroupTable() {
       { key: 'roles', type: 'text' },
       { key: 'tags', type: 'text' },
       { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
     ]),
     rowCount: limit,
   };
@@ -199,6 +189,7 @@ export function GroupTable() {
         render: (group) => <GroupActions group={group} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(group) => entityHref('groups', group.id)}
     />
   );
 }

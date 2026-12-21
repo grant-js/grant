@@ -12,9 +12,7 @@ import {
   DataTable,
   type DataTableColumnConfig,
   DataTableColumnToggle,
-  DETAIL_ENTITY_LINK_SKELETON,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   FeatureModuleCard,
   FieldInfoPopover,
   Pagination,
@@ -32,7 +30,7 @@ import { PermissionSorter } from '@/components/features/permissions/permission-s
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useProjectUserScope } from '@/hooks/common/use-project-user-scope';
 import { useGroups } from '@/hooks/groups';
 import { usePermissions } from '@/hooks/permissions';
@@ -42,7 +40,6 @@ import {
   collectAttachedPermissionIds,
   resolveDetailQueryIds,
 } from '@/lib/detail-attachment-filter';
-import { permissionLabelText, withTranslatedResource } from '@/lib/permission-label';
 import {
   buildUserPermissionInheritanceMaps,
   computeUserPermissionRowState,
@@ -71,6 +68,7 @@ interface UserPermissionsProps {
 }
 
 export function UserPermissions({ user }: UserPermissionsProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('user.permissions');
   const translateName = useNameTranslator();
   const permissionName = usePermissionName();
@@ -378,11 +376,6 @@ export function UserPermissions({ user }: UserPermissionsProps) {
         );
       },
     },
-    detailEntityLinkColumn<Permission>(
-      'permission',
-      (permission) => permission.id,
-      (permission) => permissionLabelText(withTranslatedResource(permission, translateName))
-    ),
   ];
 
   const {
@@ -404,7 +397,6 @@ export function UserPermissions({ user }: UserPermissionsProps) {
       { key: 'condition', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'source', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -479,6 +471,7 @@ export function UserPermissions({ user }: UserPermissionsProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(permission) => entityHref('permissions', permission.id)}
       />
     </FeatureModuleCard>
   );

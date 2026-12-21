@@ -16,7 +16,6 @@ import {
   DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   detailExternalLinkColumn,
   DetailTableCheckboxCell,
   FeatureModuleCard,
@@ -29,7 +28,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useDataTableColumnState } from '@/hooks/common';
+import { useDataTableColumnState, useEntityDetailHref } from '@/hooks/common';
 import {
   API_KEY_SCOPES_PAGE_LIMIT,
   type ApiKeyScopeGroup,
@@ -89,9 +88,9 @@ export interface ApiKeyScopesTableProps {
   emptyTitle?: string;
   emptyDescription?: string;
   /**
-   * Rows end in a go-to link: to the permission's page (`permission`, for project scopes), or
-   * to the resource's entry in the docs Grant scopes section (`docs`, for Grant scopes, which
-   * are no entity of the project), in a new tab.
+   * Where a row leads: to the permission's page (`permission`, for project scopes; the whole row
+   * is the link), or to the resource's entry in the docs Grant scopes section (`docs`, for Grant
+   * scopes, which are no entity of the project; a trailing button opening a new tab).
    */
   rowLinks?: 'permission' | 'docs';
 }
@@ -121,6 +120,7 @@ export function ApiKeyScopesTable({
   const t = useTranslations('user.apiKeys.scopes');
   const tRoot = useTranslations();
   const translate = tRoot as unknown as KeyTranslator;
+  const entityHref = useEntityDetailHref();
 
   const [search, setSearch] = useState('');
   const [attachmentFilter, setAttachmentFilter] = useState<DetailAttachmentFilter>('all');
@@ -397,31 +397,20 @@ export function ApiKeyScopesTable({
           </span>
         ) : null,
     },
-    ...(rowLinks === 'permission'
+    ...(rowLinks === 'docs'
       ? [
-          detailEntityLinkColumn<ScopeTableItem>(
-            'permission',
-            (item) => (item.kind === 'row' ? item.row.permission.id : null),
+          detailExternalLinkColumn<ScopeTableItem>(
+            (item) =>
+              item.kind === 'row' ? grantScopeDocsHref(getDocsUrl(), item.row.permission) : null,
             (item) =>
               item.kind === 'row'
-                ? translatePermissionField(translate, item.row.permission, 'name')
+                ? t('openDocs', {
+                    name: translatePermissionField(translate, item.row.permission, 'name'),
+                  })
                 : ''
           ),
         ]
-      : rowLinks === 'docs'
-        ? [
-            detailExternalLinkColumn<ScopeTableItem>(
-              (item) =>
-                item.kind === 'row' ? grantScopeDocsHref(getDocsUrl(), item.row.permission) : null,
-              (item) =>
-                item.kind === 'row'
-                  ? t('openDocs', {
-                      name: translatePermissionField(translate, item.row.permission, 'name'),
-                    })
-                  : ''
-            ),
-          ]
-        : []),
+      : []),
   ];
 
   const {
@@ -439,7 +428,7 @@ export function ApiKeyScopesTable({
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'permission', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'description', type: 'text', ...DETAIL_TEXT_COLUMN },
-      ...(rowLinks ? [DETAIL_ENTITY_LINK_SKELETON] : []),
+      ...(rowLinks === 'docs' ? [DETAIL_ENTITY_LINK_SKELETON] : []),
     ]),
     rowCount: 5,
   };
@@ -514,6 +503,12 @@ export function ApiKeyScopesTable({
           description: emptyDescription ?? t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={
+          rowLinks === 'permission'
+            ? (item) =>
+                item.kind === 'row' ? entityHref('permissions', item.row.permission.id) : null
+            : undefined
+        }
       />
     </FeatureModuleCard>
   );

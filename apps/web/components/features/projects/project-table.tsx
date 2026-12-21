@@ -11,11 +11,8 @@ import {
   LoadedCountChip,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { usePageTableColumnVisibility, useProjectTags } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility, useProjectTags } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/projects.store';
@@ -24,11 +21,11 @@ import { ProjectActions } from './project-actions';
 import { ProjectAudit } from './project-audit';
 import { ProjectAvatar } from './project-avatar';
 import { ProjectCreateDialog } from './project-create-dialog';
-import { ProjectNavigationButton } from './project-navigation-button';
 
 const TABLE_ID = 'projects.list';
 
 export function ProjectTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projects');
   const tCommon = useTranslations('common');
   const getProjectTags = useProjectTags();
@@ -132,14 +129,6 @@ export function ProjectTable() {
       width: '100px',
       render: (project: Project) => <ProjectActions project={project} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (project: Project) => (
-        <ProjectNavigationButton project={project} size="sm" round={false} />
-      ),
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -155,7 +144,6 @@ export function ProjectTable() {
       { key: 'tags', type: 'text' },
       { key: 'audit', type: 'audit' },
       { key: 'actions', type: 'actions' },
-      { key: 'navigation', type: 'button' },
     ]),
     rowCount: limit,
   };
@@ -173,6 +161,7 @@ export function ProjectTable() {
         action: hasActiveFilters ? undefined : <ProjectCreateDialog triggerAlwaysShowLabel />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(project) => entityHref('projects', project.id)}
     />
   );
 }

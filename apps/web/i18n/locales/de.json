@@ -911,7 +911,6 @@
       "setEmail": "E-Mail festlegen",
       "setPassword": "Passwort festlegen",
       "delete": "Löschen",
-      "view": "Ansehen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert...",
       "label": "Aktionen anzeigen/ausblenden"
@@ -1223,8 +1222,7 @@
       "actions": {
         "rotate": "Rotieren",
         "revoke": "Widerrufen",
-        "delete": "Löschen",
-        "view": "Anzeigen"
+        "delete": "Löschen"
       },
       "revokeDialog": {
         "title": "API-Schlüssel widerrufen",
@@ -2692,7 +2690,6 @@
       "create": "Organisation erstellen",
       "edit": "Bearbeiten",
       "settings": "Einstellungen",
-      "view": "Organisation anzeigen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert...",
       "label": "Aktionen anzeigen/ausblenden"
@@ -2898,7 +2895,6 @@
       "create": "Projekt erstellen",
       "edit": "Bearbeiten",
       "delete": "Löschen",
-      "view": "Projekt anzeigen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert..."
     },
@@ -4074,9 +4070,7 @@
       "status": "Status",
       "audit": "Audit"
     },
-    "actions": {
-      "view": "Abonnement anzeigen"
-    },
+    "actions": {},
     "status": {
       "active": "Aktiv",
       "inactive": "Inaktiv"
@@ -4535,7 +4529,6 @@
       "description": "Filter zurücksetzen oder nach einem anderen Jobnamen suchen."
     },
     "actions": {
-      "view": "Job-Details anzeigen",
       "downloadPayload": "Payload herunterladen",
       "downloadExport": "Export herunterladen",
       "cancel": "Job abbrechen"

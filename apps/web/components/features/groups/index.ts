@@ -6,7 +6,6 @@ export * from './group-create-viewer';
 export * from './group-delete-dialog';
 export * from './group-edit-dialog';
 export * from './group-limit';
-export * from './group-navigation-button';
 export * from './group-pagination';
 export * from './group-search';
 export * from './group-sorter';

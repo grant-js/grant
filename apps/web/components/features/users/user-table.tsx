@@ -15,11 +15,8 @@ import {
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -31,11 +28,11 @@ import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
 import { UserAudit } from './user-audit';
-import { UserNavigationButton } from './user-navigation-button';
 
 const TABLE_ID = 'users.list';
 
 export function UserTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('users');
   const tCommon = useTranslations('common');
   const tProjectApps = useTranslations('projectApps');
@@ -183,12 +180,6 @@ export function UserTable() {
       width: '200px',
       render: (user: User) => <UserAudit user={user} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (user: User) => <UserNavigationButton user={user} size="sm" round={false} />,
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -207,7 +198,6 @@ export function UserTable() {
       { key: 'authMethods', type: 'list' },
       { key: 'tags', type: 'text' },
       { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
     ]),
     rowCount: limit,
   };
@@ -235,6 +225,7 @@ export function UserTable() {
         render: (user) => <UserActions user={user} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(user) => entityHref('users', user.id)}
     />
   );
 }

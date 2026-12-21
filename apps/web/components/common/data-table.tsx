@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 
 import { DataTableColumnResizeHandle } from './data-table-column-resize-handle';
 import { EmptyState, type EmptyStateProps } from './empty-state';
+import { RowLinkAnchor, rowLinkProps } from './row-link';
 import { TableSkeleton, TableSkeletonColumnConfig } from './table-skeleton';
 
 export interface DataTableColumnConfig<T> {
@@ -84,6 +85,11 @@ export interface DataTableColumnConfig<T> {
   enableHiding?: boolean;
   /** Overrides default hidden keys for this column. */
   defaultHidden?: boolean;
+  /**
+   * Set false when the cell holds its own controls (a copy button, a menu): it is then never
+   * the row's link (see `getRowHref`), which falls to the next data column.
+   */
+  rowLink?: boolean;
   render: (item: T) => ReactNode;
 }
 
@@ -106,6 +112,13 @@ export interface DataTableProps<T> {
    * instead of a data row (e.g. a group header row).
    */
   fullWidthRow?: (item: T) => ReactNode | null | undefined;
+  /**
+   * Makes the whole row open the page this returns for an item (see `rowLinkProps`): the first
+   * data column's content becomes the row's real link, and a click anywhere else on the row that
+   * is not itself interactive (menu, chip, button, link) follows it. An item with no href gets a
+   * plain row.
+   */
+  getRowHref?: (item: T) => string | null | undefined;
 }
 
 function resolveColumnWidthMode<T>(column: DataTableColumnConfig<T>): DetailTableColumnWidthMode {
@@ -279,8 +292,14 @@ function DataTableView<T>({
   actionsColumn,
   skeletonConfig,
   fullWidthRow,
+  getRowHref,
 }: DataTableProps<T>) {
   const hasData = data.length > 0;
+  // The row link is the first data column, never an avatar, icon or button (chrome) column nor one
+  // that opted out.
+  const rowLinkColumnIndex = getRowHref
+    ? columns.findIndex((column) => !isChromeDataTableColumn(column) && column.rowLink !== false)
+    : -1;
   const showEmptyState = !hasData && !loading;
   const tableLayoutClass = resolveTableLayoutClass();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -474,11 +493,24 @@ function DataTableView<T>({
               );
             }
 
+            const rowHref = getRowHref?.(item);
+
             return (
-              <TableRow key={rowIndex}>
+              <TableRow
+                key={rowIndex}
+                {...rowLinkProps(rowHref)}
+                className={cn(rowHref && 'cursor-pointer focus-within:bg-muted/50')}
+                data-row-link={rowHref ? '' : undefined}
+              >
                 {columns.map((column, index) => {
                   const truncate = shouldTruncateDataTableColumn(column);
-                  const content = column.render(item);
+                  const rendered = column.render(item);
+                  const content =
+                    rowHref && index === rowLinkColumnIndex ? (
+                      <RowLinkAnchor href={rowHref}>{rendered}</RowLinkAnchor>
+                    ) : (
+                      rendered
+                    );
 
                   return (
                     <TableCell

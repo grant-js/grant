@@ -11,11 +11,8 @@ import {
   LoadedCountChip,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useOrganizationsStore } from '@/stores/organizations.store';
 
@@ -23,11 +20,11 @@ import { OrganizationActions } from './organization-actions';
 import { OrganizationAudit } from './organization-audit';
 import { OrganizationAvatar } from './organization-avatar';
 import { OrganizationCreateDialog } from './organization-create-dialog';
-import { OrganizationNavigationButton } from './organization-navigation-button';
 
 const TABLE_ID = 'organizations.list';
 
 export function OrganizationTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('organizations');
   const tCommon = useTranslations('common');
   const limit = useOrganizationsStore((state) => state.limit);
@@ -92,14 +89,6 @@ export function OrganizationTable() {
       width: '100px',
       render: (organization: Organization) => <OrganizationActions organization={organization} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (organization: Organization) => (
-        <OrganizationNavigationButton organization={organization} size="sm" round={false} />
-      ),
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -114,7 +103,6 @@ export function OrganizationTable() {
       { key: 'tags', type: 'text' },
       { key: 'audit', type: 'audit' },
       { key: 'actions', type: 'actions' },
-      { key: 'navigation', type: 'button' },
     ]),
     rowCount: limit,
   };
@@ -132,6 +120,7 @@ export function OrganizationTable() {
         action: search ? undefined : <OrganizationCreateDialog triggerAlwaysShowLabel />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(organization) => entityHref('organizations', organization.id)}
     />
   );
 }

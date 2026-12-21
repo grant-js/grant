@@ -9,13 +9,11 @@ import {
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
   ScrollBadges,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { useScopeFromParams } from '@/hooks/common';
-import { DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectAppsStore } from '@/stores/project-apps.store';
 
@@ -26,6 +24,7 @@ import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label'
 const TABLE_ID = 'projectApps.list';
 
 export function ProjectAppTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectApps');
   const tCommon = useTranslations('common');
   const scope = useScopeFromParams();
@@ -84,19 +83,6 @@ export function ProjectAppTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (app: ProjectApp) => (
-        <EntityNavigationButton
-          entitySegment="apps"
-          entityId={app.id}
-          ariaLabel={t('actions.view')}
-          size="sm"
-        />
-      ),
-    },
   ];
 
   const skeletonConfig: { columns: TableSkeletonColumnConfig[]; rowCount?: number } = {
@@ -105,7 +91,6 @@ export function ProjectAppTable() {
       { key: 'signUp', type: 'text' },
       { key: 'enabledProviders', type: 'list' },
       { key: 'tags', type: 'text' },
-      { key: 'navigation', type: 'icon' },
     ],
     rowCount: limit,
   };
@@ -133,6 +118,7 @@ export function ProjectAppTable() {
         render: (app: ProjectApp) => <ProjectAppActions projectApp={app} scope={scope} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(app) => entityHref('apps', app.id)}
     />
   );
 }

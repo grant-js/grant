@@ -14,11 +14,8 @@ import {
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -30,11 +27,11 @@ import { usePermissionsStore } from '@/stores/permissions.store';
 import { PermissionActions } from './permission-actions';
 import { PermissionAudit } from './permission-audit';
 import { PermissionConditionChip } from './permission-condition-chip';
-import { PermissionNavigationButton } from './permission-navigation-button';
 
 const TABLE_ID = 'permissions.list';
 
 export function PermissionTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('permissions');
   const tCommon = useTranslations('common');
 
@@ -163,14 +160,6 @@ export function PermissionTable() {
       width: '200px',
       render: (permission: Permission) => <PermissionAudit permission={permission} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (permission: Permission) => (
-        <PermissionNavigationButton permission={permission} size="sm" round={false} />
-      ),
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -189,7 +178,6 @@ export function PermissionTable() {
       { key: 'tags', type: 'text' },
       { key: 'condition', type: 'text' },
       { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
     ]),
     rowCount: limit,
   };
@@ -217,6 +205,7 @@ export function PermissionTable() {
         render: (permission) => <PermissionActions permission={permission} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(permission) => entityHref('permissions', permission.id)}
     />
   );
 }

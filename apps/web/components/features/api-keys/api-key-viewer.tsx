@@ -13,7 +13,6 @@ import {
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
-  EntityNavigationButton,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { DETAIL_ICON_ONLY_PRIMARY_CONTENT_COLUMN_CLASS } from '@/components/common/detail-table-layout';
@@ -24,13 +23,14 @@ import {
   UserDetailTableIconCell,
 } from '@/components/features/user/user-detail-table-layout';
 import { useApiKeys } from '@/hooks/api-keys';
-import { usePageTableColumnVisibility, useScopeFromParams } from '@/hooks/common';
+import {
+  useEntityDetailHref,
+  usePageTableColumnVisibility,
+  useScopeFromParams,
+} from '@/hooks/common';
 import { isProjectApiKeyScope } from '@/lib/api-key-grants';
 import { API_KEY_DEFAULT_HIDDEN_COLUMN_KEYS } from '@/lib/detail-table-column-visibility';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { type ApiKeyView, useApiKeysStore } from '@/stores/api-keys.store';
 
 import { ApiKeyActions } from './api-key-actions';
@@ -57,6 +57,7 @@ export function ApiKeyViewer({
   embedded = false,
 }: ApiKeyViewerProps) {
   const scopeFromParams = useScopeFromParams();
+  const entityHref = useEntityDetailHref();
   const scope = scopeProp ?? scopeFromParams;
 
   const t = useTranslations('user.apiKeys');
@@ -167,6 +168,7 @@ export function ApiKeyViewer({
       {
         key: 'clientId',
         header: t('table.clientId'),
+        rowLink: false,
         width: '300px',
         ...USER_DETAIL_TEXT_COLUMN,
         render: (apiKey: ApiKey) => (
@@ -244,23 +246,6 @@ export function ApiKeyViewer({
         width: '200px',
         render: (apiKey: ApiKey) => <ApiKeyAudit apiKey={apiKey} />,
       },
-      ...(showRoleColumn
-        ? [
-            {
-              key: 'navigation',
-              header: '',
-              width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-              render: (apiKey: ApiKey) => (
-                <EntityNavigationButton
-                  entitySegment="api-keys"
-                  entityId={apiKey.id}
-                  ariaLabel={t('actions.view')}
-                  size="sm"
-                />
-              ),
-            },
-          ]
-        : []),
     ],
     [embedded, formatDate, showRoleColumn, t]
   );
@@ -285,7 +270,6 @@ export function ApiKeyViewer({
         { key: 'expiresAt', type: 'text' },
         { key: 'lastUsedAt', type: 'text' },
         { key: 'audit', type: 'audit' },
-        ...(showRoleColumn ? [{ key: 'navigation' as const, type: 'icon' as const }] : []),
       ]),
       rowCount: 5,
     }),
@@ -344,6 +328,8 @@ export function ApiKeyViewer({
           render: (apiKey: ApiKey) => <ApiKeyActions apiKey={apiKey} scope={scope!} />,
         }}
         skeletonConfig={skeletonConfig}
+        // Only project keys have a detail page.
+        getRowHref={showRoleColumn ? (apiKey) => entityHref('api-keys', apiKey.id) : undefined}
       />
       {createdApiKey && (
         <ApiKeySecretDialog

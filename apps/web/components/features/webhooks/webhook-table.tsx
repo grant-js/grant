@@ -13,18 +13,21 @@ import {
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageTableColumnVisibility, useScopeFromParams } from '@/hooks/common';
-import { DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
+import {
+  useEntityDetailHref,
+  usePageTableColumnVisibility,
+  useScopeFromParams,
+} from '@/hooks/common';
 import { useWebhooksStore } from '@/stores/webhooks.store';
 
 import { WebhookActiveStatusLabel } from './webhook-active-status-label';
 import { WebhookAudit } from './webhook-audit';
-import { WebhookNavigationButton } from './webhook-navigation-button';
 import { WebhookSubscriptionActions } from './webhook-subscription-actions';
 
 const TABLE_ID = 'webhooks.list';
 
 export function WebhookTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('webhooks');
   const tCreate = useTranslations('webhooks.createDialog');
   const scope = useScopeFromParams();
@@ -79,18 +82,6 @@ export function WebhookTable() {
         width: '200px',
         render: (subscription) => <WebhookAudit subscription={subscription} />,
       },
-      {
-        key: 'navigation',
-        header: '',
-        width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-        render: (subscription) => (
-          <WebhookNavigationButton
-            subscriptionId={subscription.id}
-            ariaLabel={t('actions.view')}
-            size="sm"
-          />
-        ),
-      },
     ],
     [t]
   );
@@ -107,7 +98,6 @@ export function WebhookTable() {
         { key: 'status', type: 'text' },
         { key: 'events', type: 'text' },
         { key: 'audit', type: 'audit' },
-        { key: 'navigation', type: 'icon' },
       ]),
       rowCount: limit,
     }),
@@ -143,6 +133,7 @@ export function WebhookTable() {
         ),
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(subscription) => entityHref('webhooks', subscription.id)}
     />
   );
 }

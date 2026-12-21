@@ -6,6 +6,8 @@ import { BaseEntity, EmptyState, EmptyStateProps, SkeletonConfig } from '@/compo
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
+import { CardLinkOverlay, rowLinkProps } from './row-link';
+
 export interface CardGridProps<TEntity extends BaseEntity> {
   entities: TEntity[];
   loading: boolean;
@@ -16,6 +18,42 @@ export interface CardGridProps<TEntity extends BaseEntity> {
   renderHeader: (entity: TEntity) => ReactNode;
   renderBody?: (entity: TEntity) => ReactNode;
   renderFooter?: (entity: TEntity) => ReactNode;
+  /**
+   * Makes the whole card open the page this returns for an entity (see `rowLinkProps`). The
+   * card's real link is an anchor stretched under its content, named by `getLabel`; a click
+   * anywhere else on the card that is not itself interactive follows it. An entity with no href
+   * gets a plain card.
+   */
+  getHref?: (entity: TEntity) => string | null | undefined;
+  /** The link's accessible name, usually the entity's name. Required with `getHref`. */
+  getLabel?: (entity: TEntity) => string;
+}
+
+function LinkableCard({
+  href,
+  label,
+  className,
+  children,
+}: {
+  href?: string | null;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card
+      {...rowLinkProps(href)}
+      className={cn(
+        'group relative h-full',
+        href && 'cursor-pointer transition-shadow hover:shadow-md',
+        className
+      )}
+      data-row-link={href ? '' : undefined}
+    >
+      {href ? <CardLinkOverlay href={href} label={label} /> : null}
+      {children}
+    </Card>
+  );
 }
 
 export function CardGrid<TEntity extends BaseEntity>({
@@ -28,6 +66,8 @@ export function CardGrid<TEntity extends BaseEntity>({
   renderFooter,
   gridClassName,
   cardClassName,
+  getHref,
+  getLabel,
 }: CardGridProps<TEntity>) {
   return (
     <>
@@ -55,19 +95,29 @@ export function CardGrid<TEntity extends BaseEntity>({
             </>
           ) : (
             entities.map((entity) => (
-              <Card key={entity.id} className={cn('group relative h-full', cardClassName)}>
-                <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-1">
+              <LinkableCard
+                key={entity.id}
+                href={getHref?.(entity)}
+                label={getLabel?.(entity) ?? ''}
+                className={cardClassName}
+              >
+                {/* Above the card's link overlay, so its own controls take their clicks. */}
+                <CardHeader className="relative z-10 flex flex-row items-start justify-between space-y-0 pb-1">
                   {renderHeader(entity)}
                 </CardHeader>
 
                 {renderBody && (
-                  <CardContent className="pt-0 flex-1">{renderBody(entity)}</CardContent>
+                  <CardContent className="relative z-10 pt-0 flex-1">
+                    {renderBody(entity)}
+                  </CardContent>
                 )}
 
                 {renderFooter && (
-                  <CardFooter className="px-6 mt-auto">{renderFooter(entity)}</CardFooter>
+                  <CardFooter className="relative z-10 px-6 mt-auto">
+                    {renderFooter(entity)}
+                  </CardFooter>
                 )}
-              </Card>
+              </LinkableCard>
             ))
           )}
         </div>

@@ -15,13 +15,11 @@ import {
   DETAIL_CHECKBOX_COLUMN,
   DETAIL_CHECKBOX_SKELETON,
   DETAIL_CONTENT_COLUMN_CLASS,
-  DETAIL_ENTITY_LINK_SKELETON,
   DETAIL_ICON_COLUMN,
   DETAIL_ICON_SKELETON,
   DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   DetailTableCheckboxCell,
   DetailTableIconCell,
   FeatureModuleCard,
@@ -35,7 +33,7 @@ import {
 } from '@/components/common';
 import { GroupSorter } from '@/components/features/groups/group-sorter';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useScopeFromParams } from '@/hooks/common';
 import { useGroupsList } from '@/hooks/groups';
 import { useRoleMutations } from '@/hooks/roles';
@@ -53,6 +51,7 @@ interface RoleGroupsProps {
 }
 
 export function RoleGroups({ role }: RoleGroupsProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('role.groups');
   const scope = useScopeFromParams();
 
@@ -221,11 +220,6 @@ export function RoleGroups({ role }: RoleGroupsProps) {
         <ScrollBadges items={transformTagsToBadges(group.tags)} height={60} />
       ),
     },
-    detailEntityLinkColumn<Group>(
-      'group',
-      (group) => group.id,
-      (group) => group.name
-    ),
   ];
 
   const {
@@ -244,7 +238,6 @@ export function RoleGroups({ role }: RoleGroupsProps) {
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'description', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -310,6 +303,7 @@ export function RoleGroups({ role }: RoleGroupsProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(group) => entityHref('groups', group.id)}
       />
     </FeatureModuleCard>
   );

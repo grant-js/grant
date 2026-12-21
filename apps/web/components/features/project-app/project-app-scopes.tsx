@@ -15,13 +15,11 @@ import {
   DETAIL_CHECKBOX_COLUMN,
   DETAIL_CHECKBOX_SKELETON,
   DETAIL_CONTENT_COLUMN_CLASS,
-  DETAIL_ENTITY_LINK_SKELETON,
   DETAIL_ICON_COLUMN,
   DETAIL_ICON_SKELETON,
   DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   DetailTableCheckboxCell,
   DetailTableIconCell,
   FeatureModuleCard,
@@ -34,7 +32,12 @@ import {
 } from '@/components/common';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useDataTableColumnState, useDebounce, useScopeFromParams } from '@/hooks/common';
+import {
+  useDataTableColumnState,
+  useDebounce,
+  useEntityDetailHref,
+  useScopeFromParams,
+} from '@/hooks/common';
 import {
   type ScopeSlugOption,
   useProjectAppFormData,
@@ -53,6 +56,7 @@ interface ProjectAppScopesProps {
 }
 
 export function ProjectAppScopes({ projectApp }: ProjectAppScopesProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectApp.scopes');
   const tProjectApps = useTranslations('projectApps');
   const scope = useScopeFromParams();
@@ -240,11 +244,6 @@ export function ProjectAppScopes({ projectApp }: ProjectAppScopesProps) {
         <span className="text-sm text-muted-foreground">{scopeSlug.description ?? '—'}</span>
       ),
     },
-    detailEntityLinkColumn<ScopeSlugOption>(
-      'permission',
-      (scopeSlug) => scopeSlug.permissionId,
-      (scopeSlug) => scopeSlug.name
-    ),
   ];
 
   const {
@@ -263,7 +262,6 @@ export function ProjectAppScopes({ projectApp }: ProjectAppScopesProps) {
       { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'scope', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'description', type: 'text', ...DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -332,6 +330,9 @@ export function ProjectAppScopes({ projectApp }: ProjectAppScopesProps) {
             description: t('emptyDescription'),
           }}
           skeletonConfig={skeletonConfig}
+          getRowHref={(scopeSlug) =>
+            scopeSlug.permissionId ? entityHref('permissions', scopeSlug.permissionId) : null
+          }
         />
       )}
     </FeatureModuleCard>

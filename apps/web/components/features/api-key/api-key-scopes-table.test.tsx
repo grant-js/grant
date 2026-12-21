@@ -250,14 +250,12 @@ describe('ApiKeyScopesTable go-to links', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('links each permission row, not the resource group rows, to the permission page', () => {
+  it('makes each permission row, not the resource group rows, a link to the permission page', () => {
     renderTable({ rowLinks: 'permission' });
 
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(rows.length);
-    expect(
-      screen.getByRole('link', { name: 'common.openEntity.permission user read' })
-    ).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'user read' })).toHaveAttribute(
       'href',
       '/dashboard/organizations/org-1/projects/project-1/permissions/u-read'
     );

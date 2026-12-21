@@ -6,6 +6,7 @@ import { Organization } from '@grantjs/schema';
 import { Building2 } from 'lucide-react';
 
 import { CardGrid, CardHeader } from '@/components/common';
+import { useEntityDetailHref } from '@/hooks/common';
 import { useOrganizationsStore } from '@/stores/organizations.store';
 
 import { OrganizationActions } from './organization-actions';
@@ -13,9 +14,9 @@ import { OrganizationAudit } from './organization-audit';
 import { OrganizationAvatar } from './organization-avatar';
 import { OrganizationCardSkeleton } from './organization-card-skeleton';
 import { OrganizationCreateDialog } from './organization-create-dialog';
-import { OrganizationNavigationButton } from './organization-navigation-button';
 
 export function OrganizationCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('organizations');
 
   const limit = useOrganizationsStore((state) => state.limit);
@@ -56,11 +57,10 @@ export function OrganizationCards() {
           actions={<OrganizationActions organization={organization} />}
         />
       )}
+      getHref={(organization) => entityHref('organizations', organization.id)}
+      getLabel={(organization) => organization.name}
       renderFooter={(organization: Organization) => (
-        <div className="flex items-center justify-between w-full">
-          <OrganizationAudit organization={organization} />
-          <OrganizationNavigationButton organization={organization} size="lg" round={true} />
-        </div>
+        <OrganizationAudit organization={organization} />
       )}
     />
   );

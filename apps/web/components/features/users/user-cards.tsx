@@ -23,7 +23,7 @@ import {
   ScrollBadges,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -36,9 +36,9 @@ import { useUsersStore } from '@/stores/users.store';
 import { UserActions } from './user-actions';
 import { UserAudit } from './user-audit';
 import { UserCardSkeleton } from './user-card-skeleton';
-import { UserNavigationButton } from './user-navigation-button';
 
 export function UserCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('users');
   const tCommon = useTranslations('common');
 
@@ -205,12 +205,9 @@ export function UserCards() {
           ])}
         />
       )}
-      renderFooter={(user: User) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <UserAudit user={user} />
-          <UserNavigationButton user={user} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(user) => entityHref('users', user.id)}
+      getLabel={(user) => user.name}
+      renderFooter={(user: User) => <UserAudit user={user} />}
     />
   );
 }

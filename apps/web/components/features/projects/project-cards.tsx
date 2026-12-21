@@ -6,7 +6,7 @@ import { Project } from '@grantjs/schema';
 import { FolderOpen, Tags } from 'lucide-react';
 
 import { CardBody, CardGrid, LoadedCountChip } from '@/components/common';
-import { usePageCardFields, useProjectTags } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields, useProjectTags } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectsStore } from '@/stores/projects.store';
 
@@ -14,9 +14,9 @@ import { ProjectAudit } from './project-audit';
 import { ProjectCardSkeleton } from './project-card-skeleton';
 import { ProjectCreateDialog } from './project-create-dialog';
 import { ProjectHeader } from './project-header';
-import { ProjectNavigationButton } from './project-navigation-button';
 
 export function ProjectCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projects');
   const tCommon = useTranslations('common');
 
@@ -72,12 +72,9 @@ export function ProjectCards() {
           ])}
         />
       )}
-      renderFooter={(project: Project) => (
-        <div className="flex items-center justify-between w-full">
-          <ProjectAudit project={project} />
-          <ProjectNavigationButton project={project} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(project) => entityHref('projects', project.id)}
+      getLabel={(project) => project.name}
+      renderFooter={(project: Project) => <ProjectAudit project={project} />}
     />
   );
 }

@@ -13,16 +13,16 @@ import {
   EntityCreateNavigateButton,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageCardFields, useScopeFromParams } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { useWebhooksStore } from '@/stores/webhooks.store';
 
 import { WebhookActiveStatusLabel } from './webhook-active-status-label';
 import { WebhookAudit } from './webhook-audit';
 import { WebhookCardSkeleton } from './webhook-card-skeleton';
-import { WebhookNavigationButton } from './webhook-navigation-button';
 import { WebhookSubscriptionActions } from './webhook-subscription-actions';
 
 export function WebhookCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('webhooks');
   const tCreate = useTranslations('webhooks.createDialog');
 
@@ -120,16 +120,9 @@ export function WebhookCards() {
           ])}
         />
       )}
-      renderFooter={(subscription) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <WebhookAudit subscription={subscription} />
-          <WebhookNavigationButton
-            subscriptionId={subscription.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(subscription) => entityHref('webhooks', subscription.id)}
+      getLabel={(subscription) => subscription.description || t('subscriptions.noDescription')}
+      renderFooter={(subscription) => <WebhookAudit subscription={subscription} />}
     />
   );
 }

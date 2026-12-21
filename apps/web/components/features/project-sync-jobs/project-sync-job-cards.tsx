@@ -6,7 +6,7 @@ import { ProjectSyncJob } from '@grantjs/schema';
 import { Activity, FileJson } from 'lucide-react';
 
 import { CardBody, CardGrid, CardHeader } from '@/components/common';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import { useProjectSyncJobsStore } from '@/stores/project-sync-jobs.store';
 
 import { ProjectSyncJobActions } from './project-sync-job-actions';
@@ -15,7 +15,6 @@ import { ProjectSyncJobCardSkeleton } from './project-sync-job-card-skeleton';
 import { getJobAvatarInitial, getOperationLabelKey } from './project-sync-job-display';
 import { ProjectSyncJobExportTrigger } from './project-sync-job-export-trigger';
 import { ProjectSyncJobModeBadge } from './project-sync-job-mode-badge';
-import { ProjectSyncJobNavigationButton } from './project-sync-job-navigation-button';
 import { ProjectSyncJobStartTrigger } from './project-sync-job-start-trigger';
 import { ProjectSyncJobStatusBadge } from './project-sync-job-status-badge';
 import {
@@ -24,6 +23,7 @@ import {
 } from './project-sync-jobs-icon';
 
 export function ProjectSyncJobCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectSyncJobs');
 
   const cardFields = useMemo(
@@ -99,17 +99,9 @@ export function ProjectSyncJobCards() {
           ])}
         />
       )}
-      renderFooter={(job) => (
-        <div className="flex w-full items-center justify-between gap-2">
-          <ProjectSyncJobAudit job={job} />
-          <ProjectSyncJobNavigationButton
-            projectId={job.projectId}
-            jobId={job.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(job) => entityHref('import-export', job.id)}
+      getLabel={(job) => job.jobName ?? t('table.noJobName')}
+      renderFooter={(job) => <ProjectSyncJobAudit job={job} />}
     />
   );
 }

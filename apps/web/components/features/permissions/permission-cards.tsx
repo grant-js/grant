@@ -14,7 +14,7 @@ import {
   RelationCountChip,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -26,9 +26,9 @@ import { PermissionActions } from './permission-actions';
 import { PermissionAudit } from './permission-audit';
 import { PermissionCardSkeleton } from './permission-card-skeleton';
 import { PermissionConditionChip } from './permission-condition-chip';
-import { PermissionNavigationButton } from './permission-navigation-button';
 
 export function PermissionCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('permissions');
   const tCommon = useTranslations('common');
 
@@ -178,12 +178,9 @@ export function PermissionCards() {
           ])}
         />
       )}
-      renderFooter={(permission: Permission) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <PermissionAudit permission={permission} />
-          <PermissionNavigationButton permission={permission} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(permission) => entityHref('permissions', permission.id)}
+      getLabel={(permission) => permission.name}
+      renderFooter={(permission: Permission) => <PermissionAudit permission={permission} />}
     />
   );
 }

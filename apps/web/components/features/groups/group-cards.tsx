@@ -13,7 +13,7 @@ import {
   EntityCreateNavigateButton,
   RelationCountChip,
 } from '@/components/common';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -24,9 +24,9 @@ import { useGroupsStore } from '@/stores/groups.store';
 import { GroupActions } from './group-actions';
 import { GroupAudit } from './group-audit';
 import { GroupCardSkeleton } from './group-card-skeleton';
-import { GroupNavigationButton } from './group-navigation-button';
 
 export function GroupCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('groups');
   const tCommon = useTranslations('common');
 
@@ -161,12 +161,9 @@ export function GroupCards() {
           ])}
         />
       )}
-      renderFooter={(group: Group) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <GroupAudit group={group} />
-          <GroupNavigationButton group={group} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(group) => entityHref('groups', group.id)}
+      getLabel={(group) => group.name}
+      renderFooter={(group: Group) => <GroupAudit group={group} />}
     />
   );
 }

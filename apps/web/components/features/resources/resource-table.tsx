@@ -10,15 +10,11 @@ import {
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { getEntityTagCount, getPrimaryTagFromEntity } from '@/lib/entity-list';
 import { cn } from '@/lib/utils';
 import { useResourcesStore } from '@/stores/resources.store';
@@ -30,6 +26,7 @@ import { ResourceAudit } from './resource-audit';
 const TABLE_ID = 'resources.list';
 
 export function ResourceTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('resources');
   const tCommon = useTranslations('common');
 
@@ -118,19 +115,6 @@ export function ResourceTable() {
       width: '200px',
       render: (resource: Resource) => <ResourceAudit resource={resource} />,
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (resource: Resource) => (
-        <EntityNavigationButton
-          entitySegment="resources"
-          entityId={resource.id}
-          ariaLabel={t('actions.view')}
-          size="sm"
-        />
-      ),
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -147,7 +131,6 @@ export function ResourceTable() {
       { key: 'actions', type: 'text' },
       { key: 'tags', type: 'text' },
       { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
     ]),
     rowCount: limit,
   };
@@ -175,6 +158,7 @@ export function ResourceTable() {
         render: (resource) => <ResourceActions resource={resource} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(resource) => entityHref('resources', resource.id)}
     />
   );
 }
