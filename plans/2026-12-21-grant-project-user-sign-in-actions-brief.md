@@ -73,6 +73,8 @@ Either way the re-create must not send the password: a credential on the new mem
 
 **Chosen:** Grant's story trunk, as the previous stories did: `feat/grant-project-user-sign-in-actions` from `main`, slices `-api` (base the trunk) → `-web-create` (base `-api`) → `-web-detail` (base `-web-create`), one story PR to `main` (`docs/contributing/agentic-sdlc.md`, "story trunk"). `-web-detail` does not depend on the API change; it sits on top because the two web slices touch the same `users` feature folder and strings. Details in the stack plan.
 
+**Regrouped at the split (Alejandro, 2026-12-21: "we don't want 100 PRs, just maybe 3"):** the nine parts below are commits on three slice PRs: `-api` (part 1), `-web-user-actions` (parts 2 and 3) and `-web-list-polish` (parts 4 to 9), one story PR to `main`.
+
 ## Decision after the local test (Alejandro, 2026-12-21)
 
 The maintainer's local test of slices 1 to 3 found three issues, all fixed before any commit:
@@ -90,7 +92,7 @@ Before this story, a create with an email already held by a member of the same p
 
 ## Acceptance criteria
 
-### Slice 1: password on create (`-api`)
+### Part 1: password on create (slice `-api`)
 
 - [ ] `CreateUserInput` gains an optional `password: String`, documented like `email` (project-scope create only; must meet the password policy; never returned, logged or echoed; requires `ProjectUser:SetPassword`). Generated types regenerated.
 - [ ] REST `createUserRequestSchema` gains an optional `password` (shape check only, `format: 'password'`, like the set-password body); `users.openapi.ts` documents it and the 403 for a missing `SetPassword`.
@@ -103,7 +105,7 @@ Before this story, a create with an email already held by a member of the same p
 - [ ] **Decision 6:** create and set-email refuse an address held by a member of the same project with `409`, reason `EMAIL_HELD_BY_PROJECT_MEMBER`, before any write; error mapping and API locale strings for the reason; OpenAPI documents it on both `409`s; tests prove nothing is written.
 - [ ] Minor changesets `grant-api` and `@grantjs/schema` (a new optional input field).
 
-### Slice 2: password on the create form (`-web-create`)
+### Part 2: password on the create form (slice `-web-user-actions`)
 
 - [ ] Optional password and confirm fields, shown for project-scope creates only when `useGrant` grants `ProjectUser:SetPassword`, reusing `PasswordInput`, `PasswordStrengthIndicator` and `setProjectUserPasswordSchema`; no second validation schema. An empty password sends nothing.
 - [ ] Sent as `password` in the existing `createUser` mutation; a policy refusal shows on the field without echoing the value.
@@ -113,7 +115,7 @@ Before this story, a create with an email already held by a member of the same p
 - [ ] Strings in `apps/web/i18n/locales/en.json` and `de.json`. Tests: hidden without `SetPassword`; mismatch blocked; sent with create; not sent on the link re-create; cleared after success.
 - [ ] Patch changeset `grant-web`.
 
-### Slice 3: Sign-in card on the detail page (`-web-detail`)
+### Part 3: Sign-in card on the detail page (slice `-web-user-actions`)
 
 - [ ] A Sign-in card on `UserDetailViewer` holds the sign-in method list (moved out of the General card, which keeps its other rows) and Set email and Set password, each shown only when `useGrant` grants `ProjectUser:SetEmail` / `SetPassword`, in both route trees.
 - [ ] Reuses `user-set-email-dialog.tsx` and `user-set-password-dialog.tsx` (mounted on the detail page, driven through `users.store` or a minimal generalisation of it), no copies; the users list keeps working unchanged.
@@ -133,7 +135,7 @@ Before this story, a create with an email already held by a member of the same p
 
 ## UI-polish addendum (Alejandro, 2026-12-21)
 
-Added after the local test, to ship in the same release. Web only, no API change; six light slices on top of slice 3 (slice 7 added after the maintainer tested slices 4 to 6, slice 8 after slice 7, slice 9 after slice 8), same story trunk and story PR, built in the same uncommitted tree and tested locally before anything is committed.
+Added after the local test, to ship in the same release. Web only, no API change; six light parts on top of part 3, one slice PR `-web-list-polish` at the split (part 7 added after the maintainer tested parts 4 to 6, part 8 after part 7, part 9 after part 8), same story trunk and story PR, built in the same uncommitted tree and tested locally before anything is committed.
 
 ### Problem: operator UX gaps
 
@@ -145,46 +147,46 @@ Added after the local test, to ship in the same release. Web only, no API change
 
 ### Decisions (Alejandro, 2026-12-21)
 
-- **Placement:** "More slices on this stack (Recommended)": slices 4 to 6 on top of slice 3.
+- **Placement:** "More slices on this stack (Recommended)": parts 4 to 6 on top of part 3 (one slice PR since the split).
 - **Row click scope:** "Also detail-page tables": list views and detail-page relation tables (a user's roles, groups and permissions, a role's groups, and the like).
 - **Card rows:** "One row, wide values stacked (Recommended)": label left and value right by default; a field can opt into the stacked layout (client ID with copy, descriptions, badge lists).
 - **Auth methods:** "Cards and table, plus app providers (Recommended)": the users cards and table show the number of sign-in methods with the list on hover; project apps' enabled providers do the same.
 
-### Slice 4: mobile header and toolbar (`-web-mobile-header`)
+### Part 4: mobile header and toolbar
 
 - [ ] The opened mobile header menu (`components/layout/header.tsx`) is one list of same-shaped rows; Notifications is a row, through a trigger prop on `notification-bell.tsx` like `ThemeToggle` and `LanguageSwitcher` have (one bell implementation).
 - [ ] The version moves next to the hamburger button, aligned, with no block in the menu; desktop unchanged.
 - [ ] `components/common/data-table-column-toggle.tsx` follows the shared responsive toolbar pattern on mobile; desktop unchanged.
 - [ ] Strings in parity; tests; patch changeset `grant-web`.
 
-### Slice 5: rows and cards link to the detail page (`-web-row-click`)
+### Part 5: rows and cards link to the detail page
 
 - [ ] One shared mechanism in `components/common/data-table.tsx` and `card-grid.tsx`: a row or card with a detail page is a real link (`href` from `lib/entity-detail-url.ts`), so modifier and middle clicks open a new tab and keyboard focus plus Enter navigates.
 - [ ] Nested controls (context menu, count chips and their hover popovers, copy buttons, tooltips, checkboxes, inline links) keep their own action and do not navigate; selecting text does not navigate.
 - [ ] Removed in the same slice: every `*-navigation-button.tsx`, the `entity-navigation-button.tsx` usages and the navigation column; detail-page relation tables (`detail-entity-link-column.tsx`) use the row link.
 - [ ] Tests (navigation, modifier clicks, nested controls, keyboard, relation tables); patch changeset `grant-web`.
 
-### Slice 6: compact cards and counts (`-web-compact-cards`)
+### Part 6: compact cards and counts
 
 - [ ] `components/common/card-body.tsx` shows label and value on one row by default, with a per-field stacked opt-out.
 - [ ] The API key status (cards and table) uses `Activity`, as Resources do, through one shared status label.
 - [ ] Sign-in methods (users cards and table) and enabled providers (project apps cards and table) show a count chip with the list on hover and focus, reusing `components/common/relation-count-chip.tsx`; a chip does not trigger the row link.
-- [ ] Card field values use the labels' size, as badges and count chips do (asked by the maintainer after testing slice 8).
+- [ ] Card field values use the labels' size, as badges and count chips do (asked by the maintainer after testing part 8; ships with part 8).
 - [ ] Strings in parity; tests; patch changeset `grant-web`.
 
-### Slice 7: row actions always reachable (`-web-row-menu`)
+### Part 7: row actions always reachable
 
 Decided "Both, no new dependency (Recommended)" (Alejandro, 2026-12-21), because the actions column could hide behind a table's horizontal scroll: the actions column is pinned right in every `DataTable`, and right-click on a row or card opens that row's existing actions menu at the pointer (one menu content shared with the kebab; the native menu stays on links, controls, inputs, selected text, Shift+right-click and touch); patch changeset `grant-web`.
 
-Found in the maintainer's test of slice 7: cards and the pinned actions column rose above the main content's sticky toolbar and pagination footer. Each card and each table root is now its own stacking context (`isolate`) and the footer has `z-10`; the card part ships with slice 5, the table and footer part with slice 7.
+Found in the maintainer's test of part 7: cards and the pinned actions column rose above the main content's sticky toolbar and pagination footer. Each card and each table root is now its own stacking context (`isolate`) and the footer has `z-10`; both ship with part 7.
 
-### Slice 8: card and table fields (`-web-card-fields`)
+### Part 8: card and table fields
 
-Asked by the maintainer after testing slice 7: client IDs on API key and project app cards are copy-only rows (as signing keys show long values); API key Role ("None" without a role) and Permissions (count chip) are separate fields and columns; Created and Updated are ordinary card rows and two table columns through shared helpers, replacing the per-entity audit wrappers; "Copy ID" is the first item of the shared actions menu (no permission needed) instead of an ID field; the card footer is removed; patch changeset `grant-web`.
+Asked by the maintainer after testing part 7: client IDs on API key and project app cards are copy-only rows (as signing keys show long values); API key Role ("None" without a role) and Permissions (count chip) are separate fields and columns; Created and Updated are ordinary card rows and two table columns through shared helpers, replacing the per-entity audit wrappers; "Copy ID" is the first item of the shared actions menu (no permission needed) instead of an ID field; the card footer is removed; cards get a table row's hover tint (asked after part 9); patch changeset `grant-web`.
 
-### Slice 9: loading skeletons (`-web-loading-skeletons`)
+### Part 9: loading skeletons
 
-Asked by the maintainer after testing slice 8: skeletons are the loading state on every list and detail view. The views that showed only a loading text (project branding, OAuth connections, the app test viewer, sync job detail, organization, account and project settings, the MFA cards) now use the existing detail skeleton or `Skeleton`, with no second skeleton component; boot loaders, permission gates, auth pages and small inline spinners stay as they are; patch changeset `grant-web`.
+Asked by the maintainer after testing part 8: skeletons are the loading state on every list and detail view. The views that showed only a loading text (project branding, OAuth connections, the app test viewer, sync job detail, organization, account and project settings, the MFA cards) now use the existing detail skeleton or `Skeleton`, with no second skeleton component; boot loaders, permission gates, auth pages and small inline spinners stay as they are; patch changeset `grant-web`.
 
 ## Named contracts
 
