@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useGrant, type UseGrantResult } from '@grantjs/client/react';
@@ -25,6 +25,11 @@ import { useScopeFromParams } from '@/hooks/common';
 import { useUserMutations } from '@/hooks/users';
 import { useRouter } from '@/i18n/navigation';
 import { getEntityDetailUrl } from '@/lib/entity-detail-url';
+import {
+  EMAIL_HELD_BY_PROJECT_MEMBER,
+  hasGraphQLErrorCode,
+  hasGraphQLErrorReason,
+} from '@/lib/graphql-error-code';
 
 import { UserLinkIdentityDialog } from './user-link-identity-dialog';
 import { createUserSchema, UserCreateFormValues } from './user-types';
@@ -36,7 +41,11 @@ interface PendingLink {
   /** The create input without the address: what is created when the operator confirms. */
   input: CreateUserInput;
   email: string;
+  /** Only that a password was typed, never its value: the link path does not apply it. */
+  passwordDropped: boolean;
 }
+
+const EMPTY_PASSWORD_VALUES = { password: '', confirmPassword: '' } as const;
 
 interface UserCreateViewerProps {
   sidebar: ReactNode;
@@ -69,6 +78,12 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
     returnLoading: true,
   }) as UseGrantResult;
   const canSetEmail = Boolean(isProjectCreateScope && setEmailGrant.isGranted);
+  const setPasswordGrant = useGrant(ResourceSlug.ProjectUser, ResourceAction.SetPassword, {
+    scope,
+    enabled: isProjectCreateScope,
+    returnLoading: true,
+  }) as UseGrantResult;
+  const canSetPassword = Boolean(isProjectCreateScope && setPasswordGrant.isGranted);
   // The identity link exists in organization projects only.
   const isOrganizationProject = scope?.tenant === Tenant.OrganizationProject;
   const linkGrant = useGrant(ResourceSlug.ProjectUser, ResourceAction.LinkIdentity, {
@@ -96,8 +111,14 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       tagIds: [],
       primaryTagId: '',
       metadata: {},
+      ...EMPTY_PASSWORD_VALUES,
     },
   });
+
+  // A typed password lives in the form only: it does not outlive the page.
+  useEffect(() => {
+    return () => form.reset();
+  }, [form]);
 
   const handleCancel = () => {
     router.back();
@@ -129,6 +150,9 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
 
       const email = canSetEmail && values.email?.trim() ? values.email.trim() : undefined;
 
+      const password = canSetPassword && values.password ? values.password : undefined;
+
+      // Never holds the email or the password: it is what the link path re-creates.
       const inputWithoutEmail: CreateUserInput = {
         scope,
         name: values.name,
@@ -143,7 +167,14 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       let conflictOptions: { onConflict?: () => void; conflictDescription?: string } | undefined;
       if (email) {
         conflictOptions = canLinkIdentity
-          ? { onConflict: () => setPendingLink({ input: inputWithoutEmail, email }) }
+          ? {
+              onConflict: () =>
+                setPendingLink({
+                  input: inputWithoutEmail,
+                  email,
+                  passwordDropped: password !== undefined,
+                }),
+            }
           : {
               conflictDescription: isOrganizationProject
                 ? tNotifications('createEmailConflictNoLink')
@@ -154,15 +185,31 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
       let user;
       try {
         user = await createUser(
-          { ...inputWithoutEmail, ...(email ? { email } : {}) },
+          {
+            ...inputWithoutEmail,
+            ...(email ? { email } : {}),
+            ...(password ? { password } : {}),
+          },
           conflictOptions
         );
-      } catch {
-        // The mutation hook has already told the operator (or opened the link step).
+      } catch (error) {
+        // The mutation hook has already told the operator (or opened the link step). A policy
+        // refusal of the password also shows on its field; the message never carries the value.
+        // A member of this project already uses the address: no link step, nothing was created.
+        // The hook has toasted; the field says it too, and the typed values stay in the form.
+        if (hasGraphQLErrorReason(error, EMAIL_HELD_BY_PROJECT_MEMBER)) {
+          form.setError('email', { message: 'users.form.emailHeldByMember' });
+        }
+        if (password && hasGraphQLErrorCode(error, 'VALIDATION_ERROR')) {
+          form.setError('password', { message: 'users.form.passwordRefused' });
+        }
         return;
       }
 
-      if (user) goToUser(user.id);
+      if (user) {
+        form.reset();
+        goToUser(user.id);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -175,6 +222,9 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
    */
   const handleConfirmLink = async () => {
     if (!pendingLink) return;
+    // The typed password is discarded here: the re-create below never carries it.
+    form.setValue('password', '');
+    form.setValue('confirmPassword', '');
     setIsLinking(true);
     try {
       let created;
@@ -230,7 +280,10 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
             onSubmit={form.handleSubmit(handleSubmit)}
             className="space-y-6"
           >
-            <UserCreateGeneralCard showEmailField={canSetEmail} />
+            <UserCreateGeneralCard
+              showEmailField={canSetEmail}
+              showPasswordField={canSetPassword}
+            />
             <UserCreateMetadataCard />
             <UserCreateRoles />
             <UserCreateGroups />
@@ -263,6 +316,7 @@ export function UserCreateViewer({ sidebar }: UserCreateViewerProps) {
         email={pendingLink?.email ?? null}
         isLinking={isLinking}
         variant="create"
+        note={pendingLink?.passwordDropped ? tNotifications('createPasswordNotApplied') : undefined}
         onConfirm={() => void handleConfirmLink()}
         onCancel={() => setPendingLink(null)}
       />

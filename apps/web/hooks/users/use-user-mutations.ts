@@ -27,7 +27,11 @@ import {
 import { toast } from 'sonner';
 
 import { type DirectUploadBody, runDirectUpload } from '@/lib/direct-upload';
-import { hasGraphQLErrorCode } from '@/lib/graphql-error-code';
+import {
+  EMAIL_HELD_BY_PROJECT_MEMBER,
+  hasGraphQLErrorCode,
+  hasGraphQLErrorReason,
+} from '@/lib/graphql-error-code';
 
 import { evictUsersCache } from './cache';
 
@@ -115,6 +119,14 @@ export function useUserMutations() {
       return result.data?.createUser;
     } catch (error) {
       const conflict = hasGraphQLErrorCode(error, 'CONFLICT');
+      // A member of this project already uses the address: the link step could only fail
+      // (and leave a stray user), so it is never offered and nothing was created.
+      if (hasGraphQLErrorReason(error, EMAIL_HELD_BY_PROJECT_MEMBER)) {
+        toast.error(t('notifications.createError'), {
+          description: t('notifications.emailHeldByMember'),
+        });
+        throw error;
+      }
       if (conflict && options?.onConflict) {
         options.onConflict();
         throw error;
@@ -188,6 +200,13 @@ export function useUserMutations() {
       return result.data?.setProjectUserEmail;
     } catch (error) {
       const conflict = hasGraphQLErrorCode(error, 'CONFLICT');
+      // A member of this project already uses the address: no link is offered.
+      if (hasGraphQLErrorReason(error, EMAIL_HELD_BY_PROJECT_MEMBER)) {
+        toast.error(t('notifications.setEmailError'), {
+          description: t('notifications.emailHeldByMember'),
+        });
+        throw error;
+      }
       if (conflict && options?.onConflict) {
         options.onConflict();
         throw error;
