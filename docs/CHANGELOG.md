@@ -1,5 +1,9 @@
 # grant-docs
 
+## 1.36.0
+
+No changes in this release.
+
 ## 1.35.5
 
 ### Patch Changes
