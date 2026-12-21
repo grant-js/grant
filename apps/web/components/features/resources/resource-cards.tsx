@@ -12,6 +12,7 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   LoadedCountChip,
+  useAuditCardFields,
 } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import { getEntityTagCount, getPrimaryTagFromEntity } from '@/lib/entity-list';
@@ -19,7 +20,6 @@ import { useResourcesStore } from '@/stores/resources.store';
 
 import { ResourceActions } from './resource-actions';
 import { ResourceActiveStatusLabel } from './resource-active-status-label';
-import { ResourceAudit } from './resource-audit';
 import { ResourceCardSkeleton } from './resource-card-skeleton';
 
 export function ResourceCards() {
@@ -27,13 +27,15 @@ export function ResourceCards() {
   const t = useTranslations('resources');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<Resource>();
   const cardFields = useMemo(
     () => [
       { key: 'isActive', label: t('table.isActive') },
       { key: 'actions', label: t('form.actions') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'resources.list' });
 
@@ -116,12 +118,12 @@ export function ResourceCards() {
                 </LoadedCountChip>
               ),
             },
+            ...audit.items(resource),
           ])}
         />
       )}
       getHref={(resource) => entityHref('resources', resource.id)}
       getLabel={(resource) => resource.name}
-      renderFooter={(resource: Resource) => <ResourceAudit resource={resource} />}
     />
   );
 }

@@ -12,6 +12,7 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
+  useAuditCardFields,
 } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
@@ -22,7 +23,6 @@ import {
 import { useRolesStore } from '@/stores/roles.store';
 
 import { RoleActions } from './role-actions';
-import { RoleAudit } from './role-audit';
 import { RoleCardSkeleton } from './role-card-skeleton';
 
 export function RoleCards() {
@@ -30,13 +30,15 @@ export function RoleCards() {
   const t = useTranslations('roles');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<Role>();
   const cardFields = useMemo(
     () => [
       { key: 'groups', label: t('form.groups') },
       { key: 'users', label: t('table.users') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'roles.list' });
 
@@ -140,12 +142,12 @@ export function RoleCards() {
                 </RelationCountChip>
               ),
             },
+            ...audit.items(role),
           ])}
         />
       )}
       getHref={(role) => entityHref('roles', role.id)}
       getLabel={(role) => role.name}
-      renderFooter={(role: Role) => <RoleAudit role={role} />}
     />
   );
 }

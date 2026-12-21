@@ -42,4 +42,25 @@ describe('CardBody', () => {
     const rows = document.querySelectorAll('[data-layout]');
     expect([...rows].map((r) => (r as HTMLElement).dataset.layout)).toEqual(['inline', 'stacked']);
   });
+  it("shows values at the labels' size, also when a value component sets a larger one", () => {
+    render(
+      <CardBody
+        items={[
+          { key: 'a', label: { text: 'Status' }, value: <span className="text-sm">Active</span> },
+          {
+            key: 'b',
+            label: { text: 'URL' },
+            value: <span>https://example.test</span>,
+            layout: 'stacked',
+          },
+        ]}
+      />
+    );
+    for (const text of ['Active', 'https://example.test']) {
+      const wrapper = screen.getByText(text).parentElement!;
+      expect(wrapper.className).toContain('text-xs');
+      expect(wrapper.className).toContain('[&_.text-sm]:text-xs');
+    }
+    expect(screen.getByText('Status').className).toContain('text-xs');
+  });
 });

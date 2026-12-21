@@ -6,12 +6,14 @@ import { Group } from '@grantjs/schema';
 import { Group as GroupIcon, Shield } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
@@ -24,7 +26,6 @@ import { cn } from '@/lib/utils';
 import { useGroupsStore } from '@/stores/groups.store';
 
 import { GroupActions } from './group-actions';
-import { GroupAudit } from './group-audit';
 
 const TABLE_ID = 'groups.list';
 
@@ -43,6 +44,7 @@ export function GroupTable() {
     ? groups.filter((group) => !isSyntheticCdmEntity(group.metadata as Record<string, unknown>))
     : groups;
 
+  const auditColumns = useAuditColumns<Group>();
   const columns: DataTableColumnConfig<Group>[] = [
     {
       key: 'avatar',
@@ -140,12 +142,7 @@ export function GroupTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (group: Group) => <GroupAudit group={group} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -161,7 +158,7 @@ export function GroupTable() {
       { key: 'users', type: 'text' },
       { key: 'roles', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

@@ -6,10 +6,12 @@ import { Organization } from '@grantjs/schema';
 import { Building2 } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   DataTable,
   type DataTableColumnConfig,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
@@ -17,7 +19,6 @@ import { getEntityTagCount } from '@/lib/entity-list';
 import { useOrganizationsStore } from '@/stores/organizations.store';
 
 import { OrganizationActions } from './organization-actions';
-import { OrganizationAudit } from './organization-audit';
 import { OrganizationAvatar } from './organization-avatar';
 import { OrganizationCreateDialog } from './organization-create-dialog';
 
@@ -32,6 +33,7 @@ export function OrganizationTable() {
   const organizations = useOrganizationsStore((state) => state.organizations);
   const loading = useOrganizationsStore((state) => state.loading);
 
+  const auditColumns = useAuditColumns<Organization>();
   const columns: DataTableColumnConfig<Organization>[] = [
     {
       key: 'avatar',
@@ -77,12 +79,7 @@ export function OrganizationTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (organization: Organization) => <OrganizationAudit organization={organization} />,
-    },
+    ...auditColumns,
     {
       key: 'actions',
       header: t('table.actions'),
@@ -101,7 +98,7 @@ export function OrganizationTable() {
       { key: 'name', type: 'text' },
       { key: 'slug', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
       { key: 'actions', type: 'actions' },
     ]),
     rowCount: limit,

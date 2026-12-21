@@ -1,5 +1,4 @@
 export * from './permission-actions';
-export * from './permission-audit';
 export * from './permission-card-skeleton';
 export * from './permission-cards';
 export * from './permission-condition-chip';

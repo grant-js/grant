@@ -6,12 +6,14 @@ import { User } from '@grantjs/schema';
 import { UserPlus } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
@@ -26,7 +28,6 @@ import { cn, getInitials } from '@/lib/utils';
 import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
-import { UserAudit } from './user-audit';
 import { UserAuthMethodsChip } from './user-auth-methods-chip';
 
 const TABLE_ID = 'users.list';
@@ -46,6 +47,7 @@ export function UserTable() {
     ? users.filter((user) => !isSyntheticCdmEntity(user.metadata as Record<string, unknown>))
     : users;
 
+  const auditColumns = useAuditColumns<User>();
   const columns: DataTableColumnConfig<User>[] = [
     {
       key: 'avatar',
@@ -164,12 +166,7 @@ export function UserTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (user: User) => <UserAudit user={user} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -187,7 +184,7 @@ export function UserTable() {
       { key: 'apiKeys', type: 'text' },
       { key: 'authMethods', type: 'list' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

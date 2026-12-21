@@ -6,12 +6,14 @@ import { Role } from '@grantjs/schema';
 import { Shield } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
@@ -24,7 +26,6 @@ import { cn } from '@/lib/utils';
 import { useRolesStore } from '@/stores/roles.store';
 
 import { RoleActions } from './role-actions';
-import { RoleAudit } from './role-audit';
 
 const TABLE_ID = 'roles.list';
 
@@ -43,6 +44,7 @@ export function RoleTable() {
     ? roles.filter((role) => !isSyntheticCdmEntity(role.metadata as Record<string, unknown>))
     : roles;
 
+  const auditColumns = useAuditColumns<Role>();
   const columns: DataTableColumnConfig<Role>[] = [
     {
       key: 'avatar',
@@ -125,12 +127,7 @@ export function RoleTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (role: Role) => <RoleAudit role={role} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -145,7 +142,7 @@ export function RoleTable() {
       { key: 'groups', type: 'text' },
       { key: 'users', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

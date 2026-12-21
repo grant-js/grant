@@ -1,5 +1,4 @@
 export * from './user-actions';
-export * from './user-audit';
 export * from './user-card-skeleton';
 export * from './user-cards';
 export * from './user-create-viewer';

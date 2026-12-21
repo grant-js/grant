@@ -5,12 +5,11 @@ import { useTranslations } from 'next-intl';
 import { Project } from '@grantjs/schema';
 import { FolderOpen, Tags } from 'lucide-react';
 
-import { CardBody, CardGrid, LoadedCountChip } from '@/components/common';
+import { CardBody, CardGrid, LoadedCountChip, useAuditCardFields } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields, useProjectTags } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectsStore } from '@/stores/projects.store';
 
-import { ProjectAudit } from './project-audit';
 import { ProjectCardSkeleton } from './project-card-skeleton';
 import { ProjectCreateDialog } from './project-create-dialog';
 import { ProjectHeader } from './project-header';
@@ -20,7 +19,11 @@ export function ProjectCards() {
   const t = useTranslations('projects');
   const tCommon = useTranslations('common');
 
-  const cardFields = useMemo(() => [{ key: 'tags', label: t('table.tags') }], [t]);
+  const audit = useAuditCardFields<Project>();
+  const cardFields = useMemo(
+    () => [{ key: 'tags', label: t('table.tags') }, ...audit.fields],
+    [t, audit.fields]
+  );
   const { arrange } = usePageCardFields(cardFields, { listId: 'projects.list' });
   const getProjectTags = useProjectTags();
 
@@ -69,12 +72,12 @@ export function ProjectCards() {
                 </LoadedCountChip>
               ),
             },
+            ...audit.items(project),
           ])}
         />
       )}
       getHref={(project) => entityHref('projects', project.id)}
       getLabel={(project) => project.name}
-      renderFooter={(project: Project) => <ProjectAudit project={project} />}
     />
   );
 }

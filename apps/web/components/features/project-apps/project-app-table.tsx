@@ -5,12 +5,14 @@ import type { ProjectApp } from '@grantjs/schema';
 import { LayoutGrid } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
@@ -32,6 +34,7 @@ export function ProjectAppTable() {
   const loading = useProjectAppsStore((state) => state.loading);
   const search = useProjectAppsStore((state) => state.search);
   const limit = useProjectAppsStore((state) => state.limit);
+  const auditColumns = useAuditColumns<ProjectApp>();
 
   const hasActiveFilters = search.trim() !== '';
 
@@ -73,6 +76,7 @@ export function ProjectAppTable() {
         </LoadedCountChip>
       ),
     },
+    ...auditColumns,
   ];
 
   const skeletonConfig: { columns: TableSkeletonColumnConfig[]; rowCount?: number } = {
@@ -81,6 +85,7 @@ export function ProjectAppTable() {
       { key: 'signUp', type: 'text' },
       { key: 'enabledProviders', type: 'list' },
       { key: 'tags', type: 'text' },
+      ...AUDIT_SKELETON_COLUMNS,
     ],
     rowCount: limit,
   };

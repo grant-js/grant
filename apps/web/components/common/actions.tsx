@@ -2,18 +2,20 @@
 
 import { type ReactNode, useContext, useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { MoreVertical } from 'lucide-react';
+import { Copy, MoreVertical } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 
 import { BaseEntity } from './common-types';
+import { useCopyText } from './copy-to-clipboard';
 import { RowActionsMenuContext } from './row-actions-menu';
 
 export interface ActionItem<TEntity extends BaseEntity> {
@@ -52,6 +54,7 @@ function ActionsMenuContent<TEntity extends BaseEntity>({
   onCloseAutoFocus?: (event: Event) => void;
 }) {
   const t = useTranslations('common');
+  const copyText = useCopyText();
 
   return (
     <DropdownMenuContent
@@ -60,36 +63,47 @@ function ActionsMenuContent<TEntity extends BaseEntity>({
       aria-busy={isLoading}
       onCloseAutoFocus={onCloseAutoFocus}
     >
+      {/* Needs no permission, so it is there while the others are still being checked. */}
+      <DropdownMenuItem
+        data-testid="actions-copy-id"
+        onClick={() => void copyText(entity.id, { successMessage: t('idCopied') })}
+      >
+        <Copy className="mr-2 h-4 w-4" />
+        {t('copyId')}
+      </DropdownMenuItem>
       {isLoading ? (
-        <DropdownMenuItem disabled data-testid="actions-loading">
-          <Spinner className="mr-2 h-4 w-4" />
-          {t('loading')}
-        </DropdownMenuItem>
-      ) : actions.length === 0 ? (
-        <DropdownMenuItem disabled data-testid="actions-empty">
-          {t('noActionsAvailable')}
-        </DropdownMenuItem>
-      ) : (
-        actions.map((action) => (
-          <DropdownMenuItem
-            key={action.key}
-            onClick={() => action.onClick(entity)}
-            className={action.className}
-            variant={action.variant}
-          >
-            {action.icon}
-            {action.label}
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled data-testid="actions-loading">
+            <Spinner className="mr-2 h-4 w-4" />
+            {t('loading')}
           </DropdownMenuItem>
-        ))
-      )}
+        </>
+      ) : actions.length > 0 ? (
+        <>
+          <DropdownMenuSeparator />
+          {actions.map((action) => (
+            <DropdownMenuItem
+              key={action.key}
+              onClick={() => action.onClick(entity)}
+              className={action.className}
+              variant={action.variant}
+            >
+              {action.icon}
+              {action.label}
+            </DropdownMenuItem>
+          ))}
+        </>
+      ) : null}
     </DropdownMenuContent>
   );
 }
 
 /**
- * An entity's context menu. The trigger is always there and always enabled; the menu lists
- * the actions the user may take (forbidden ones are left out by the caller), a loading row
- * while they are being checked, and "No actions available" when there are none.
+ * An entity's context menu. The trigger is always there and always enabled; the menu starts
+ * with "Copy ID" (for every entity, no permission needed), then lists the actions the user may
+ * take (forbidden ones are left out by the caller), or a loading row while they are being
+ * checked.
  *
  * Inside a `RowActionsMenuScope` (a table row, a card) a right-click on the row opens the same
  * menu at the pointer: the same items, and `onOpenChange(true)` fires as it does for the button.

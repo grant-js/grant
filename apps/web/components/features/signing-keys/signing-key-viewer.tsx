@@ -9,11 +9,14 @@ import { format } from 'date-fns';
 import { Fingerprint } from 'lucide-react';
 
 import {
+  Actions,
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useScopeFromParams } from '@/hooks/common';
@@ -21,7 +24,6 @@ import { useSigningKeys } from '@/hooks/signing-keys';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { useSigningKeysStore } from '@/stores/signing-keys.store';
 
-import { SigningKeyAudit } from './signing-key-audit';
 import { SigningKeyCards } from './signing-key-cards';
 
 const TABLE_ID = 'signingKeys.list';
@@ -77,6 +79,8 @@ export function SigningKeyViewer({ scope: scopeProp }: SigningKeyViewerProps) {
   });
   const isProjectScope =
     scope?.tenant === Tenant.AccountProject || scope?.tenant === Tenant.OrganizationProject;
+
+  const auditColumns = useAuditColumns<SigningKeyRow>();
 
   if (!scope || !canQuery || !isProjectScope) {
     return null;
@@ -150,12 +154,7 @@ export function SigningKeyViewer({ scope: scopeProp }: SigningKeyViewerProps) {
           <span className="text-muted-foreground">—</span>
         ),
     },
-    {
-      key: 'audit',
-      header: t('audit'),
-      width: '200px',
-      render: (row: SigningKeyRow) => <SigningKeyAudit signingKey={row} />,
-    },
+    ...auditColumns,
   ];
 
   const skeletonConfig: { columns: TableSkeletonColumnConfig[]; rowCount: number } = {
@@ -165,7 +164,7 @@ export function SigningKeyViewer({ scope: scopeProp }: SigningKeyViewerProps) {
       { key: 'active', type: 'text' },
       { key: 'rotatedAt', type: 'text' },
       { key: 'publicKeyPem', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ],
     rowCount: 3,
   };
@@ -201,6 +200,10 @@ export function SigningKeyViewer({ scope: scopeProp }: SigningKeyViewerProps) {
               {t('emptyAction')}
             </Button>
           ),
+        }}
+        actionsColumn={{
+          // No actions of its own yet: the menu offers Copy ID.
+          render: (row: SigningKeyRow) => <Actions entity={row} actions={[]} />,
         }}
         skeletonConfig={skeletonConfig}
       />

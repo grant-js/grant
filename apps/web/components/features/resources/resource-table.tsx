@@ -6,12 +6,14 @@ import { Resource } from '@grantjs/schema';
 import { Package, PackagePlus } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
@@ -21,7 +23,6 @@ import { useResourcesStore } from '@/stores/resources.store';
 
 import { ResourceActions } from './resource-actions';
 import { ResourceActiveStatusLabel } from './resource-active-status-label';
-import { ResourceAudit } from './resource-audit';
 
 const TABLE_ID = 'resources.list';
 
@@ -35,6 +36,7 @@ export function ResourceTable() {
   const resources = useResourcesStore((state) => state.resources);
   const loading = useResourcesStore((state) => state.loading);
 
+  const auditColumns = useAuditColumns<Resource>();
   const columns: DataTableColumnConfig<Resource>[] = [
     {
       key: 'avatar',
@@ -109,12 +111,7 @@ export function ResourceTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (resource: Resource) => <ResourceAudit resource={resource} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -130,7 +127,7 @@ export function ResourceTable() {
       { key: 'isActive', type: 'text' },
       { key: 'actions', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

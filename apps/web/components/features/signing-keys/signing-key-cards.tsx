@@ -5,12 +5,18 @@ import { useTranslations } from 'next-intl';
 import { GetSigningKeysQuery } from '@grantjs/schema';
 import { Calendar, Fingerprint } from 'lucide-react';
 
-import { CardBody, CardGrid, CardHeader, CopyToClipboard } from '@/components/common';
+import {
+  Actions,
+  CardBody,
+  CardGrid,
+  CardHeader,
+  CopyToClipboard,
+  useAuditCardFields,
+} from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { usePageCardFields } from '@/hooks/common';
 import { useSigningKeysStore } from '@/stores/signing-keys.store';
 
-import { SigningKeyAudit } from './signing-key-audit';
 import { SigningKeyCardSkeleton } from './signing-key-card-skeleton';
 
 type SigningKeyRow = GetSigningKeysQuery['signingKeys'][number];
@@ -18,12 +24,14 @@ type SigningKeyRow = GetSigningKeysQuery['signingKeys'][number];
 export function SigningKeyCards() {
   const t = useTranslations('signingKeys.viewer');
 
+  const audit = useAuditCardFields<SigningKeyRow>();
   const cardFields = useMemo(
     () => [
       { key: 'rotatedAt', label: t('rotatedAt') },
       { key: 'publicKey', label: t('publicKey') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'signingKeys.list' });
   const signingKeys = useSigningKeysStore((state) => state.signingKeys);
@@ -76,6 +84,7 @@ export function SigningKeyCards() {
           title={row.kid}
           description={row.active ? t('activeYes') : t('activeNo')}
           descriptionClassName={row.active ? 'text-green-600' : 'text-destructive'}
+          actions={<Actions entity={row} actions={[]} />}
         />
       )}
       renderBody={(row: SigningKeyRow) => (
@@ -88,9 +97,7 @@ export function SigningKeyCards() {
                 text: t('rotatedAt'),
               },
               value: (
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(row.rotatedAt ?? null)}
-                </span>
+                <span className="text-muted-foreground">{formatDate(row.rotatedAt ?? null)}</span>
               ),
             },
             {
@@ -110,10 +117,10 @@ export function SigningKeyCards() {
                 <span className="text-muted-foreground">—</span>
               ),
             },
+            ...audit.items(row),
           ])}
         />
       )}
-      renderFooter={(row: SigningKeyRow) => <SigningKeyAudit signingKey={row} />}
     />
   );
 }

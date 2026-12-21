@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-interface CardBodyItem {
+export interface CardBodyItem {
   /** Stable key: what a card view's field picker shows, hides and orders (`usePageCardFields`). */
   key?: string;
   label: {
@@ -26,6 +26,13 @@ export interface CardBodyProps {
   className?: string;
   itemSpacing?: 'sm' | 'md' | 'lg'; // Spacing between items
 }
+
+/**
+ * Values use the labels' size (`text-xs`, as badges and count chips do). A value component that
+ * sets its own `text-sm` or `text-base` (status labels shared with tables and detail pages) is
+ * brought down to it here, so every card row reads at one size.
+ */
+const VALUE_TEXT_CLASS = 'text-xs [&_.text-sm]:text-xs [&_.text-base]:text-xs';
 
 export function CardBody({ items, className, itemSpacing = 'md' }: CardBodyProps) {
   const spacingClass = {
@@ -51,7 +58,7 @@ export function CardBody({ items, className, itemSpacing = 'md' }: CardBodyProps
               className={cn('min-w-0 space-y-1', item.className)}
             >
               {label}
-              <div className="min-w-0">{item.value}</div>
+              <div className={cn('min-w-0', VALUE_TEXT_CLASS)}>{item.value}</div>
             </div>
           );
         }
@@ -62,7 +69,9 @@ export function CardBody({ items, className, itemSpacing = 'md' }: CardBodyProps
             className={cn('flex min-w-0 items-center justify-between gap-3', item.className)}
           >
             {label}
-            <div className="flex min-w-0 justify-end text-right">{item.value}</div>
+            <div className={cn('flex min-w-0 justify-end text-right', VALUE_TEXT_CLASS)}>
+              {item.value}
+            </div>
           </div>
         );
       })}

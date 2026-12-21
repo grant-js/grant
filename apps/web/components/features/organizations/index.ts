@@ -1,5 +1,4 @@
 export * from './organization-actions';
-export * from './organization-audit';
 export * from './organization-avatar';
 export * from './organization-card-skeleton';
 export * from './organization-cards';

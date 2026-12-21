@@ -6,10 +6,12 @@ import { Project, Tag } from '@grantjs/schema';
 import { FolderOpen } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   DataTable,
   type DataTableColumnConfig,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { useEntityDetailHref, usePageTableColumnVisibility, useProjectTags } from '@/hooks/common';
 import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
@@ -18,7 +20,6 @@ import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/projects.store';
 
 import { ProjectActions } from './project-actions';
-import { ProjectAudit } from './project-audit';
 import { ProjectAvatar } from './project-avatar';
 import { ProjectCreateDialog } from './project-create-dialog';
 
@@ -38,6 +39,7 @@ export function ProjectTable() {
   // Check if there are any active filters
   const hasActiveFilters = search.trim() !== '' || selectedTagIds.length > 0;
 
+  const auditColumns = useAuditColumns<Project>();
   const columns: DataTableColumnConfig<Project>[] = [
     {
       key: 'avatar',
@@ -117,12 +119,7 @@ export function ProjectTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (project: Project) => <ProjectAudit project={project} />,
-    },
+    ...auditColumns,
     {
       key: 'actions',
       header: t('table.actions'),
@@ -142,7 +139,7 @@ export function ProjectTable() {
       { key: 'description', type: 'text' },
       { key: 'roles', type: 'list' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
       { key: 'actions', type: 'actions' },
     ]),
     rowCount: limit,

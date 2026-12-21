@@ -1,6 +1,6 @@
 export * from './actions';
 export * from './api-key-expiration-presets-field';
-export * from './audit';
+export * from './audit-fields';
 export * from './avatar';
 export * from './breadcrumb';
 export * from './card-body';

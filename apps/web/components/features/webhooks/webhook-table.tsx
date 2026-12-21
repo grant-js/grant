@@ -6,11 +6,13 @@ import type { WebhookSubscription } from '@grantjs/schema';
 import { Plus, Webhook } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -21,7 +23,6 @@ import {
 import { useWebhooksStore } from '@/stores/webhooks.store';
 
 import { WebhookActiveStatusLabel } from './webhook-active-status-label';
-import { WebhookAudit } from './webhook-audit';
 import { WebhookSubscriptionActions } from './webhook-subscription-actions';
 
 const TABLE_ID = 'webhooks.list';
@@ -35,6 +36,7 @@ export function WebhookTable() {
   const loading = useWebhooksStore((state) => state.loading);
   const limit = useWebhooksStore((state) => state.limit);
 
+  const auditColumns = useAuditColumns<WebhookSubscription>();
   const columns: DataTableColumnConfig<WebhookSubscription>[] = useMemo(
     () => [
       {
@@ -76,14 +78,9 @@ export function WebhookTable() {
           </Badge>
         ),
       },
-      {
-        key: 'audit',
-        header: t('table.audit'),
-        width: '200px',
-        render: (subscription) => <WebhookAudit subscription={subscription} />,
-      },
+      ...auditColumns,
     ],
-    [t]
+    [t, auditColumns]
   );
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -97,7 +94,7 @@ export function WebhookTable() {
         { key: 'url', type: 'text' },
         { key: 'status', type: 'text' },
         { key: 'events', type: 'text' },
-        { key: 'audit', type: 'audit' },
+        ...AUDIT_SKELETON_COLUMNS,
       ]),
       rowCount: limit,
     }),

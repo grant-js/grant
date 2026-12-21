@@ -189,7 +189,11 @@
       "notAvailable": "Not available",
       "none": "None",
       "viewAll": "View all ({count})"
-    }
+    },
+    "copyId": "Copy ID",
+    "idCopied": "ID copied",
+    "copyClientId": "Copy client ID",
+    "none": "None"
   },
   "demo": {
     "bannerTitle": "Demo environment",
@@ -1207,7 +1211,9 @@
         "status": "Status",
         "expiresAt": "Expires At",
         "lastUsedAt": "Last Used",
-        "audit": "Audit"
+        "audit": "Audit",
+        "roleName": "Role",
+        "permissions": "Permissions"
       },
       "status": {
         "active": "Active",

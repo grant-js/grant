@@ -5,12 +5,11 @@ import { getTagBorderClasses, TagColor } from '@grantjs/constants';
 import { Organization } from '@grantjs/schema';
 import { Building2 } from 'lucide-react';
 
-import { CardGrid, CardHeader } from '@/components/common';
-import { useEntityDetailHref } from '@/hooks/common';
+import { CardBody, CardGrid, CardHeader, useAuditCardFields } from '@/components/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import { useOrganizationsStore } from '@/stores/organizations.store';
 
 import { OrganizationActions } from './organization-actions';
-import { OrganizationAudit } from './organization-audit';
 import { OrganizationAvatar } from './organization-avatar';
 import { OrganizationCardSkeleton } from './organization-card-skeleton';
 import { OrganizationCreateDialog } from './organization-create-dialog';
@@ -18,6 +17,8 @@ import { OrganizationCreateDialog } from './organization-create-dialog';
 export function OrganizationCards() {
   const entityHref = useEntityDetailHref();
   const t = useTranslations('organizations');
+  const audit = useAuditCardFields<Organization>();
+  const { arrange } = usePageCardFields(audit.fields, { listId: 'organizations.list' });
 
   const limit = useOrganizationsStore((state) => state.limit);
   const search = useOrganizationsStore((state) => state.search);
@@ -57,11 +58,11 @@ export function OrganizationCards() {
           actions={<OrganizationActions organization={organization} />}
         />
       )}
+      renderBody={(organization: Organization) => (
+        <CardBody items={arrange(audit.items(organization))} />
+      )}
       getHref={(organization) => entityHref('organizations', organization.id)}
       getLabel={(organization) => organization.name}
-      renderFooter={(organization: Organization) => (
-        <OrganizationAudit organization={organization} />
-      )}
     />
   );
 }

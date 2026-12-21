@@ -3,14 +3,13 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { ProjectSyncJob } from '@grantjs/schema';
-import { Activity, FileJson } from 'lucide-react';
+import { Activity, Calendar, CalendarClock, Clock, FileJson } from 'lucide-react';
 
-import { CardBody, CardGrid, CardHeader } from '@/components/common';
+import { AuditDate, CardBody, CardGrid, CardHeader } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import { useProjectSyncJobsStore } from '@/stores/project-sync-jobs.store';
 
 import { ProjectSyncJobActions } from './project-sync-job-actions';
-import { ProjectSyncJobAudit } from './project-sync-job-audit';
 import { ProjectSyncJobCardSkeleton } from './project-sync-job-card-skeleton';
 import { getJobAvatarInitial, getOperationLabelKey } from './project-sync-job-display';
 import { ProjectSyncJobExportTrigger } from './project-sync-job-export-trigger';
@@ -31,6 +30,9 @@ export function ProjectSyncJobCards() {
       { key: 'status', label: t('table.status') },
       { key: 'mode', label: t('table.mode') },
       { key: 'cdmVersion', label: t('table.cdmVersion') },
+      { key: 'enqueuedAt', label: t('table.enqueuedAt') },
+      { key: 'startedAt', label: t('table.startedAt') },
+      { key: 'completedAt', label: t('table.completedAt') },
     ],
     [t]
   );
@@ -94,14 +96,38 @@ export function ProjectSyncJobCards() {
                 icon: <FileJson className="h-3 w-3" />,
                 text: t('table.cdmVersion'),
               },
-              value: <span className="text-sm">v{job.cdmVersion}</span>,
+              value: <span>v{job.cdmVersion}</span>,
+            },
+            // A sync job has a lifecycle instead of created/updated dates.
+            {
+              key: 'enqueuedAt',
+              label: {
+                icon: <Calendar className="h-3 w-3" />,
+                text: t('table.enqueuedAt'),
+              },
+              value: <AuditDate value={job.enqueuedAt} />,
+            },
+            {
+              key: 'startedAt',
+              label: {
+                icon: <Clock className="h-3 w-3" />,
+                text: t('table.startedAt'),
+              },
+              value: <AuditDate value={job.startedAt} />,
+            },
+            {
+              key: 'completedAt',
+              label: {
+                icon: <CalendarClock className="h-3 w-3" />,
+                text: t('table.completedAt'),
+              },
+              value: <AuditDate value={job.completedAt} />,
             },
           ])}
         />
       )}
       getHref={(job) => entityHref('import-export', job.id)}
       getLabel={(job) => job.jobName ?? t('table.noJobName')}
-      renderFooter={(job) => <ProjectSyncJobAudit job={job} />}
     />
   );
 }

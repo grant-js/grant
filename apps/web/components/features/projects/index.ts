@@ -1,5 +1,4 @@
 export * from './project-actions';
-export * from './project-audit';
 export * from './project-avatar';
 export * from './project-branding-viewer';
 export * from './project-card-skeleton';

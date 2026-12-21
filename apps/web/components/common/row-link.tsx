@@ -171,10 +171,13 @@ export function CardLinkOverlay({ href, label }: { href: string; label: string }
   return (
     <Link
       href={href}
-      aria-label={label}
       data-row-link-anchor=""
       data-row-link-overlay=""
       className="absolute inset-0 z-0 rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-    />
+    >
+      {/* The accessible name as text: an `aria-label` makes some browsers show it as a tooltip
+          over the whole card. */}
+      <span className="sr-only">{label}</span>
+    </Link>
   );
 }

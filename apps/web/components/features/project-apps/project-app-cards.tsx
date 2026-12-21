@@ -13,13 +13,13 @@ import {
   CopyToClipboard,
   EntityCreateNavigateButton,
   LoadedCountChip,
+  useAuditCardFields,
 } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectAppsStore } from '@/stores/project-apps.store';
 
 import { ProjectAppActions } from './project-app-actions';
-import { ProjectAppAudit } from './project-app-audit';
 import { ProjectAppCardSkeleton } from './project-app-card-skeleton';
 import { ProjectAppProvidersChip } from './project-app-providers-chip';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
@@ -29,14 +29,16 @@ export function ProjectAppCards() {
   const t = useTranslations('projectApps');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<ProjectApp>();
   const cardFields = useMemo(
     () => [
       { key: 'clientId', label: t('table.clientId') },
       { key: 'signUp', label: t('table.signUp') },
       { key: 'enabledProviders', label: t('table.enabledProviders') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'projectApps.list' });
   const scope = useScopeFromParams();
@@ -91,19 +93,19 @@ export function ProjectAppCards() {
         <CardBody
           items={arrange([
             {
-              layout: 'stacked',
               key: 'clientId',
               label: {
                 icon: <Fingerprint className="h-3 w-3" />,
                 text: t('table.clientId'),
               },
+              // The ID is too long for a card: the button copies it.
               value: (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground font-mono truncate">
-                    {app.clientId}
-                  </span>
-                  <CopyToClipboard text={app.clientId} size="sm" variant="ghost" />
-                </div>
+                <CopyToClipboard
+                  text={app.clientId}
+                  label={tCommon('copyClientId')}
+                  size="sm"
+                  variant="ghost"
+                />
               ),
             },
             {
@@ -134,12 +136,12 @@ export function ProjectAppCards() {
                 </LoadedCountChip>
               ),
             },
+            ...audit.items(app),
           ])}
         />
       )}
       getHref={(app) => entityHref('apps', app.id)}
       getLabel={(app) => app.name || app.clientId}
-      renderFooter={(app: ProjectApp) => <ProjectAppAudit projectApp={app} />}
     />
   );
 }

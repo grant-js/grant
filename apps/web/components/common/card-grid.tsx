@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react';
 
 import { BaseEntity, EmptyState, EmptyStateProps, SkeletonConfig } from '@/components/common';
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 import { RowActionsMenuScope } from './row-actions-menu';
@@ -18,7 +18,6 @@ export interface CardGridProps<TEntity extends BaseEntity> {
   cardClassName?: string;
   renderHeader: (entity: TEntity) => ReactNode;
   renderBody?: (entity: TEntity) => ReactNode;
-  renderFooter?: (entity: TEntity) => ReactNode;
   /**
    * Makes the whole card open the page this returns for an entity (see `rowLinkProps`). The
    * card's real link is an anchor stretched under its content, named by `getLabel`; a click
@@ -48,10 +47,13 @@ function LinkableCard({
           {...rowLinkProps(href)}
           {...menuHandlers}
           className={cn(
-            // `isolate`: the card's own layers (link overlay under header/body/footer) stay inside
+            // `isolate`: the card's own layers (link overlay under header and body) stay inside
             // the card, under the page's sticky toolbar and footer.
             'group relative isolate h-full',
-            href && 'cursor-pointer transition-shadow hover:shadow-md',
+            // Hover tint like a table row's (`muted` at 50%), mixed onto the card's own colour so
+            // it lightens the card in both themes instead of showing the page through it.
+            'transition-colors hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]',
+            href && 'cursor-pointer',
             className
           )}
           data-row-link={href ? '' : undefined}
@@ -71,7 +73,6 @@ export function CardGrid<TEntity extends BaseEntity>({
   skeleton,
   renderHeader,
   renderBody,
-  renderFooter,
   gridClassName,
   cardClassName,
   getHref,
@@ -118,12 +119,6 @@ export function CardGrid<TEntity extends BaseEntity>({
                   <CardContent className="relative z-10 pt-0 flex-1">
                     {renderBody(entity)}
                   </CardContent>
-                )}
-
-                {renderFooter && (
-                  <CardFooter className="relative z-10 px-6 mt-auto">
-                    {renderFooter(entity)}
-                  </CardFooter>
                 )}
               </LinkableCard>
             ))

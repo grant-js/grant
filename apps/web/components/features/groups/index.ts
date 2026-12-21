@@ -1,5 +1,4 @@
 export * from './group-actions';
-export * from './group-audit';
 export * from './group-card-skeleton';
 export * from './group-cards';
 export * from './group-create-viewer';

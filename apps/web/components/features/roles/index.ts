@@ -1,5 +1,4 @@
 export * from './role-actions';
-export * from './role-audit';
 export * from './role-card-skeleton';
 export * from './role-cards';
 export * from './role-create-viewer';

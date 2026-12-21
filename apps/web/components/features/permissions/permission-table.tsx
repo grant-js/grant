@@ -6,12 +6,14 @@ import { Permission } from '@grantjs/schema';
 import { CopyCheck } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
@@ -25,7 +27,6 @@ import { cn } from '@/lib/utils';
 import { usePermissionsStore } from '@/stores/permissions.store';
 
 import { PermissionActions } from './permission-actions';
-import { PermissionAudit } from './permission-audit';
 import { PermissionConditionChip } from './permission-condition-chip';
 
 const TABLE_ID = 'permissions.list';
@@ -47,6 +48,7 @@ export function PermissionTable() {
       )
     : permissions;
 
+  const auditColumns = useAuditColumns<Permission>();
   const columns: DataTableColumnConfig<Permission>[] = [
     {
       key: 'avatar',
@@ -154,12 +156,7 @@ export function PermissionTable() {
         <PermissionConditionChip condition={permission.condition} />
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (permission: Permission) => <PermissionAudit permission={permission} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -177,7 +174,7 @@ export function PermissionTable() {
       { key: 'users', type: 'text' },
       { key: 'tags', type: 'text' },
       { key: 'condition', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

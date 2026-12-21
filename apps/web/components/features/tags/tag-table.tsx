@@ -6,10 +6,12 @@ import { Tag } from '@grantjs/schema';
 import { Tag as TagIcon } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { usePageTableColumnVisibility } from '@/hooks/common';
@@ -17,7 +19,6 @@ import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width'
 import { useTagsStore } from '@/stores/tags.store';
 
 import { TagActions } from './tag-actions';
-import { TagAudit } from './tag-audit';
 import { TagCreateDialog } from './tag-create-dialog';
 
 const TABLE_ID = 'tags.list';
@@ -26,6 +27,7 @@ export function TagTable() {
   const t = useTranslations('tags');
   const { tags, loading } = useTagsStore();
 
+  const auditColumns = useAuditColumns<Tag>();
   const columns: DataTableColumnConfig<Tag>[] = [
     {
       key: 'avatar',
@@ -62,12 +64,7 @@ export function TagTable() {
         </div>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (tag: Tag) => <TagAudit tag={tag} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -79,7 +76,7 @@ export function TagTable() {
       { key: 'avatar', type: 'avatar-only' },
       { key: 'name', type: 'text' },
       { key: 'color', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: 5,
   };

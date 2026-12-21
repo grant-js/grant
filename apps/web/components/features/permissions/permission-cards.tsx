@@ -12,6 +12,7 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
+  useAuditCardFields,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
@@ -23,7 +24,6 @@ import {
 import { usePermissionsStore } from '@/stores/permissions.store';
 
 import { PermissionActions } from './permission-actions';
-import { PermissionAudit } from './permission-audit';
 import { PermissionCardSkeleton } from './permission-card-skeleton';
 import { PermissionConditionChip } from './permission-condition-chip';
 
@@ -32,6 +32,7 @@ export function PermissionCards() {
   const t = useTranslations('permissions');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<Permission>();
   const cardFields = useMemo(
     () => [
       { key: 'resource', label: t('form.resource') },
@@ -40,8 +41,9 @@ export function PermissionCards() {
       { key: 'users', label: t('table.users') },
       { key: 'tags', label: t('table.tags') },
       { key: 'condition', label: t('table.condition') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'permissions.list' });
 
@@ -105,7 +107,7 @@ export function PermissionCards() {
               value: permission.resource ? (
                 <Badge variant="outline">{permission.resource.name}</Badge>
               ) : (
-                <span className="text-sm text-muted-foreground">-</span>
+                <span className="text-muted-foreground">-</span>
               ),
             },
             {
@@ -175,12 +177,12 @@ export function PermissionCards() {
               },
               value: <PermissionConditionChip condition={permission.condition} />,
             },
+            ...audit.items(permission),
           ])}
         />
       )}
       getHref={(permission) => entityHref('permissions', permission.id)}
       getLabel={(permission) => permission.name}
-      renderFooter={(permission: Permission) => <PermissionAudit permission={permission} />}
     />
   );
 }

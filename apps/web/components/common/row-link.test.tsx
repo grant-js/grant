@@ -235,7 +235,6 @@ function renderCards(getHref: ((item: Item) => string | null) | null = hrefOf) {
           {createPortal(<span>portal {item.id}</span>, document.body)}
         </>
       )}
-      renderFooter={(item) => <span>audit {item.id}</span>}
     />
   );
 }
@@ -251,14 +250,22 @@ describe('CardGrid getHref', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('opens the page on a click on the card body, header text and footer', () => {
+  it('names the card link in text, not in an attribute some browsers show as a tooltip', () => {
+    renderCards();
+
+    const link = screen.getByRole('link', { name: 'Alpha' });
+    expect(link).not.toHaveAttribute('aria-label');
+    expect(link).not.toHaveAttribute('title');
+    expect(link).toHaveTextContent('Alpha');
+  });
+
+  it('opens the page on a click on the card body and header text', () => {
     renderCards();
 
     fireEvent.click(screen.getByText('body 1'));
     fireEvent.click(screen.getByText('title 1'));
-    fireEvent.click(screen.getByText('audit 1'));
 
-    expect(anchorClick).toHaveBeenCalledTimes(3);
+    expect(anchorClick).toHaveBeenCalledTimes(2);
     expect(screen.getByText('body 1').closest('[data-slot="card"]')).toHaveClass('cursor-pointer');
   });
 

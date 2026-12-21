@@ -3,22 +3,28 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiKey } from '@grantjs/schema';
-import { Activity, Calendar, KeyRound, Shield } from 'lucide-react';
+import { Activity, Calendar, KeyRound, ListChecks, Shield } from 'lucide-react';
 
-import { CardBody, CardGrid, CardHeader, CopyToClipboard } from '@/components/common';
+import {
+  CardBody,
+  CardGrid,
+  CardHeader,
+  CopyToClipboard,
+  useAuditCardFields,
+} from '@/components/common';
 import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { isProjectApiKeyScope } from '@/lib/api-key-grants';
 import { useApiKeysStore } from '@/stores/api-keys.store';
 
 import { ApiKeyActions } from './api-key-actions';
-import { ApiKeyAudit } from './api-key-audit';
 import { ApiKeyCardSkeleton } from './api-key-card-skeleton';
 import { ApiKeyCreateAction } from './api-key-create-action';
-import { ApiKeyGrant } from './api-key-grant';
+import { ApiKeyPermissions, ApiKeyRole } from './api-key-grant';
 import { ApiKeyStatusLabel } from './api-key-status-label';
 
 export function ApiKeyCards() {
   const t = useTranslations('user.apiKeys');
+  const tCommon = useTranslations('common');
   const entityHref = useEntityDetailHref();
   const scope = useScopeFromParams();
   const apiKeys = useApiKeysStore((state) => state.apiKeys);
@@ -46,16 +52,23 @@ export function ApiKeyCards() {
 
   const showRole = isProjectApiKeyScope(scope);
 
-  // Role is a field only where keys carry a grant (project scopes).
+  const audit = useAuditCardFields<ApiKey>();
+  // Role and permissions are fields only where keys carry a grant (project scopes).
   const cardFields = useMemo(
     () => [
       { key: 'clientId', label: t('table.clientId') },
-      ...(showRole ? [{ key: 'role', label: t('table.role') }] : []),
+      ...(showRole
+        ? [
+            { key: 'roleName', label: t('table.roleName') },
+            { key: 'permissions', label: t('table.permissions') },
+          ]
+        : []),
       { key: 'status', label: t('table.status') },
       { key: 'expiresAt', label: t('table.expiresAt') },
       { key: 'lastUsedAt', label: t('table.lastUsedAt') },
+      ...audit.fields,
     ],
-    [t, showRole]
+    [t, showRole, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'apiKeys.list' });
 
@@ -93,32 +106,38 @@ export function ApiKeyCards() {
         <CardBody
           items={arrange([
             {
-              layout: 'stacked',
               key: 'clientId',
               label: {
                 icon: <KeyRound className="h-3 w-3" />,
                 text: t('table.clientId'),
               },
+              // The ID is too long for a card: the button copies it.
               value: (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground font-mono truncate">
-                    {apiKey.clientId}
-                  </span>
-                  <CopyToClipboard text={apiKey.clientId} size="sm" variant="ghost" />
-                </div>
+                <CopyToClipboard
+                  text={apiKey.clientId}
+                  label={tCommon('copyClientId')}
+                  size="sm"
+                  variant="ghost"
+                />
               ),
             },
-            ...(showRole && (apiKey.role || apiKey.permissions)
+            ...(showRole
               ? [
                   {
-                    key: 'role',
+                    key: 'roleName',
                     label: {
                       icon: <Shield className="h-3 w-3" />,
-                      text: t('table.role'),
+                      text: t('table.roleName'),
                     },
-                    value: (
-                      <ApiKeyGrant apiKey={apiKey} className="text-sm text-muted-foreground" />
-                    ),
+                    value: <ApiKeyRole apiKey={apiKey} className="text-muted-foreground" />,
+                  },
+                  {
+                    key: 'permissions',
+                    label: {
+                      icon: <ListChecks className="h-3 w-3" />,
+                      text: t('table.permissions'),
+                    },
+                    value: <ApiKeyPermissions apiKey={apiKey} className="text-muted-foreground" />,
                   },
                 ]
               : []),
@@ -136,11 +155,7 @@ export function ApiKeyCards() {
                 icon: <Calendar className="h-3 w-3" />,
                 text: t('table.expiresAt'),
               },
-              value: (
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(apiKey.expiresAt)}
-                </span>
-              ),
+              value: <span className="text-muted-foreground">{formatDate(apiKey.expiresAt)}</span>,
             },
             {
               key: 'lastUsedAt',
@@ -148,19 +163,15 @@ export function ApiKeyCards() {
                 icon: <Calendar className="h-3 w-3" />,
                 text: t('table.lastUsedAt'),
               },
-              value: (
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(apiKey.lastUsedAt)}
-                </span>
-              ),
+              value: <span className="text-muted-foreground">{formatDate(apiKey.lastUsedAt)}</span>,
             },
+            ...audit.items(apiKey),
           ])}
         />
       )}
       // Only project keys have a detail page.
       getHref={showRole ? (apiKey) => entityHref('api-keys', apiKey.id) : undefined}
       getLabel={(apiKey) => apiKey.name || apiKey.clientId}
-      renderFooter={(apiKey: ApiKey) => <ApiKeyAudit apiKey={apiKey} />}
     />
   );
 }

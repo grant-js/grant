@@ -20,6 +20,7 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
+  useAuditCardFields,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
@@ -33,7 +34,6 @@ import { getInitials } from '@/lib/utils';
 import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
-import { UserAudit } from './user-audit';
 import { UserAuthMethodsChip } from './user-auth-methods-chip';
 import { UserCardSkeleton } from './user-card-skeleton';
 
@@ -48,6 +48,7 @@ export function UserCards() {
   const loading = useUsersStore((state) => state.loading);
   const hideSynthetic = useUsersStore((state) => state.hideSyntheticEntities);
 
+  const audit = useAuditCardFields<User>();
   const cardFields = useMemo(
     () => [
       { key: 'roles', label: t('form.roles') },
@@ -56,8 +57,9 @@ export function UserCards() {
       { key: 'apiKeys', label: t('form.apiKeys') },
       { key: 'authMethods', label: t('form.authMethods') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'users.list' });
   const visibleUsers = hideSynthetic
@@ -193,12 +195,12 @@ export function UserCards() {
                 </RelationCountChip>
               ),
             },
+            ...audit.items(user),
           ])}
         />
       )}
       getHref={(user) => entityHref('users', user.id)}
       getLabel={(user) => user.name}
-      renderFooter={(user: User) => <UserAudit user={user} />}
     />
   );
 }
