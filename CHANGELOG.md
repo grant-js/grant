@@ -3,6 +3,42 @@
 All notable platform releases (apps, Docker images, and publishable npm packages) are documented here.
 Package-specific histories also live under `packages/@grantjs/*/CHANGELOG.md`.
 
+## 1.36.0
+
+### Platform
+
+**Docker images:** tagged `:1.36.0` and `:latest` after this release.
+
+**npm packages:** `@grantjs/schema`, `@grantjs/client`, `@grantjs/server`, `@grantjs/cli` at **1.36.0** (fixed group with apps).
+
+### Minor Changes
+
+- 0120ef0: Creating a project user (GraphQL `createUser`, REST `POST /api/users`) accepts an optional `password`. It is project-scope only, must meet the password policy and requires `ProjectUser:SetPassword` in addition to `User:Create`. The credential is written in the same transaction as the create, through the same call the set-password operation uses (source `admin-set`), so a failed write creates no user. The value is never returned, logged or placed in an event, an audit row or an error. The permission check that guards the `email` field is now one helper shared by both fields.
+
+  An operator-set address (create with an `email`, set email) that is already used by a member of the same project is now refused up front with a 409 `ConflictError` whose `reason` is `EMAIL_HELD_BY_PROJECT_MEMBER` (GraphQL `extensions.reason`, REST body `extensions.reason`), before anything is written. Before, a create ended in the link step, whose second call was refused for the same cause and left a user without the address behind. An address held by someone outside the project keeps the generic conflict.
+
+### Patch Changes
+
+- 0120ef0: Add optional password and confirm fields to the project user create form, shown when the operator may set passwords. An email conflict resolved by linking drops the typed password and says so.
+
+  When a member of the project already uses the typed email address, the form no longer offers the link step (it could only fail and leave a user behind): it says so on the email field and in a toast, and creates nothing.
+
+- 0120ef0: List views and relation tables open an entity's page from anywhere on its table row or card, instead of from a go-to button. The row or card is a real link (Cmd/Ctrl-click and middle-click open a new tab, Enter opens it from the keyboard), while its menu, copy buttons, count chips and other controls keep working on their own.
+
+- 0120ef0: The project user detail page has a Sign-in card with the user's sign-in methods (moved out of the General card) and the Set email and Set password actions, shown when the operator holds `ProjectUser:SetEmail` or `ProjectUser:SetPassword`. After a set the page refreshes; when Set email ends in a link to an existing user, it opens that user's detail page.
+
+  Set email no longer offers the identity link when a member of the project already uses the address; it says so instead.
+
+- 0120ef0: List cards and tables show their audit trail as ordinary fields: Created and Updated rows on every card (in the field picker, visible by default, last) and two columns, Created and Updated, in every table, each with the full timestamp on hover. The card footer is gone. An entity's ID is no longer on the card or in the table: "Copy ID" is the first item of the actions menu (button and right-click) on every list, including signing keys. Client IDs of API keys and apps show as a copy button only on cards. API keys list Role (or "None") and Permissions (a count with the list on hover) separately. Hovering a card no longer shows a stray tooltip with the entity name.
+
+- 0120ef0: Card views show each field's label and value on one row (long values such as client IDs and URLs stay stacked), API key status uses the same icon as Resources status through one shared label, and users' authentication methods and apps' enabled providers show as a count with the list on hover.
+
+- 0120ef0: Show the centered card skeleton, instead of a "Loading..." line or a spinner, while these views load: project branding, project OAuth connections, project app test, sync job detail (and its payload and snapshot cards), organization settings, account settings, a project membership's settings, and the MFA devices and recovery codes cards.
+
+- 0120ef0: On a phone, the header menu lists Notifications as a link-style row like the other items (with the unread count as a badge) and the app version sits next to the menu button instead of inside the menu. The columns/fields toolbar button follows the other toolbar buttons: full width with its label on a phone, icon-only on tablets and small desktops.
+
+- 0120ef0: The actions column of list and relation tables stays pinned to the right edge while the table scrolls sideways, so a row's menu is always reachable. Right-clicking a table row or a card opens its actions menu at the pointer; right-clicking a link, a text field or selected text, Shift+right-click and touch long-press keep the browser's own menu.
+
 ## 1.35.5
 
 ### Platform
