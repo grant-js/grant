@@ -1097,7 +1097,7 @@
     },
     "info": {
       "generalTitle": "General",
-      "generalDescription": "Name, avatar, authentication methods, and audit information for this user.",
+      "generalDescription": "Name, avatar, and audit information for this user.",
       "title": "User Information",
       "userId": "User ID",
       "tableField": "Field",
@@ -1107,6 +1107,11 @@
       "authMethods": "Authentication methods",
       "metadata": "Metadata",
       "metadataDescription": "Optional JSON metadata used in permission conditions."
+    },
+    "signIn": {
+      "title": "Sign-in",
+      "description": "How this user signs in to this project. Set an email address or a password for them.",
+      "empty": "This user has no sign-in method in this project yet."
     },
     "roles": {
       "title": "Roles",

@@ -1086,7 +1086,14 @@
       "updated": "Aktualisiert",
       "authMethods": "Anmeldemethoden",
       "metadata": "Metadaten",
+      "generalTitle": "Allgemein",
+      "generalDescription": "Name, Avatar und Audit-Informationen dieses Benutzers.",
       "metadataDescription": "Optionale JSON-Metadaten, die in Berechtigungsbedingungen verwendet werden."
+    },
+    "signIn": {
+      "title": "Anmeldung",
+      "description": "Wie sich dieser Benutzer in diesem Projekt anmeldet. Legen Sie eine E-Mail-Adresse oder ein Passwort für ihn fest.",
+      "empty": "Dieser Benutzer hat in diesem Projekt noch keine Anmeldemethode."
     },
     "roles": {
       "title": "Rollen",

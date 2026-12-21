@@ -7,7 +7,7 @@ import { getTagBorderClasses, ResourceAction, ResourceSlug, TagColor } from '@gr
 import { User } from '@grantjs/schema';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { LucideIcon } from 'lucide-react';
-import { Calendar, Fingerprint, LogIn, Mail, Pencil } from 'lucide-react';
+import { Calendar, Fingerprint, Pencil } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -18,7 +18,6 @@ import {
   FeatureModuleCard,
   PrimaryTagSelector,
 } from '@/components/common';
-import { OAuthProviderIcon } from '@/components/common/oauth-provider-icon';
 import {
   SettingImageUploadDialog,
   type SettingImageUploadDialogProps,
@@ -75,19 +74,6 @@ function isValidImageUrl(url: string | null | undefined): url is string {
   );
 }
 
-function getAuthMethodIcon(provider: string): ReactNode {
-  const className = 'h-3 w-3 text-muted-foreground';
-  switch (provider.toLowerCase()) {
-    case 'email':
-      return <Mail className={className} />;
-    case 'github':
-    case 'google':
-      return <OAuthProviderIcon provider={provider.toLowerCase()} className={className} />;
-    default:
-      return <LogIn className={className} />;
-  }
-}
-
 function infoTableIcon(Icon: LucideIcon): ReactNode {
   return <Icon className="h-3 w-3 text-muted-foreground" />;
 }
@@ -100,7 +86,6 @@ export function UserGeneralCard({
   const t = useTranslations('user.info');
   const tCommon = useTranslations('common');
   const tUsersForm = useTranslations('users.form');
-  const tProjectApps = useTranslations('projectApps');
   const scope = useScopeFromParams();
   const projectScope = useProjectUserScope();
   const mutationScope = projectScope ?? scope;
@@ -197,27 +182,6 @@ export function UserGeneralCard({
       },
     ];
 
-    for (const method of user.authenticationMethods ?? []) {
-      rows.push({
-        id: `${method.provider}-${method.providerId}`,
-        icon: getAuthMethodIcon(method.provider),
-        label: tProjectApps(
-          `providers.${method.provider}` as 'providers.email' | 'providers.github'
-        ),
-        value: (
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate font-semibold">{method.providerId}</span>
-            <CopyToClipboard
-              text={method.providerId}
-              size="sm"
-              variant="ghost"
-              className="shrink-0"
-            />
-          </div>
-        ),
-      });
-    }
-
     rows.push(
       {
         id: 'created',
@@ -234,7 +198,7 @@ export function UserGeneralCard({
     );
 
     return rows;
-  }, [user, t, tProjectApps, createdFormatted, updatedFormatted]);
+  }, [user, t, createdFormatted, updatedFormatted]);
 
   return (
     <>
