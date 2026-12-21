@@ -6,18 +6,17 @@ import { Role } from '@grantjs/schema';
 import { Shield } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -27,12 +26,11 @@ import { cn } from '@/lib/utils';
 import { useRolesStore } from '@/stores/roles.store';
 
 import { RoleActions } from './role-actions';
-import { RoleAudit } from './role-audit';
-import { RoleNavigationButton } from './role-navigation-button';
 
 const TABLE_ID = 'roles.list';
 
 export function RoleTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('roles');
   const tCommon = useTranslations('common');
 
@@ -46,6 +44,7 @@ export function RoleTable() {
     ? roles.filter((role) => !isSyntheticCdmEntity(role.metadata as Record<string, unknown>))
     : roles;
 
+  const auditColumns = useAuditColumns<Role>();
   const columns: DataTableColumnConfig<Role>[] = [
     {
       key: 'avatar',
@@ -128,18 +127,7 @@ export function RoleTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (role: Role) => <RoleAudit role={role} />,
-    },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (role: Role) => <RoleNavigationButton role={role} size="sm" round={false} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -154,8 +142,7 @@ export function RoleTable() {
       { key: 'groups', type: 'text' },
       { key: 'users', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };
@@ -183,6 +170,7 @@ export function RoleTable() {
         render: (role) => <RoleActions role={role} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(role) => entityHref('roles', role.id)}
     />
   );
 }

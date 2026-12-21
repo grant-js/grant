@@ -13,9 +13,7 @@ import {
   DataTable,
   type DataTableColumnConfig,
   DataTableColumnToggle,
-  DETAIL_ENTITY_LINK_SKELETON,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   FeatureModuleCard,
   FieldInfoPopover,
   Pagination,
@@ -28,7 +26,7 @@ import {
 import { withCheckboxSavingState } from '@/components/common/detail-table-layout';
 import { RoleSorter } from '@/components/features/roles/role-sorter';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useProjectUserScope } from '@/hooks/common/use-project-user-scope';
 import { useRoles } from '@/hooks/roles';
 import { useUserMutations } from '@/hooks/users';
@@ -57,6 +55,7 @@ interface UserRolesProps {
 }
 
 export function UserRoles({ user }: UserRolesProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('user.roles');
   const scope = useProjectUserScope();
 
@@ -231,11 +230,6 @@ export function UserRoles({ user }: UserRolesProps) {
       className: USER_DETAIL_CONTENT_COLUMN_CLASS,
       render: (role: Role) => <ScrollBadges items={transformTagsToBadges(role.tags)} height={60} />,
     },
-    detailEntityLinkColumn<Role>(
-      'role',
-      (role) => role.id,
-      (role) => role.name
-    ),
   ];
 
   const {
@@ -254,7 +248,6 @@ export function UserRoles({ user }: UserRolesProps) {
       { key: 'name', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'description', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -332,6 +325,7 @@ export function UserRoles({ user }: UserRolesProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(role) => entityHref('roles', role.id)}
       />
     </FeatureModuleCard>
   );

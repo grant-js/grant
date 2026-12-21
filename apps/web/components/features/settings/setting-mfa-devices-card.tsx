@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMfaDevices, useMfaMutations } from '@/hooks/mfa';
 
 import { SettingCard } from './setting-card';
@@ -50,7 +51,10 @@ export function SettingMfaDevicesCard() {
         }
       >
         {loading ? (
-          <p className="text-sm text-muted-foreground">{t('devices.loading')}</p>
+          <div className="space-y-3" aria-hidden="true">
+            <Skeleton className="h-[4.25rem] w-full" />
+            <Skeleton className="h-[4.25rem] w-full" />
+          </div>
         ) : devices.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('devices.empty')}</p>
         ) : (

@@ -12,9 +12,7 @@ import {
   DataTable,
   type DataTableColumnConfig,
   DataTableColumnToggle,
-  DETAIL_ENTITY_LINK_SKELETON,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   FeatureModuleCard,
   FieldInfoPopover,
   Pagination,
@@ -28,7 +26,7 @@ import { withCheckboxSavingState } from '@/components/common/detail-table-layout
 import { GroupSorter } from '@/components/features/groups/group-sorter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useProjectUserScope } from '@/hooks/common/use-project-user-scope';
 import { useGroupsList } from '@/hooks/groups';
 import { useRoles } from '@/hooks/roles';
@@ -62,6 +60,7 @@ interface UserGroupsProps {
 }
 
 export function UserGroups({ user }: UserGroupsProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('user.groups');
   const scope = useProjectUserScope();
 
@@ -296,11 +295,6 @@ export function UserGroups({ user }: UserGroupsProps) {
         );
       },
     },
-    detailEntityLinkColumn<Group>(
-      'group',
-      (group) => group.id,
-      (group) => group.name
-    ),
   ];
 
   const {
@@ -320,7 +314,6 @@ export function UserGroups({ user }: UserGroupsProps) {
       { key: 'description', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
       { key: 'source', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -395,6 +388,7 @@ export function UserGroups({ user }: UserGroupsProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(group) => entityHref('groups', group.id)}
       />
     </FeatureModuleCard>
   );

@@ -6,20 +6,18 @@ import { User } from '@grantjs/schema';
 import { UserPlus } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
-  ScrollBadges,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -30,15 +28,14 @@ import { cn, getInitials } from '@/lib/utils';
 import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
-import { UserAudit } from './user-audit';
-import { UserNavigationButton } from './user-navigation-button';
+import { UserAuthMethodsChip } from './user-auth-methods-chip';
 
 const TABLE_ID = 'users.list';
 
 export function UserTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('users');
   const tCommon = useTranslations('common');
-  const tProjectApps = useTranslations('projectApps');
 
   const limit = useUsersStore((state) => state.limit);
   const search = useUsersStore((state) => state.search);
@@ -46,17 +43,11 @@ export function UserTable() {
   const loading = useUsersStore((state) => state.loading);
   const hideSynthetic = useUsersStore((state) => state.hideSyntheticEntities);
 
-  const transformAuthMethodsToBadges = (user: User) =>
-    (user.authenticationMethods ?? []).map((m) => ({
-      id: `${m.provider}:${m.providerId}`,
-      label: tProjectApps(`providers.${m.provider}` as 'providers.email' | 'providers.github'),
-      title: m.providerId,
-    }));
-
   const visibleUsers = hideSynthetic
     ? users.filter((user) => !isSyntheticCdmEntity(user.metadata as Record<string, unknown>))
     : users;
 
+  const auditColumns = useAuditColumns<User>();
   const columns: DataTableColumnConfig<User>[] = [
     {
       key: 'avatar',
@@ -158,9 +149,7 @@ export function UserTable() {
       key: 'authMethods',
       header: t('table.authMethods'),
       width: '140px',
-      render: (user: User) => (
-        <ScrollBadges items={transformAuthMethodsToBadges(user)} height={60} />
-      ),
+      render: (user: User) => <UserAuthMethodsChip user={user} />,
     },
     {
       key: 'tags',
@@ -177,18 +166,7 @@ export function UserTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (user: User) => <UserAudit user={user} />,
-    },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (user: User) => <UserNavigationButton user={user} size="sm" round={false} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -206,8 +184,7 @@ export function UserTable() {
       { key: 'apiKeys', type: 'text' },
       { key: 'authMethods', type: 'list' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };
@@ -235,6 +212,7 @@ export function UserTable() {
         render: (user) => <UserActions user={user} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(user) => entityHref('users', user.id)}
     />
   );
 }

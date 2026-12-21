@@ -9,11 +9,8 @@ import {
   type DataTableColumnConfig,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { formatTimestamp } from '@/lib/utils';
 import { useProjectSyncJobsStore } from '@/stores/project-sync-jobs.store';
 
@@ -21,7 +18,6 @@ import { ProjectSyncJobActions } from './project-sync-job-actions';
 import { getJobAvatarInitial } from './project-sync-job-display';
 import { ProjectSyncJobExportTrigger } from './project-sync-job-export-trigger';
 import { ProjectSyncJobModeBadge } from './project-sync-job-mode-badge';
-import { ProjectSyncJobNavigationButton } from './project-sync-job-navigation-button';
 import { ProjectSyncJobOperationBadge } from './project-sync-job-operation-badge';
 import { ProjectSyncJobStartTrigger } from './project-sync-job-start-trigger';
 import { ProjectSyncJobStatusBadge } from './project-sync-job-status-badge';
@@ -30,6 +26,7 @@ import { ProjectSyncJobsModuleIconElement } from './project-sync-jobs-icon';
 const TABLE_ID = 'projectSyncJobs.list';
 
 export function ProjectSyncJobTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectSyncJobs');
   const limit = useProjectSyncJobsStore((state) => state.limit);
   const search = useProjectSyncJobsStore((state) => state.search);
@@ -110,19 +107,6 @@ export function ProjectSyncJobTable() {
         </span>
       ),
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (job) => (
-        <ProjectSyncJobNavigationButton
-          projectId={job.projectId}
-          jobId={job.id}
-          ariaLabel={t('actions.view')}
-          size="sm"
-        />
-      ),
-    },
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -140,7 +124,6 @@ export function ProjectSyncJobTable() {
       { key: 'enqueuedAt', type: 'text' },
       { key: 'startedAt', type: 'text' },
       { key: 'completedAt', type: 'text' },
-      { key: 'navigation', type: 'icon' },
     ]),
     rowCount: limit,
   };
@@ -168,6 +151,7 @@ export function ProjectSyncJobTable() {
         render: (job) => <ProjectSyncJobActions job={job} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(job) => entityHref('import-export', job.id)}
     />
   );
 }

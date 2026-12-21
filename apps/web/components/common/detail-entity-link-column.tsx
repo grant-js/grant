@@ -1,18 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 
 import type { DataTableColumnConfig } from '@/components/common/data-table';
-import { EntityNavigationButton } from '@/components/common/entity-navigation-button';
 import { Button } from '@/components/ui/button';
+import { useEntityDetailHref } from '@/hooks/common/use-entity-detail-href';
+import { Link } from '@/i18n/navigation';
 import {
   DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
   type DetailTableColumnWidthMode,
 } from '@/lib/detail-table-column-width';
 import type { EntitySegment } from '@/lib/entity-detail-url';
 
-/** Related entities a detail table can link to; each has its own detail page. */
+/** Related entities a detail page can link to; each has its own detail page. */
 export type DetailLinkedEntity = 'user' | 'role' | 'group' | 'permission' | 'resource';
 
 const DETAIL_LINKED_ENTITY_SEGMENT: Record<DetailLinkedEntity, EntitySegment> = {
@@ -23,7 +24,10 @@ const DETAIL_LINKED_ENTITY_SEGMENT: Record<DetailLinkedEntity, EntitySegment> = 
   resource: 'resources',
 };
 
-/** A link to a related entity's detail page, labelled with its type and name. */
+/**
+ * A button to a related entity's detail page, labelled with its type and name, for a value shown
+ * outside a table (a table row opens its page as a whole: see `getRowHref` on `DataTable`).
+ */
 export function DetailEntityLink({
   entity,
   entityId,
@@ -34,44 +38,21 @@ export function DetailEntityLink({
   name: string;
 }) {
   const t = useTranslations('common.openEntity');
+  const entityHref = useEntityDetailHref();
+  const href = entityHref(DETAIL_LINKED_ENTITY_SEGMENT[entity], entityId);
+  if (!href) return null;
   return (
-    <EntityNavigationButton
-      entitySegment={DETAIL_LINKED_ENTITY_SEGMENT[entity]}
-      entityId={entityId}
-      ariaLabel={t(entity, { name })}
-      size="sm"
-    />
+    <Button variant="outline" size="sm" asChild>
+      <Link href={href} aria-label={t(entity, { name })}>
+        <ChevronRight className="h-4 w-4" />
+      </Link>
+    </Button>
   );
 }
 
 /**
- * Trailing go-to column of a relationship table. Its empty header keeps it out of the column
- * picker, so it can be neither hidden nor moved. A row whose `getId` returns nothing gets no link.
- */
-export function detailEntityLinkColumn<T>(
-  entity: DetailLinkedEntity,
-  getId: (item: T) => string | null | undefined,
-  getName: (item: T) => string
-): DataTableColumnConfig<T> {
-  return {
-    key: 'navigation',
-    header: '',
-    width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-    columnWidthMode: 'fixed',
-    truncate: false,
-    className: 'align-middle py-2 px-2',
-    render: (item) => {
-      const entityId = getId(item);
-      return entityId ? (
-        <DetailEntityLink entity={entity} entityId={entityId} name={getName(item)} />
-      ) : null;
-    },
-  };
-}
-
-/**
  * The go-to column for rows whose page is outside the app (a Grant scope's entry in the docs):
- * the same place and width as `detailEntityLinkColumn`, opening in a new tab. A row whose
+ * a trailing button opening it in a new tab, since a row cannot be a link to another site. A row whose
  * `getHref` returns nothing gets no link.
  */
 export function detailExternalLinkColumn<T>(

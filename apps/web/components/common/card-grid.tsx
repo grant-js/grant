@@ -3,8 +3,11 @@
 import { type ReactNode } from 'react';
 
 import { BaseEntity, EmptyState, EmptyStateProps, SkeletonConfig } from '@/components/common';
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+
+import { RowActionsMenuScope } from './row-actions-menu';
+import { CardLinkOverlay, rowLinkProps } from './row-link';
 
 export interface CardGridProps<TEntity extends BaseEntity> {
   entities: TEntity[];
@@ -15,7 +18,52 @@ export interface CardGridProps<TEntity extends BaseEntity> {
   cardClassName?: string;
   renderHeader: (entity: TEntity) => ReactNode;
   renderBody?: (entity: TEntity) => ReactNode;
-  renderFooter?: (entity: TEntity) => ReactNode;
+  /**
+   * Makes the whole card open the page this returns for an entity (see `rowLinkProps`). The
+   * card's real link is an anchor stretched under its content, named by `getLabel`; a click
+   * anywhere else on the card that is not itself interactive follows it. An entity with no href
+   * gets a plain card.
+   */
+  getHref?: (entity: TEntity) => string | null | undefined;
+  /** The link's accessible name, usually the entity's name. Required with `getHref`. */
+  getLabel?: (entity: TEntity) => string;
+}
+
+function LinkableCard({
+  href,
+  label,
+  className,
+  children,
+}: {
+  href?: string | null;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <RowActionsMenuScope>
+      {(menuHandlers) => (
+        <Card
+          {...rowLinkProps(href)}
+          {...menuHandlers}
+          className={cn(
+            // `isolate`: the card's own layers (link overlay under header and body) stay inside
+            // the card, under the page's sticky toolbar and footer.
+            'group relative isolate h-full',
+            // Hover tint like a table row's (`muted` at 50%), mixed onto the card's own colour so
+            // it lightens the card in both themes instead of showing the page through it.
+            'transition-colors hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]',
+            href && 'cursor-pointer',
+            className
+          )}
+          data-row-link={href ? '' : undefined}
+        >
+          {href ? <CardLinkOverlay href={href} label={label} /> : null}
+          {children}
+        </Card>
+      )}
+    </RowActionsMenuScope>
+  );
 }
 
 export function CardGrid<TEntity extends BaseEntity>({
@@ -25,9 +73,10 @@ export function CardGrid<TEntity extends BaseEntity>({
   skeleton,
   renderHeader,
   renderBody,
-  renderFooter,
   gridClassName,
   cardClassName,
+  getHref,
+  getLabel,
 }: CardGridProps<TEntity>) {
   return (
     <>
@@ -55,19 +104,23 @@ export function CardGrid<TEntity extends BaseEntity>({
             </>
           ) : (
             entities.map((entity) => (
-              <Card key={entity.id} className={cn('group relative h-full', cardClassName)}>
-                <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-1">
+              <LinkableCard
+                key={entity.id}
+                href={getHref?.(entity)}
+                label={getLabel?.(entity) ?? ''}
+                className={cardClassName}
+              >
+                {/* Above the card's link overlay, so its own controls take their clicks. */}
+                <CardHeader className="relative z-10 flex flex-row items-start justify-between space-y-0 pb-1">
                   {renderHeader(entity)}
                 </CardHeader>
 
                 {renderBody && (
-                  <CardContent className="pt-0 flex-1">{renderBody(entity)}</CardContent>
+                  <CardContent className="relative z-10 pt-0 flex-1">
+                    {renderBody(entity)}
+                  </CardContent>
                 )}
-
-                {renderFooter && (
-                  <CardFooter className="px-6 mt-auto">{renderFooter(entity)}</CardFooter>
-                )}
-              </Card>
+              </LinkableCard>
             ))
           )}
         </div>

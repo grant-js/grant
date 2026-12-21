@@ -6,28 +6,26 @@ import { Organization } from '@grantjs/schema';
 import { Building2 } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   DataTable,
   type DataTableColumnConfig,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useOrganizationsStore } from '@/stores/organizations.store';
 
 import { OrganizationActions } from './organization-actions';
-import { OrganizationAudit } from './organization-audit';
 import { OrganizationAvatar } from './organization-avatar';
 import { OrganizationCreateDialog } from './organization-create-dialog';
-import { OrganizationNavigationButton } from './organization-navigation-button';
 
 const TABLE_ID = 'organizations.list';
 
 export function OrganizationTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('organizations');
   const tCommon = useTranslations('common');
   const limit = useOrganizationsStore((state) => state.limit);
@@ -35,6 +33,7 @@ export function OrganizationTable() {
   const organizations = useOrganizationsStore((state) => state.organizations);
   const loading = useOrganizationsStore((state) => state.loading);
 
+  const auditColumns = useAuditColumns<Organization>();
   const columns: DataTableColumnConfig<Organization>[] = [
     {
       key: 'avatar',
@@ -80,25 +79,12 @@ export function OrganizationTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (organization: Organization) => <OrganizationAudit organization={organization} />,
-    },
+    ...auditColumns,
     {
       key: 'actions',
       header: t('table.actions'),
       width: '100px',
       render: (organization: Organization) => <OrganizationActions organization={organization} />,
-    },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (organization: Organization) => (
-        <OrganizationNavigationButton organization={organization} size="sm" round={false} />
-      ),
     },
   ];
 
@@ -112,9 +98,8 @@ export function OrganizationTable() {
       { key: 'name', type: 'text' },
       { key: 'slug', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
+      ...AUDIT_SKELETON_COLUMNS,
       { key: 'actions', type: 'actions' },
-      { key: 'navigation', type: 'button' },
     ]),
     rowCount: limit,
   };
@@ -132,6 +117,7 @@ export function OrganizationTable() {
         action: search ? undefined : <OrganizationCreateDialog triggerAlwaysShowLabel />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(organization) => entityHref('organizations', organization.id)}
     />
   );
 }

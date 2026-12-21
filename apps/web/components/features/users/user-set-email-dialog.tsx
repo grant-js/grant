@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { DialogField, EditDialog } from '@/components/common';
 import { useRequiresEmailVerificationForMutation } from '@/hooks/auth';
-import { useScopeFromParams } from '@/hooks/common';
+import { useProjectUserScope } from '@/hooks/common';
 import { useUserMutations } from '@/hooks/users';
 import { useUsersStore } from '@/stores/users.store';
 
@@ -30,9 +30,18 @@ interface PendingLink {
   email: string;
 }
 
-export function UserSetEmailDialog() {
+interface UserSetEmailDialogProps {
+  /**
+   * Called after the address was set, or after it ended in a link (then `linkedUserId` is the
+   * existing user that now holds the membership and the viewed user no longer exists). The users
+   * list needs nothing; the detail page refetches or follows the link.
+   */
+  onDone?: (outcome: { linkedUserId?: string }) => unknown;
+}
+
+export function UserSetEmailDialog({ onDone }: UserSetEmailDialogProps = {}) {
   const tNotifications = useTranslations('users.notifications');
-  const scope = useScopeFromParams();
+  const scope = useProjectUserScope();
   const { setProjectUserEmail, linkProjectUserIdentity } = useUserMutations();
   const userToSetEmail = useUsersStore((state) => state.userToSetEmail);
   const setUserToSetEmail = useUsersStore((state) => state.setUserToSetEmail);
@@ -71,7 +80,7 @@ export function UserSetEmailDialog() {
   ];
 
   const handleUpdate = async (userId: string, values: SetEmailFormValues) => {
-    return await setProjectUserEmail(
+    const result = await setProjectUserEmail(
       {
         userId,
         email: values.email,
@@ -83,6 +92,12 @@ export function UserSetEmailDialog() {
           ? { conflictDescription: tNotifications('setEmailConflictHasSignIn') }
           : undefined
     );
+    try {
+      await onDone?.({});
+    } catch {
+      // The address is set; a failed refresh must not read as a failed set.
+    }
+    return result;
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -96,9 +111,10 @@ export function UserSetEmailDialog() {
     if (!pendingLink) return;
     setIsLinking(true);
     try {
-      await linkProjectUserIdentity({ ...pendingLink, scope });
+      const linked = await linkProjectUserIdentity({ ...pendingLink, scope });
       setPendingLink(null);
       setUserToSetEmail(null);
+      await onDone?.({ linkedUserId: linked?.id });
     } catch {
       // The mutation hook has already told the operator; the confirm stays open.
     } finally {

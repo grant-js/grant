@@ -1,5 +1,4 @@
 export * from './member-actions';
-export * from './member-audit';
 export * from './member-card-skeleton';
 export * from './member-cards';
 export * from './member-invitation-resend-dialog';

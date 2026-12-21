@@ -172,11 +172,28 @@ export function DemoModeDialogProvider({ children }: { children: React.ReactNode
   );
 }
 
-export function DemoModeDialogTrigger() {
+/** `menu-item` is the plain link-style row of the mobile header menu; `button` is the default. */
+export function DemoModeDialogTrigger({
+  variant = 'button',
+}: {
+  variant?: 'button' | 'menu-item';
+} = {}) {
   const t = useTranslations('demo');
   const { setOpen } = useDemoMode();
   const { demoModeEnabled: enabled } = useRuntimeConfig();
   if (!enabled) return null;
+  if (variant === 'menu-item') {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex items-center gap-2 rounded-md px-2 py-2 -mx-2 text-left text-sm text-sky-700 transition-colors hover:bg-accent dark:text-sky-300"
+      >
+        <Info className="h-[1rem] w-[1rem] shrink-0" />
+        {t('dialogButton')}
+      </button>
+    );
+  }
   return (
     <Button
       type="button"

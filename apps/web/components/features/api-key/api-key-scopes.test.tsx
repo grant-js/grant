@@ -310,7 +310,7 @@ describe('ApiKeyScopes of a scope key', () => {
     for (const link of grantLinks) expect(link).toHaveAttribute('target', '_blank');
     expect(
       within(projectCard).getByRole('link', {
-        name: 'common.openEntity.permission user-directory Read',
+        name: 'user-directory Read',
       })
     ).toHaveAttribute(
       'href',

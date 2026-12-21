@@ -6,30 +6,28 @@ import { Resource } from '@grantjs/schema';
 import { Package, PackagePlus } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { getEntityTagCount, getPrimaryTagFromEntity } from '@/lib/entity-list';
 import { cn } from '@/lib/utils';
 import { useResourcesStore } from '@/stores/resources.store';
 
 import { ResourceActions } from './resource-actions';
 import { ResourceActiveStatusLabel } from './resource-active-status-label';
-import { ResourceAudit } from './resource-audit';
 
 const TABLE_ID = 'resources.list';
 
 export function ResourceTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('resources');
   const tCommon = useTranslations('common');
 
@@ -38,6 +36,7 @@ export function ResourceTable() {
   const resources = useResourcesStore((state) => state.resources);
   const loading = useResourcesStore((state) => state.loading);
 
+  const auditColumns = useAuditColumns<Resource>();
   const columns: DataTableColumnConfig<Resource>[] = [
     {
       key: 'avatar',
@@ -112,25 +111,7 @@ export function ResourceTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (resource: Resource) => <ResourceAudit resource={resource} />,
-    },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (resource: Resource) => (
-        <EntityNavigationButton
-          entitySegment="resources"
-          entityId={resource.id}
-          ariaLabel={t('actions.view')}
-          size="sm"
-        />
-      ),
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -146,8 +127,7 @@ export function ResourceTable() {
       { key: 'isActive', type: 'text' },
       { key: 'actions', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };
@@ -175,6 +155,7 @@ export function ResourceTable() {
         render: (resource) => <ResourceActions resource={resource} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(resource) => entityHref('resources', resource.id)}
     />
   );
 }

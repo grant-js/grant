@@ -9,7 +9,7 @@ import { Pencil } from 'lucide-react';
 
 import { FeatureModuleCard } from '@/components/common';
 import { SettingImageUploadDialog } from '@/components/features/settings';
-import { FeatureDetailLayout } from '@/components/layout';
+import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -75,7 +75,14 @@ export function ProjectBrandingViewer() {
   );
 
   if (loading && !project) {
-    return <p className="text-muted-foreground">{tCommon('loading')}</p>;
+    return (
+      <FeatureDetailSkeleton
+        cards={[
+          { showAvatar: true, rows: 1 },
+          { showFooter: true, rows: 2 },
+        ]}
+      />
+    );
   }
 
   if (!project || !parentScope || !projectScope) {

@@ -83,12 +83,12 @@ describe('WebhookSubscriptionActions', () => {
     expect(trigger.hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps the trigger once opened with nothing granted, and says no actions are available', () => {
+  it('keeps the trigger once opened with nothing granted, leaving only Copy ID', () => {
     render(<WebhookSubscriptionActions subscription={subscription} scope={scope} />);
     fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
 
     // Opened: the permissions are resolved (the mock answers at once) and grant nothing.
-    expect(screen.getByTestId('actions-empty')).toBeDefined();
+    expect(screen.getByTestId('actions-copy-id')).toBeDefined();
     expect(screen.queryByTestId('actions-loading')).toBeNull();
     // Radix hides the page from assistive tech while the menu is open; the trigger is still there.
     expect(screen.getAllByRole('button', { hidden: true }).length).toBeGreaterThan(0);

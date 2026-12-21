@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { OrganizationSortableField, SortOrder } from '@grantjs/schema';
 
-import { Skeleton } from '@/components/ui/skeleton';
+import { FeatureDetailSkeleton } from '@/components/layout';
 import { useAccountScope } from '@/hooks/common/use-account-scope';
 import { useOrganizations } from '@/hooks/organizations';
 
@@ -32,9 +32,14 @@ export function OrganizationSettings() {
 
   if (!organization) {
     return loading ? (
-      <div className="space-y-6" data-testid="organization-settings-loading">
-        <Skeleton className="mx-auto h-40 max-w-2xl" />
-      </div>
+      <FeatureDetailSkeleton
+        cards={[
+          { showAvatar: true, rows: 2, showFooter: true },
+          { rows: 2, showFooter: true },
+          { rows: 1, showFooter: true },
+          { rows: 1 },
+        ]}
+      />
     ) : null;
   }
 

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PageTableColumnToggle } from '@/components/common/data-table-column-toggle';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useDataTableColumnsStore } from '@/stores/data-table-columns.store';
 
 import { usePageCardFields } from './use-page-card-fields';
@@ -54,8 +55,10 @@ function CardView() {
 function Page() {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <CardView />
-      <PageTableColumnToggle iconOnly={false} />
+      <TooltipProvider>
+        <CardView />
+        <PageTableColumnToggle iconOnly={false} />
+      </TooltipProvider>
     </NextIntlClientProvider>
   );
 }

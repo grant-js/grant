@@ -11,5 +11,6 @@ export * from './user-metadata-card';
 export * from './user-permissions';
 export * from './user-role-search';
 export * from './user-roles';
+export * from './user-sign-in-card';
 export * from './user-tag-search';
 export * from './user-tags';

@@ -11,28 +11,30 @@ import {
   CardHeader,
   CopyToClipboard,
   EntityCreateNavigateButton,
+  useAuditCardFields,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageCardFields, useScopeFromParams } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { useWebhooksStore } from '@/stores/webhooks.store';
 
 import { WebhookActiveStatusLabel } from './webhook-active-status-label';
-import { WebhookAudit } from './webhook-audit';
 import { WebhookCardSkeleton } from './webhook-card-skeleton';
-import { WebhookNavigationButton } from './webhook-navigation-button';
 import { WebhookSubscriptionActions } from './webhook-subscription-actions';
 
 export function WebhookCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('webhooks');
   const tCreate = useTranslations('webhooks.createDialog');
 
+  const audit = useAuditCardFields<WebhookSubscription>();
   const cardFields = useMemo(
     () => [
       { key: 'url', label: t('subscriptions.columns.url') },
       { key: 'status', label: t('table.status') },
       { key: 'events', label: t('subscriptions.columns.events') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'webhooks.list' });
   const scope = useScopeFromParams();
@@ -83,6 +85,7 @@ export function WebhookCards() {
         <CardBody
           items={arrange([
             {
+              layout: 'stacked',
               key: 'url',
               label: {
                 icon: <Link2 className="h-3 w-3" />,
@@ -90,7 +93,7 @@ export function WebhookCards() {
               },
               value: (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm text-muted-foreground font-mono truncate">
+                  <span className="text-muted-foreground font-mono truncate">
                     {subscription.url}
                   </span>
                   <CopyToClipboard text={subscription.url} size="sm" variant="ghost" />
@@ -117,19 +120,12 @@ export function WebhookCards() {
                 </Badge>
               ),
             },
+            ...audit.items(subscription),
           ])}
         />
       )}
-      renderFooter={(subscription) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <WebhookAudit subscription={subscription} />
-          <WebhookNavigationButton
-            subscriptionId={subscription.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(subscription) => entityHref('webhooks', subscription.id)}
+      getLabel={(subscription) => subscription.description || t('subscriptions.noDescription')}
     />
   );
 }

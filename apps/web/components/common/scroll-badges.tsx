@@ -67,7 +67,11 @@ export function ScrollBadges({
         </div>
       )}
 
-      <div className="overflow-y-auto min-h-0" style={{ maxHeight: `${height}px` }}>
+      <div
+        className="overflow-y-auto min-h-0"
+        data-row-click-ignore
+        style={{ maxHeight: `${height}px` }}
+      >
         <div className="flex flex-wrap gap-2 pr-4">
           {items.map((item, index) => (
             <Badge

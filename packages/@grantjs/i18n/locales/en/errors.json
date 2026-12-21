@@ -191,5 +191,8 @@
     "targetNotMember": "The new owner must be a current member of this organization",
     "targetDeactivated": "The new owner's account is deactivated",
     "targetUnverified": "The new owner must have a verified email address"
+  },
+  "projectUser": {
+    "emailHeldByMember": "A member of this project already uses this email address"
   }
 }

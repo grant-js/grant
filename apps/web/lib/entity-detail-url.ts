@@ -1,5 +1,15 @@
 export type EntitySegment =
-  'roles' | 'groups' | 'permissions' | 'users' | 'resources' | 'apps' | 'webhooks' | 'api-keys';
+  | 'roles'
+  | 'groups'
+  | 'permissions'
+  | 'users'
+  | 'resources'
+  | 'apps'
+  | 'webhooks'
+  | 'api-keys'
+  | 'projects'
+  | 'organizations'
+  | 'import-export';
 
 interface EntityDetailUrlParams {
   organizationId?: string;
@@ -16,7 +26,12 @@ export function getEntityDetailUrl({
   entitySegment,
   entityId,
 }: EntityDetailUrlParams): string {
-  if (projectId) {
+  // An organization's page is its list of projects: it has no page of its own.
+  if (entitySegment === 'organizations') {
+    return `/dashboard/organizations/${entityId}/projects`;
+  }
+
+  if (projectId && entitySegment !== 'projects') {
     if (organizationId) {
       return `/dashboard/organizations/${organizationId}/projects/${projectId}/${entitySegment}/${entityId}`;
     }
@@ -27,6 +42,9 @@ export function getEntityDetailUrl({
 
   if (organizationId) {
     return `/dashboard/organizations/${organizationId}/${entitySegment}/${entityId}`;
+  }
+  if (accountId) {
+    return `/dashboard/accounts/${accountId}/${entitySegment}/${entityId}`;
   }
 
   throw new Error('Invalid scope for entity detail URL');
@@ -88,21 +106,6 @@ interface ProjectSyncJobDetailUrlParams {
   accountId?: string;
   projectId: string;
   jobId: string;
-}
-
-export function getProjectSyncJobDetailUrl({
-  organizationId,
-  accountId,
-  projectId,
-  jobId,
-}: ProjectSyncJobDetailUrlParams): string {
-  if (organizationId) {
-    return `/dashboard/organizations/${organizationId}/projects/${projectId}/import-export/${jobId}`;
-  }
-  if (accountId) {
-    return `/dashboard/accounts/${accountId}/projects/${projectId}/import-export/${jobId}`;
-  }
-  throw new Error('Invalid scope for project sync job detail URL');
 }
 
 export function getProjectImportExportListUrl({

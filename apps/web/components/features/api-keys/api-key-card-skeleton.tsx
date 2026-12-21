@@ -3,5 +3,5 @@
 import { CardSkeleton } from '@/components/common';
 
 export function ApiKeyCardSkeleton() {
-  return <CardSkeleton showMultipleSections={true} showAuditFields={true} />;
+  return <CardSkeleton />;
 }

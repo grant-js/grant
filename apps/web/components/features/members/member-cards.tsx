@@ -3,28 +3,31 @@
 import { type ComponentProps, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { OrganizationInvitationStatus } from '@grantjs/schema';
-import { Shield, UserCheck, UserCircle } from 'lucide-react';
+import { Clock, Shield, User, UserCheck, UserCircle } from 'lucide-react';
 
-import { CardBody, CardGrid, CardHeader } from '@/components/common';
+import { AuditDate, CardBody, CardGrid, CardHeader, useAuditCardFields } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { usePageCardFields } from '@/hooks/common';
 import { MemberWithInvitation } from '@/hooks/members';
 import { useMembersStore } from '@/stores/members.store';
 
 import { MemberActions } from './member-actions';
-import { MemberAudit } from './member-audit';
 import { MemberCardSkeleton } from './member-card-skeleton';
 
 export function MemberCards() {
   const t = useTranslations('members');
   const tRoot = useTranslations();
 
+  const audit = useAuditCardFields<MemberWithInvitation>();
   const cardFields = useMemo(
     () => [
       { key: 'role', label: t('table.role') },
       { key: 'status', label: t('table.status') },
+      { key: 'invitedBy', label: t('audit.invitedBy') },
+      { key: 'expiresAt', label: t('audit.expires') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'members.list' });
   const limit = useMembersStore((state) => state.limit);
@@ -74,7 +77,7 @@ export function MemberCards() {
 
     const { color, label } = config[status];
 
-    return <span className={`text-sm ${color} flex items-center gap-1`}>{label}</span>;
+    return <span className={`${color} flex items-center gap-1`}>{label}</span>;
   };
 
   return (
@@ -123,15 +126,38 @@ export function MemberCards() {
           },
           value:
             member.type === 'member' ? (
-              <span className="text-sm text-green-600">{t('status.active')}</span>
+              <span className="text-green-600">{t('status.active')}</span>
             ) : (
               getStatusBadge(getEffectiveStatus(member) || undefined)
             ),
         });
 
+        // What only a pending invitation has.
+        if (member.type === 'invitation') {
+          items.push({
+            key: 'invitedBy',
+            label: {
+              icon: <User className="h-3 w-3" />,
+              text: t('audit.invitedBy'),
+            },
+            value: <span className="text-muted-foreground">{member.inviter?.name || '-'}</span>,
+          });
+          if (member.status === OrganizationInvitationStatus.Pending && member.expiresAt) {
+            items.push({
+              key: 'expiresAt',
+              label: {
+                icon: <Clock className="h-3 w-3" />,
+                text: t('audit.expires'),
+              },
+              value: <AuditDate value={member.expiresAt} />,
+            });
+          }
+        }
+
+        items.push(...audit.items(member));
+
         return <CardBody items={arrange(items)} />;
       }}
-      renderFooter={(member: MemberWithInvitation) => <MemberAudit member={member} />}
     />
   );
 }

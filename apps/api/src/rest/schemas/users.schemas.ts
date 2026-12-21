@@ -129,6 +129,11 @@ export const createUserRequestSchema = z.object({
       'Optional unverified Email method. Project-scope create only. Requires ProjectUser:SetEmail in addition to User:Create.',
     example: 'member@example.com',
   }),
+  password: z.string().min(1, 'errors.validation.passwordRequired').optional().openapi({
+    description:
+      'Optional project password, set as written in the same transaction as the create. Project-scope create only. Must meet the password policy. Never returned, logged or echoed in an error. Requires ProjectUser:SetPassword in addition to User:Create.',
+    format: 'password',
+  }),
 });
 
 export const createUserResponseSchema = createSuccessResponseSchema(

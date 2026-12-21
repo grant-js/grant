@@ -23,8 +23,10 @@ const users = [
 ];
 
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace?: string) => (key: string) =>
-    namespace ? `${namespace}.${key}` : key,
+  useTranslations: (namespace?: string) =>
+    Object.assign((key: string) => (namespace ? `${namespace}.${key}` : key), {
+      has: () => false,
+    }),
 }));
 
 // `@/components/common` reaches `@/i18n/navigation`, which the test runner cannot resolve.
@@ -41,8 +43,6 @@ vi.mock('@/stores/users.store', () => ({
 
 // The parts of a row that are not about the email.
 vi.mock('./user-actions', () => ({ UserActions: () => null }));
-vi.mock('./user-audit', () => ({ UserAudit: () => null }));
-vi.mock('./user-navigation-button', () => ({ UserNavigationButton: () => null }));
 
 // Grids and tables are covered by their own tests: render what each row hands them.
 vi.mock('@/components/common', async () => {
@@ -97,6 +97,7 @@ vi.mock('@/hooks/common', () => ({
     called: false,
   }),
   usePageCardFields: () => ({ arrange: <T,>(items: T[]) => items }),
+  useEntityDetailHref: () => () => null,
   usePageTableColumnVisibility: (columns: unknown[]) => ({
     visibleColumns: columns,
     filterSkeletonColumns: (c: unknown[]) => c,

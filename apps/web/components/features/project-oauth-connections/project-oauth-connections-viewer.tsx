@@ -8,7 +8,7 @@ import { ProjectOAuthConnectionProvider, Scope } from '@grantjs/schema';
 import { ExternalLink } from 'lucide-react';
 
 import { CopyToClipboard, FeatureModuleCard } from '@/components/common';
-import { FeatureDetailLayout } from '@/components/layout';
+import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { useEmailVerified } from '@/hooks/auth';
 import { useProjectGrantContext } from '@/hooks/common';
 import {
@@ -31,7 +31,6 @@ interface ProjectOAuthConnectionsViewerProps {
 
 export function ProjectOAuthConnectionsViewer({ scope }: ProjectOAuthConnectionsViewerProps) {
   const t = useTranslations('projects.oauthConnections');
-  const tCommon = useTranslations('common');
   const isEmailVerified = useEmailVerified();
   const projectGrantContext = useProjectGrantContext();
   const { connections, loading, error } = useProjectOAuthConnections(scope);
@@ -57,7 +56,7 @@ export function ProjectOAuthConnectionsViewer({ scope }: ProjectOAuthConnections
   }, [connections]);
 
   if (loading && connections.length === 0) {
-    return <p className="text-muted-foreground">{tCommon('loading')}</p>;
+    return <FeatureDetailSkeleton cards={[{ rows: 1 }, { variant: 'table', rows: 4 }]} />;
   }
 
   if (error) {

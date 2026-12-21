@@ -13,4 +13,11 @@ input CreateUserInput {
   A provider can only be linked to one user account (no sharing), and a user can only have one method per provider (no duplicates).
   """
   email: String
+  """
+  Optional. Project-scope create only. Sets the new member's project password, as written, in the
+  same transaction as the create: if the password cannot be stored, the user is not created.
+  Must meet the password policy. Never returned, logged or echoed in an error. Requires
+  `ProjectUser:SetPassword` in addition to `User:Create`.
+  """
+  password: String
 }

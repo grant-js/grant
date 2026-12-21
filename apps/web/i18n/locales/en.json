@@ -61,7 +61,8 @@
       "toggleMenu": "Toggle navigation menu",
       "docs": "Docs",
       "apiDocs": "API Reference",
-      "graphqlPlayground": "GQL Sandbox"
+      "graphqlPlayground": "GQL Sandbox",
+      "notifications": "Notifications"
     },
     "theme": {
       "label": "Theme"
@@ -188,7 +189,11 @@
       "notAvailable": "Not available",
       "none": "None",
       "viewAll": "View all ({count})"
-    }
+    },
+    "copyId": "Copy ID",
+    "idCopied": "ID copied",
+    "copyClientId": "Copy client ID",
+    "none": "None"
   },
   "demo": {
     "bannerTitle": "Demo environment",
@@ -912,7 +917,6 @@
       "setEmail": "Set email",
       "setPassword": "Set password",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -928,6 +932,7 @@
     "groupCount": "{count, plural, =0 {No groups} one {# group} other {# groups}}",
     "permissionCount": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}",
     "apiKeyCount": "{count, plural, =0 {No API keys} one {# API key} other {# API keys}}",
+    "authMethodCount": "{count, plural, =0 {No methods} one {# method} other {# methods}}",
     "hideSynthetic": "Hide CDM synthetic users",
     "search": {
       "placeholder": "Search users..."
@@ -952,7 +957,12 @@
       "rolesLoading": "Loading roles...",
       "noRolesAvailable": "No roles available",
       "tagsLoading": "Loading tags...",
-      "noTagsAvailable": "No tags available"
+      "noTagsAvailable": "No tags available",
+      "password": "Password (optional)",
+      "confirmPassword": "Confirm password",
+      "passwordHint": "Set an initial password so they can sign in to this project right away. Share it with them through a secure channel. Leave empty to create them without one.",
+      "passwordRefused": "The password was refused. Choose one that meets the password rules.",
+      "emailHeldByMember": "A member of this project already uses this email address."
     },
     "roles": {
       "admin": "Administrator",
@@ -1002,7 +1012,7 @@
       "description": "The address {email} belongs to an existing user of your organization who is not in this project.",
       "consequences": "That user takes this project user's place: its roles, groups, permissions, API keys and project password move to them, and this project user is removed. Only this project changes, and they get an email saying so.",
       "createDescription": "The address {email} already belongs to another user.",
-      "createConsequences": "If you confirm, the user is created without the email address and then linked to that existing user. They become the project member with the roles, groups, permissions and tags chosen in this form, and they get an email saying so. The link only works when they are a member of your organization and not yet in this project; otherwise it is refused and the new user stays in the project without an email address.",
+      "createConsequences": "If you confirm, the user is created without the email address and then linked to that existing user. They become the project member with the roles, groups, permissions and tags chosen in this form, and they get an email saying so. The link only works when they are a member of your organization; otherwise it is refused and the new user stays in the project without an email address.",
       "confirm": "Link user",
       "cancel": "Cancel",
       "linking": "Linking..."
@@ -1026,11 +1036,13 @@
       "setEmailSuccess": "Email set",
       "setEmailError": "Failed to set email",
       "setEmailConflict": "Another user already has this email address.",
+      "emailHeldByMember": "A member of this project already uses this email address. Use a different address.",
       "setEmailConflictHasSignIn": "Another user already has this email address. This user already has its own sign-in, so it can't be linked to that user.",
       "linkIdentitySuccess": "Project user linked to the existing user",
       "createEmailConflictNoLink": "Another user already has this email address. You are not allowed to link a user to it. Ask an administrator, or create the user without an email address.",
       "createEmailConflictAccountProject": "Another user already has this email address. Use a different address, or create the user without one.",
       "createdWithoutEmail": "The user was created without an email address, but linking it to the existing user failed. Use Set email on the user to try again.",
+      "createPasswordNotApplied": "The password you typed is not applied when linking. Set it from the user's page afterwards (Set password).",
       "createdWithoutEmailCannotLink": "The user was created without an email address. The user who has this address cannot be linked to this project: they are already a member of it, or they are not part of the organization. You can delete the created user if you do not need it.",
       "linkIdentityError": "Failed to link the project user",
       "setPasswordSuccess": "Password set",
@@ -1090,7 +1102,7 @@
     },
     "info": {
       "generalTitle": "General",
-      "generalDescription": "Name, avatar, authentication methods, and audit information for this user.",
+      "generalDescription": "Name, avatar, and audit information for this user.",
       "title": "User Information",
       "userId": "User ID",
       "tableField": "Field",
@@ -1100,6 +1112,11 @@
       "authMethods": "Authentication methods",
       "metadata": "Metadata",
       "metadataDescription": "Optional JSON metadata used in permission conditions."
+    },
+    "signIn": {
+      "title": "Sign-in",
+      "description": "How this user signs in to this project. Set an email address or a password for them.",
+      "empty": "This user has no sign-in method in this project yet."
     },
     "roles": {
       "title": "Roles",
@@ -1194,7 +1211,9 @@
         "status": "Status",
         "expiresAt": "Expires At",
         "lastUsedAt": "Last Used",
-        "audit": "Audit"
+        "audit": "Audit",
+        "roleName": "Role",
+        "permissions": "Permissions"
       },
       "status": {
         "active": "Active",
@@ -1228,8 +1247,7 @@
       "actions": {
         "rotate": "Rotate",
         "revoke": "Revoke",
-        "delete": "Delete",
-        "view": "View"
+        "delete": "Delete"
       },
       "revokeDialog": {
         "title": "Revoke API Key",
@@ -1760,7 +1778,6 @@
     },
     "test": {
       "title": "Test App",
-      "loading": "Loading app...",
       "error": "Error loading app",
       "summary": {
         "title": "App",
@@ -1807,7 +1824,6 @@
       "create": "Create Role",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2017,6 +2033,7 @@
       "google": "Google",
       "password": "Password"
     },
+    "providerCount": "{count, plural, =0 {No providers} one {# provider} other {# providers}}",
     "createDialog": {
       "title": "Create app",
       "description": "Register an OAuth app for this project. You will receive a client ID and optionally a client secret.",
@@ -2062,8 +2079,7 @@
     "actions": {
       "edit": "Edit",
       "delete": "Delete",
-      "test": "Test app",
-      "view": "View app details"
+      "test": "Test app"
     },
     "notifications": {
       "createSuccess": "Project app created",
@@ -2135,7 +2151,6 @@
       "create": "Create Resource",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View resource details",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2290,7 +2305,6 @@
       "create": "Create Group",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "update": "Update",
       "cancel": "Cancel",
       "creating": "Creating...",
@@ -2607,7 +2621,6 @@
       "create": "Create Permission",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -2984,7 +2997,6 @@
       "create": "Create Organization",
       "edit": "Edit",
       "settings": "Settings",
-      "view": "View Organization",
       "cancel": "Cancel",
       "updating": "Updating...",
       "label": "Show/Hide Actions"
@@ -3190,7 +3202,6 @@
       "create": "Create Project",
       "edit": "Edit",
       "delete": "Delete",
-      "view": "View Project",
       "cancel": "Cancel",
       "updating": "Updating..."
     },
@@ -3986,7 +3997,6 @@
           "title": "MFA devices",
           "description": "Manage your registered authenticator devices.",
           "addDevice": "Set up authenticator",
-          "loading": "Loading devices...",
           "empty": "No MFA devices registered.",
           "verified": "Verified",
           "pendingVerification": "pending verification",
@@ -4039,7 +4049,6 @@
           "copyAll": "Copy all codes",
           "copied": "Recovery codes copied",
           "empty": "No active recovery codes yet. Generate and store them securely.",
-          "statusLoading": "Loading recovery status…",
           "oneTimeTitle": "Save these codes now",
           "oneTimeDescription": "This is the only time we show the full list. Copy and store them somewhere safe before leaving this page.",
           "metadataActive": "You have {count} active recovery codes. Last generated: {date}.",
@@ -4217,7 +4226,6 @@
         "description": "You are not a project user on any projects yet."
       },
       "detail": {
-        "loading": "Loading membership…",
         "notFound": "This project membership was not found.",
         "overview": {
           "title": "Project",
@@ -4367,9 +4375,7 @@
       "status": "Status",
       "audit": "Audit"
     },
-    "actions": {
-      "view": "View subscription"
-    },
+    "actions": {},
     "status": {
       "active": "Active",
       "inactive": "Inactive"
@@ -4601,7 +4607,8 @@
     "ariaLabel": "Notifications",
     "title": "Notifications",
     "empty": "No notifications yet.",
-    "viewAll": "View all notifications"
+    "viewAll": "View all notifications",
+    "unreadCount": "{count} unread"
   },
   "notificationPreferences": {
     "title": "Notification Preferences",
@@ -4681,7 +4688,6 @@
     "title": "Import/Export",
     "detail": {
       "title": "Sync job",
-      "loading": "Loading job details…",
       "error": "Could not load this sync job.",
       "polling": "Updating…",
       "tableField": "Field",
@@ -4827,7 +4833,6 @@
       "description": "Try clearing filters or searching for a different job name."
     },
     "actions": {
-      "view": "View job details",
       "downloadPayload": "Download payload",
       "downloadExport": "Download export",
       "cancel": "Cancel job"
@@ -4968,7 +4973,6 @@
         "projectUserApiKeysSkippedNoSecret": "User API keys skipped (no secret)"
       },
       "payload": {
-        "loading": "Loading payload…",
         "notAvailable": "Payload could not be loaded.",
         "reload": "Reload",
         "download": "Download payload",
@@ -4979,7 +4983,6 @@
         "exportTakenAt": "Generated {time} when the export completed.",
         "summary": "This snapshot was captured automatically before the sync ran, inside the same transaction as the import. Replay it as a CDM payload to roll the project back to the state it had before this job.",
         "takenAt": "Captured {time}, just before this sync ran.",
-        "loading": "Loading snapshot…",
         "notAvailable": "No rollback snapshot is available for this job.",
         "reload": "Reload",
         "download": "Download"

@@ -59,11 +59,19 @@ describe('UserGeneralCard', () => {
       fieldColumnHeader: 'tableField',
       valueColumnHeader: 'tableValue',
     });
-    // user id, one sign-in method, created, updated
-    expect(infoTable.props[0].rows).toHaveLength(4);
+    // user id, created, updated: the sign-in methods live in the Sign-in card
+    expect(infoTable.props[0].rows).toHaveLength(3);
     expect(container.querySelector('[data-table-id="user.info"]')).toBeInTheDocument();
     // The shared table: Field is resizable; Value is the last column, so it has no handle.
     expect(screen.getAllByRole('separator')).toHaveLength(1);
     expect(container.querySelectorAll('table')).toHaveLength(1);
+  });
+
+  it('no longer lists the sign-in methods', () => {
+    render(<UserGeneralCard user={user} />);
+
+    const rows = infoTable.props.at(-1)!.rows as Array<{ id: string }>;
+    expect(rows.map((row) => row.id)).toEqual(['userId', 'created', 'updated']);
+    expect(screen.queryByText('person@example.test')).toBeNull();
   });
 });

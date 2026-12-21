@@ -6,25 +6,29 @@ import type { WebhookSubscription } from '@grantjs/schema';
 import { Plus, Webhook } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageTableColumnVisibility, useScopeFromParams } from '@/hooks/common';
-import { DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
+import {
+  useEntityDetailHref,
+  usePageTableColumnVisibility,
+  useScopeFromParams,
+} from '@/hooks/common';
 import { useWebhooksStore } from '@/stores/webhooks.store';
 
 import { WebhookActiveStatusLabel } from './webhook-active-status-label';
-import { WebhookAudit } from './webhook-audit';
-import { WebhookNavigationButton } from './webhook-navigation-button';
 import { WebhookSubscriptionActions } from './webhook-subscription-actions';
 
 const TABLE_ID = 'webhooks.list';
 
 export function WebhookTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('webhooks');
   const tCreate = useTranslations('webhooks.createDialog');
   const scope = useScopeFromParams();
@@ -32,6 +36,7 @@ export function WebhookTable() {
   const loading = useWebhooksStore((state) => state.loading);
   const limit = useWebhooksStore((state) => state.limit);
 
+  const auditColumns = useAuditColumns<WebhookSubscription>();
   const columns: DataTableColumnConfig<WebhookSubscription>[] = useMemo(
     () => [
       {
@@ -73,26 +78,9 @@ export function WebhookTable() {
           </Badge>
         ),
       },
-      {
-        key: 'audit',
-        header: t('table.audit'),
-        width: '200px',
-        render: (subscription) => <WebhookAudit subscription={subscription} />,
-      },
-      {
-        key: 'navigation',
-        header: '',
-        width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-        render: (subscription) => (
-          <WebhookNavigationButton
-            subscriptionId={subscription.id}
-            ariaLabel={t('actions.view')}
-            size="sm"
-          />
-        ),
-      },
+      ...auditColumns,
     ],
-    [t]
+    [t, auditColumns]
   );
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -106,8 +94,7 @@ export function WebhookTable() {
         { key: 'url', type: 'text' },
         { key: 'status', type: 'text' },
         { key: 'events', type: 'text' },
-        { key: 'audit', type: 'audit' },
-        { key: 'navigation', type: 'icon' },
+        ...AUDIT_SKELETON_COLUMNS,
       ]),
       rowCount: limit,
     }),
@@ -143,6 +130,7 @@ export function WebhookTable() {
         ),
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(subscription) => entityHref('webhooks', subscription.id)}
     />
   );
 }
