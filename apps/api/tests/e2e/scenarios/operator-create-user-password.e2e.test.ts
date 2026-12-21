@@ -133,7 +133,7 @@ describe('Operator create user with a password', () => {
     `;
     expect(
       Number(rows[0]!.n),
-      'an earlier scenario (operator-set-password) left a grant on the shared Dev group: run this file on a fresh stack'
+      'an earlier scenario left a grant on the shared Dev group (operator-set-password undoes its own in afterAll)'
     ).toBe(0);
   });
 
