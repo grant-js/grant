@@ -20,7 +20,6 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
-  ScrollBadges,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
@@ -35,6 +34,7 @@ import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
 import { UserAudit } from './user-audit';
+import { UserAuthMethodsChip } from './user-auth-methods-chip';
 import { UserCardSkeleton } from './user-card-skeleton';
 
 export function UserCards() {
@@ -48,8 +48,6 @@ export function UserCards() {
   const loading = useUsersStore((state) => state.loading);
   const hideSynthetic = useUsersStore((state) => state.hideSyntheticEntities);
 
-  const tProjectApps = useTranslations('projectApps');
-
   const cardFields = useMemo(
     () => [
       { key: 'roles', label: t('form.roles') },
@@ -62,13 +60,6 @@ export function UserCards() {
     [t]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'users.list' });
-  const transformAuthMethodsToBadges = (user: User) =>
-    (user.authenticationMethods ?? []).map((m) => ({
-      id: `${m.provider}:${m.providerId}`,
-      label: tProjectApps(`providers.${m.provider}` as 'providers.email' | 'providers.github'),
-      title: m.providerId,
-    }));
-
   const visibleUsers = hideSynthetic
     ? users.filter((user) => !isSyntheticCdmEntity(user.metadata as Record<string, unknown>))
     : users;
@@ -183,7 +174,7 @@ export function UserCards() {
                 icon: <LogIn className="h-3 w-3" />,
                 text: t('form.authMethods'),
               },
-              value: <ScrollBadges items={transformAuthMethodsToBadges(user)} height={60} />,
+              value: <UserAuthMethodsChip user={user} />,
             },
             {
               key: 'tags',

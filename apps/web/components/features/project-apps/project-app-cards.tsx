@@ -13,7 +13,6 @@ import {
   CopyToClipboard,
   EntityCreateNavigateButton,
   LoadedCountChip,
-  ScrollBadges,
 } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
@@ -22,6 +21,7 @@ import { useProjectAppsStore } from '@/stores/project-apps.store';
 import { ProjectAppActions } from './project-app-actions';
 import { ProjectAppAudit } from './project-app-audit';
 import { ProjectAppCardSkeleton } from './project-app-card-skeleton';
+import { ProjectAppProvidersChip } from './project-app-providers-chip';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
 
 export function ProjectAppCards() {
@@ -91,6 +91,7 @@ export function ProjectAppCards() {
         <CardBody
           items={arrange([
             {
+              layout: 'stacked',
               key: 'clientId',
               label: {
                 icon: <Fingerprint className="h-3 w-3" />,
@@ -119,17 +120,7 @@ export function ProjectAppCards() {
                 icon: <LogIn className="h-3 w-3" />,
                 text: t('table.enabledProviders'),
               },
-              value: (
-                <ScrollBadges
-                  items={
-                    app.enabledProviders?.map((provider) => ({
-                      id: provider,
-                      label: t(`providers.${provider}` as 'providers.email' | 'providers.github'),
-                    })) ?? []
-                  }
-                  height={60}
-                />
-              ),
+              value: <ProjectAppProvidersChip app={app} />,
             },
             {
               key: 'tags',

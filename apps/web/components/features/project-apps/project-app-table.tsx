@@ -10,7 +10,6 @@ import {
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   LoadedCountChip,
-  ScrollBadges,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { useEntityDetailHref, useScopeFromParams } from '@/hooks/common';
@@ -19,6 +18,7 @@ import { useProjectAppsStore } from '@/stores/project-apps.store';
 
 import { ProjectAppActions } from './project-app-actions';
 import { ProjectAppAvatar } from './project-app-avatar';
+import { ProjectAppProvidersChip } from './project-app-providers-chip';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
 
 const TABLE_ID = 'projectApps.list';
@@ -61,17 +61,7 @@ export function ProjectAppTable() {
       key: 'enabledProviders',
       header: t('table.enabledProviders'),
       width: '180px',
-      render: (app: ProjectApp) => (
-        <ScrollBadges
-          items={
-            app.enabledProviders?.map((provider) => ({
-              id: provider,
-              label: t(`providers.${provider}` as 'providers.email' | 'providers.github'),
-            })) ?? []
-          }
-          height={60}
-        />
-      ),
+      render: (app: ProjectApp) => <ProjectAppProvidersChip app={app} />,
     },
     {
       key: 'tags',

@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiKey } from '@grantjs/schema';
-import { Calendar, KeyRound, Shield } from 'lucide-react';
+import { Activity, Calendar, KeyRound, Shield } from 'lucide-react';
 
 import { CardBody, CardGrid, CardHeader, CopyToClipboard } from '@/components/common';
 import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
@@ -15,6 +15,7 @@ import { ApiKeyAudit } from './api-key-audit';
 import { ApiKeyCardSkeleton } from './api-key-card-skeleton';
 import { ApiKeyCreateAction } from './api-key-create-action';
 import { ApiKeyGrant } from './api-key-grant';
+import { ApiKeyStatusLabel } from './api-key-status-label';
 
 export function ApiKeyCards() {
   const t = useTranslations('user.apiKeys');
@@ -41,12 +42,6 @@ export function ApiKeyCards() {
     } catch {
       return t('never');
     }
-  };
-
-  const statusLabel = (apiKey: ApiKey): string => {
-    if (apiKey.isRevoked) return t('status.revoked');
-    if (apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()) return t('status.expired');
-    return t('status.active');
   };
 
   const showRole = isProjectApiKeyScope(scope);
@@ -98,6 +93,7 @@ export function ApiKeyCards() {
         <CardBody
           items={arrange([
             {
+              layout: 'stacked',
               key: 'clientId',
               label: {
                 icon: <KeyRound className="h-3 w-3" />,
@@ -129,22 +125,10 @@ export function ApiKeyCards() {
             {
               key: 'status',
               label: {
-                icon: <Calendar className="h-3 w-3" />,
+                icon: <Activity className="h-3 w-3" />,
                 text: t('table.status'),
               },
-              value: (
-                <span
-                  className={`text-sm ${
-                    apiKey.isRevoked
-                      ? 'text-destructive'
-                      : apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()
-                        ? 'text-orange-500'
-                        : 'text-green-600'
-                  }`}
-                >
-                  {statusLabel(apiKey)}
-                </span>
-              ),
+              value: <ApiKeyStatusLabel apiKey={apiKey} />,
             },
             {
               key: 'expiresAt',

@@ -83,6 +83,7 @@ export function WebhookCards() {
         <CardBody
           items={arrange([
             {
+              layout: 'stacked',
               key: 'url',
               label: {
                 icon: <Link2 className="h-3 w-3" />,

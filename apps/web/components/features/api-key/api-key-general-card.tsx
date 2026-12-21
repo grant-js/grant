@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 
 import { CopyToClipboard, EntityDetailInfoTable, FeatureModuleCard } from '@/components/common';
 import { ApiKeyGrant } from '@/components/features/api-keys/api-key-grant';
+import { getApiKeyStatus } from '@/components/features/api-keys/api-key-status-label';
 import { formatLocalizedDateTime } from '@/lib/utils';
 
 function infoIcon(Icon: LucideIcon): ReactNode {
@@ -22,12 +23,7 @@ export function ApiKeyGeneralCard({ apiKey }: ApiKeyGeneralCardProps) {
   const t = useTranslations('user.apiKeys');
   const tDetail = useTranslations('user.apiKeys.detail');
 
-  const isExpired = Boolean(apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date());
-  const status = apiKey.isRevoked
-    ? t('status.revoked')
-    : isExpired
-      ? t('status.expired')
-      : t('status.active');
+  const status = t(`status.${getApiKeyStatus(apiKey)}`);
   const never = t('never');
 
   const rows = [

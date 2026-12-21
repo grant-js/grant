@@ -23,8 +23,10 @@ const users = [
 ];
 
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace?: string) => (key: string) =>
-    namespace ? `${namespace}.${key}` : key,
+  useTranslations: (namespace?: string) =>
+    Object.assign((key: string) => (namespace ? `${namespace}.${key}` : key), {
+      has: () => false,
+    }),
 }));
 
 // `@/components/common` reaches `@/i18n/navigation`, which the test runner cannot resolve.

@@ -11,7 +11,6 @@ import {
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
-  ScrollBadges,
   type TableSkeletonColumnConfig,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +27,7 @@ import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
 import { UserAudit } from './user-audit';
+import { UserAuthMethodsChip } from './user-auth-methods-chip';
 
 const TABLE_ID = 'users.list';
 
@@ -35,20 +35,12 @@ export function UserTable() {
   const entityHref = useEntityDetailHref();
   const t = useTranslations('users');
   const tCommon = useTranslations('common');
-  const tProjectApps = useTranslations('projectApps');
 
   const limit = useUsersStore((state) => state.limit);
   const search = useUsersStore((state) => state.search);
   const users = useUsersStore((state) => state.users);
   const loading = useUsersStore((state) => state.loading);
   const hideSynthetic = useUsersStore((state) => state.hideSyntheticEntities);
-
-  const transformAuthMethodsToBadges = (user: User) =>
-    (user.authenticationMethods ?? []).map((m) => ({
-      id: `${m.provider}:${m.providerId}`,
-      label: tProjectApps(`providers.${m.provider}` as 'providers.email' | 'providers.github'),
-      title: m.providerId,
-    }));
 
   const visibleUsers = hideSynthetic
     ? users.filter((user) => !isSyntheticCdmEntity(user.metadata as Record<string, unknown>))
@@ -155,9 +147,7 @@ export function UserTable() {
       key: 'authMethods',
       header: t('table.authMethods'),
       width: '140px',
-      render: (user: User) => (
-        <ScrollBadges items={transformAuthMethodsToBadges(user)} height={60} />
-      ),
+      render: (user: User) => <UserAuthMethodsChip user={user} />,
     },
     {
       key: 'tags',

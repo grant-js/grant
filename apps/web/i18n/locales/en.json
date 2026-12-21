@@ -928,6 +928,7 @@
     "groupCount": "{count, plural, =0 {No groups} one {# group} other {# groups}}",
     "permissionCount": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}",
     "apiKeyCount": "{count, plural, =0 {No API keys} one {# API key} other {# API keys}}",
+    "authMethodCount": "{count, plural, =0 {No methods} one {# method} other {# methods}}",
     "hideSynthetic": "Hide CDM synthetic users",
     "search": {
       "placeholder": "Search users..."
@@ -2027,6 +2028,7 @@
       "google": "Google",
       "password": "Password"
     },
+    "providerCount": "{count, plural, =0 {No providers} one {# provider} other {# providers}}",
     "createDialog": {
       "title": "Create app",
       "description": "Register an OAuth app for this project. You will receive a client ID and optionally a client secret.",

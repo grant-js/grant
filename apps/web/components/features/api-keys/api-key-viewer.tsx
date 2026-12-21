@@ -39,6 +39,7 @@ import { ApiKeyCards } from './api-key-cards';
 import { ApiKeyCreateAction } from './api-key-create-action';
 import { ApiKeyGrant } from './api-key-grant';
 import { ApiKeySecretDialog } from './api-key-secret-dialog';
+import { ApiKeyStatusLabel } from './api-key-status-label';
 
 const TABLE_ID = 'apiKeys.list';
 
@@ -206,23 +207,7 @@ export function ApiKeyViewer({
         key: 'status',
         header: t('table.status'),
         width: '120px',
-        render: (apiKey: ApiKey) => (
-          <span
-            className={`text-sm ${
-              apiKey.isRevoked
-                ? 'text-destructive'
-                : apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()
-                  ? 'text-orange-500'
-                  : 'text-green-600'
-            }`}
-          >
-            {apiKey.isRevoked
-              ? t('status.revoked')
-              : apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()
-                ? t('status.expired')
-                : t('status.active')}
-          </span>
-        ),
+        render: (apiKey: ApiKey) => <ApiKeyStatusLabel apiKey={apiKey} />,
       },
       {
         key: 'expiresAt',

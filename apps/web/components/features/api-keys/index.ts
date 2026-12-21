@@ -12,6 +12,7 @@ export * from './api-key-revoke-dialog';
 export * from './api-key-search';
 export * from './api-key-secret-dialog';
 export * from './api-key-sorter';
+export * from './api-key-status-label';
 export * from './api-key-toolbar';
 export * from './api-key-types';
 export * from './api-key-view-switcher';

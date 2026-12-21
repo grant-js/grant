@@ -50,6 +50,8 @@ function withAnchor(
 interface PreviewItem {
   id: string;
   name: string;
+  /** Shown after the name, e.g. the address behind an authentication method. */
+  secondary?: string;
   /** Users only: their email shows next to the name. */
   authenticationMethods?: ReadonlyArray<{ provider: string; providerId: string }> | null;
   /** Permissions only: what their label shows (see `PermissionLabel`). */
@@ -174,8 +176,14 @@ function CountChipPopover({
                     {label}
                   </Link>
                 ) : (
-                  <Badge variant="outline" className="max-w-full truncate">
+                  <Badge variant="outline" className="max-w-full truncate" title={item.secondary}>
                     {translateNameKey(tRoot, item.name)}
+                    {item.secondary && (
+                      <span className="ml-1 font-normal text-muted-foreground">
+                        {'\u00b7 '}
+                        {item.secondary}
+                      </span>
+                    )}
                   </Badge>
                 )}
               </li>
