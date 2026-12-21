@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ProjectSyncJobOperation } from '@grantjs/schema';
 
-import { FeatureDetailLayout } from '@/components/layout';
+import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { useScopeFromParams } from '@/hooks/common';
 import { useProjectSyncJob, useProjectSyncJobPayload } from '@/hooks/projects';
 import { useProjectSyncJobsStore } from '@/stores/project-sync-jobs.store';
@@ -52,7 +52,12 @@ export function ProjectSyncJobDetailViewer() {
   }, [job, setCurrentSyncJob]);
 
   if (loading && !job) {
-    return <div>{t('loading')}</div>;
+    return (
+      <FeatureDetailSkeleton
+        className="max-w-4xl"
+        cards={[{ rows: 4 }, { variant: 'table', rows: 3 }, { variant: 'json' }]}
+      />
+    );
   }
 
   if (error || !job) {

@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { SettingProjectMembershipDetail } from '@/components/features/settings';
-import { DashboardLayout } from '@/components/layout';
+import { DashboardLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { SettingsSidebar } from '@/components/navigation';
 import { usePageTitle } from '@/hooks/common';
 import { useMyMutations, useMyProjectMembership } from '@/hooks/me';
@@ -22,7 +22,12 @@ export default function ProjectMembershipDetailSettingsPage() {
   if (loading && !membership) {
     return (
       <DashboardLayout title={t('title')} variant="simple" sidebar={<SettingsSidebar />}>
-        <p className="text-sm text-muted-foreground">{t('detail.loading')}</p>
+        <FeatureDetailSkeleton
+          cards={[
+            { showAvatar: true, rows: 1, showFooter: true },
+            { rows: 2, showFooter: true },
+          ]}
+        />
       </DashboardLayout>
     );
   }

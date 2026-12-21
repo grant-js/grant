@@ -2,10 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 import { ProjectSyncJob, ProjectSyncJobOperation } from '@grantjs/schema';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 import { FeatureModuleCard, JsonEditor } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useScopeFromParams } from '@/hooks/common';
 import { useProjectSyncJobSnapshot } from '@/hooks/projects';
 
@@ -59,10 +60,11 @@ export function ProjectSyncJobSnapshotCard({ job }: ProjectSyncJobSnapshotCardPr
           <p className="break-words">{error.message}</p>
         </div>
       ) : loading && !snapshot ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {tSnapshot('loading')}
-        </div>
+        <Skeleton
+          className="w-full"
+          style={{ height: PROJECT_SYNC_JOB_CDM_EDITOR_HEIGHT }}
+          aria-hidden="true"
+        />
       ) : snapshot ? (
         <JsonEditor
           value={snapshot as object}

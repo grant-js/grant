@@ -1653,7 +1653,6 @@
     },
     "test": {
       "title": "App testen",
-      "loading": "App wird geladen...",
       "error": "Fehler beim Laden der App",
       "summary": {
         "title": "App",
@@ -3697,7 +3696,6 @@
           "title": "MFA-Geräte",
           "description": "Verwalten Sie Ihre registrierten Authenticator-Geräte.",
           "addDevice": "Authenticator einrichten",
-          "loading": "Geräte werden geladen...",
           "empty": "Keine MFA-Geräte registriert.",
           "verified": "Verifiziert",
           "pendingVerification": "Bestätigung ausstehend",
@@ -3750,7 +3748,6 @@
           "copyAll": "Alle Codes kopieren",
           "copied": "Wiederherstellungscodes kopiert",
           "empty": "Noch keine aktiven Wiederherstellungscodes. Generieren und sicher aufbewahren.",
-          "statusLoading": "Wiederherstellungsstatus wird geladen…",
           "oneTimeTitle": "Codes jetzt speichern",
           "oneTimeDescription": "Dies ist das einzige Mal, dass wir die vollständige Liste anzeigen. Kopieren und sicher aufbewahren, bevor Sie diese Seite verlassen.",
           "metadataActive": "Sie haben {count} aktive Wiederherstellungscodes. Zuletzt generiert: {date}.",
@@ -3928,7 +3925,6 @@
         "description": "Sie gehören noch keinem Projekt als Projektbenutzer an."
       },
       "detail": {
-        "loading": "Mitgliedschaft wird geladen…",
         "notFound": "Diese Projektmitgliedschaft wurde nicht gefunden.",
         "overview": {
           "title": "Projekt",
@@ -4391,7 +4387,6 @@
     "title": "Import/Export",
     "detail": {
       "title": "Sync-Job",
-      "loading": "Job-Details werden geladen…",
       "error": "Dieser Sync-Job konnte nicht geladen werden.",
       "polling": "Aktualisiere…",
       "tableField": "Feld",
@@ -4677,7 +4672,6 @@
         "projectUserApiKeysSkippedNoSecret": "Benutzer-API-Schlüssel übersprungen (kein Geheimnis)"
       },
       "payload": {
-        "loading": "Lade Payload…",
         "notAvailable": "Payload konnte nicht geladen werden.",
         "reload": "Neu laden",
         "download": "Payload herunterladen",
@@ -4688,7 +4682,6 @@
         "exportTakenAt": "Generiert am {time}, als der Export abgeschlossen wurde.",
         "summary": "Dieser Snapshot wurde automatisch vor dem Sync in derselben Transaktion wie der Import erstellt. Er kann als CDM-Payload erneut abgespielt werden, um das Projekt auf den Stand vor diesem Job zurückzusetzen.",
         "takenAt": "Aufgenommen am {time}, kurz bevor dieser Sync ausgeführt wurde.",
-        "loading": "Lade Snapshot…",
         "notAvailable": "Für diesen Job ist kein Rollback-Snapshot verfügbar.",
         "reload": "Neu laden",
         "download": "Herunterladen"

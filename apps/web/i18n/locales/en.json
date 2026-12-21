@@ -1778,7 +1778,6 @@
     },
     "test": {
       "title": "Test App",
-      "loading": "Loading app...",
       "error": "Error loading app",
       "summary": {
         "title": "App",
@@ -3998,7 +3997,6 @@
           "title": "MFA devices",
           "description": "Manage your registered authenticator devices.",
           "addDevice": "Set up authenticator",
-          "loading": "Loading devices...",
           "empty": "No MFA devices registered.",
           "verified": "Verified",
           "pendingVerification": "pending verification",
@@ -4051,7 +4049,6 @@
           "copyAll": "Copy all codes",
           "copied": "Recovery codes copied",
           "empty": "No active recovery codes yet. Generate and store them securely.",
-          "statusLoading": "Loading recovery status…",
           "oneTimeTitle": "Save these codes now",
           "oneTimeDescription": "This is the only time we show the full list. Copy and store them somewhere safe before leaving this page.",
           "metadataActive": "You have {count} active recovery codes. Last generated: {date}.",
@@ -4229,7 +4226,6 @@
         "description": "You are not a project user on any projects yet."
       },
       "detail": {
-        "loading": "Loading membership…",
         "notFound": "This project membership was not found.",
         "overview": {
           "title": "Project",
@@ -4692,7 +4688,6 @@
     "title": "Import/Export",
     "detail": {
       "title": "Sync job",
-      "loading": "Loading job details…",
       "error": "Could not load this sync job.",
       "polling": "Updating…",
       "tableField": "Field",
@@ -4978,7 +4973,6 @@
         "projectUserApiKeysSkippedNoSecret": "User API keys skipped (no secret)"
       },
       "payload": {
-        "loading": "Loading payload…",
         "notAvailable": "Payload could not be loaded.",
         "reload": "Reload",
         "download": "Download payload",
@@ -4989,7 +4983,6 @@
         "exportTakenAt": "Generated {time} when the export completed.",
         "summary": "This snapshot was captured automatically before the sync ran, inside the same transaction as the import. Replay it as a CDM payload to roll the project back to the state it had before this job.",
         "takenAt": "Captured {time}, just before this sync ran.",
-        "loading": "Loading snapshot…",
         "notAvailable": "No rollback snapshot is available for this job.",
         "reload": "Reload",
         "download": "Download"
