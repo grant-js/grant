@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DataTableColumnConfig } from '@/components/common/data-table';
 import { PageTableColumnToggle } from '@/components/common/data-table-column-toggle';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useDataTableColumnsStore } from '@/stores/data-table-columns.store';
 
 import { usePageTableColumnVisibility } from './use-page-table-column-visibility';
@@ -109,8 +110,10 @@ describe('PageTableColumnToggle', () => {
   function Harness({ withTable }: { withTable: boolean }) {
     return (
       <NextIntlClientProvider locale="en" messages={messages}>
-        {withTable && <PublishingTable />}
-        <PageTableColumnToggle iconOnly={false} />
+        <TooltipProvider>
+          {withTable && <PublishingTable />}
+          <PageTableColumnToggle iconOnly={false} />
+        </TooltipProvider>
       </NextIntlClientProvider>
     );
   }

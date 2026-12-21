@@ -61,7 +61,8 @@
       "toggleMenu": "Navigationstabelle umschalten",
       "docs": "Docs",
       "apiDocs": "API-Referenz",
-      "graphqlPlayground": "GQL Sandbox"
+      "graphqlPlayground": "GQL Sandbox",
+      "notifications": "Benachrichtigungen"
     },
     "theme": {
       "label": "Design"
@@ -4307,7 +4308,8 @@
     "ariaLabel": "Benachrichtigungen",
     "title": "Benachrichtigungen",
     "empty": "Noch keine Benachrichtigungen.",
-    "viewAll": "Alle Benachrichtigungen anzeigen"
+    "viewAll": "Alle Benachrichtigungen anzeigen",
+    "unreadCount": "{count} ungelesen"
   },
   "notificationPreferences": {
     "title": "Benachrichtigungseinstellungen",

@@ -61,7 +61,8 @@
       "toggleMenu": "Toggle navigation menu",
       "docs": "Docs",
       "apiDocs": "API Reference",
-      "graphqlPlayground": "GQL Sandbox"
+      "graphqlPlayground": "GQL Sandbox",
+      "notifications": "Notifications"
     },
     "theme": {
       "label": "Theme"
@@ -4613,7 +4614,8 @@
     "ariaLabel": "Notifications",
     "title": "Notifications",
     "empty": "No notifications yet.",
-    "viewAll": "View all notifications"
+    "viewAll": "View all notifications",
+    "unreadCount": "{count} unread"
   },
   "notificationPreferences": {
     "title": "Notification Preferences",

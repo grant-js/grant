@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useApolloClient } from '@apollo/client/react';
 import {
@@ -39,7 +39,21 @@ function NotificationBellSkeleton() {
   );
 }
 
-export function NotificationBell() {
+export interface NotificationBellTriggerState {
+  unreadCount: number;
+  /** The localised "99+"-capped count, or null when there is nothing unread. */
+  badgeLabel: string | null;
+}
+
+export interface NotificationBellProps {
+  /**
+   * Replaces the default icon button, e.g. a menu row on mobile. It is wrapped in the popover
+   * trigger, so it must render a single element that forwards its ref and props (a `<button>`).
+   */
+  trigger?: (state: NotificationBellTriggerState) => ReactNode;
+}
+
+export function NotificationBell({ trigger }: NotificationBellProps = {}) {
   const t = useTranslations('notificationBell');
   const router = useRouter();
   const client = useApolloClient();
@@ -75,6 +89,8 @@ export function NotificationBell() {
       scope: notification.scope ?? null,
     });
 
+  const badgeLabel = unreadCount > 0 ? (unreadCount > 99 ? '99+' : String(unreadCount)) : null;
+
   const handleItemClick = async (notification: Notification) => {
     if (!notification.readAt) {
       await markReadMutation({ variables: { id: notification.id } });
@@ -88,16 +104,25 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={t('ariaLabel')} className="relative">
-          <Bell className="h-[1.2rem] w-[1.2rem]" />
-          {unreadCount > 0 && (
-            <span className="bg-primary text-primary-foreground absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
-        </Button>
+        {trigger ? (
+          trigger({ unreadCount, badgeLabel })
+        ) : (
+          <Button variant="outline" size="icon" aria-label={t('ariaLabel')} className="relative">
+            <Bell className="h-[1.2rem] w-[1.2rem]" />
+            {badgeLabel && (
+              <span className="bg-primary text-primary-foreground absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none">
+                {badgeLabel}
+              </span>
+            )}
+          </Button>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-0">
+      {/* 24rem on wide screens; on a phone it shrinks to the viewport minus the collision padding. */}
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        className="w-96 max-w-[calc(100vw-2rem)] p-0"
+      >
         <div className="border-b px-4 py-3">
           <p className="text-sm font-semibold">{t('title')}</p>
         </div>

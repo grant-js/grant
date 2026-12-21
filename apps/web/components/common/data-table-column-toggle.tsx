@@ -28,6 +28,7 @@ export interface DataTableColumnToggleProps {
   onMove?: (key: string, toIndex: number) => void;
   /** Restores visibility, order and widths to the defaults; the button is hidden without it. */
   onReset?: () => void;
+  /** Always the icon alone (detail-page toolbars); off, the button is responsive like the other toolbar buttons. */
   iconOnly?: boolean;
   /** What the picker manages: a table's columns, or the body fields of a card view. */
   kind?: DataTableColumnToggleKind;
@@ -141,30 +142,35 @@ export function DataTableColumnToggle({
     setDrag(null);
   };
 
+  // `iconOnly` pins the button to its icon (detail-page toolbars). Otherwise it follows the shared
+  // toolbar pattern (see ViewSwitcher, RefreshButton): full width with its label below `sm`,
+  // icon-only from `sm` to 1599px (the tooltip names it), label again from 1600px.
   const trigger = (
     <Button
       variant="outline"
-      size={iconOnly ? 'default' : 'sm'}
-      className={iconOnly ? 'size-9 min-w-9 max-w-9 p-2' : 'h-8'}
+      size="default"
+      className={
+        iconOnly
+          ? 'size-9 min-w-9 max-w-9 p-2'
+          : 'w-full sm:w-auto sm:max-[1599px]:size-9 sm:max-[1599px]:min-w-9 sm:max-[1599px]:max-w-9 sm:max-[1599px]:p-2 min-[1600px]:px-4 min-[1600px]:py-2'
+      }
       aria-label={t(labels.title)}
     >
-      <Settings2 className={iconOnly ? 'h-4 w-4' : 'mr-2 h-4 w-4'} />
-      {!iconOnly && t(labels.title)}
+      <Settings2 className="size-4 shrink-0" />
+      {!iconOnly && (
+        <span className="hidden max-sm:inline min-[1600px]:inline">{t(labels.title)}</span>
+      )}
     </Button>
   );
 
   return (
     <Popover>
-      {iconOnly ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{t(labels.title)}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t(labels.title)}</TooltipContent>
+      </Tooltip>
       <PopoverContent align="end" className="w-[260px] p-1">
         <div className="text-muted-foreground px-2 py-1.5 text-sm font-medium">
           {t(labels.toggle)}
@@ -275,7 +281,9 @@ export function DataTableColumnToggle({
 }
 
 /** Toolbar item for the page's list table; renders nothing until a table publishes columns. */
-export function PageTableColumnToggle({ iconOnly }: Pick<DataTableColumnToggleProps, 'iconOnly'>) {
+export function PageTableColumnToggle({
+  iconOnly = false,
+}: Pick<DataTableColumnToggleProps, 'iconOnly'>) {
   const columns = useDataTableColumnsStore((state) => state.columnToggleItems);
   const onToggle = useDataTableColumnsStore((state) => state.toggleColumnVisibility);
   const onMove = useDataTableColumnsStore((state) => state.moveColumn);
