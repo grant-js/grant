@@ -19,16 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 
 type TableSkeletonColumnType =
-  | 'avatar'
-  | 'avatar-only'
-  | 'text'
-  | 'button'
-  | 'switch'
-  | 'list'
-  | 'badge'
-  | 'actions'
-  | 'audit'
-  | 'icon';
+  'avatar' | 'avatar-only' | 'text' | 'button' | 'switch' | 'list' | 'badge' | 'actions' | 'icon';
 
 export interface TableSkeletonColumnConfig {
   key: string;
@@ -107,13 +98,6 @@ export function TableSkeleton({
         return <div className="h-6 w-20 bg-muted rounded-full animate-pulse" />;
 
       case 'actions':
-        return (
-          <div className="flex gap-1">
-            <div className="h-8 w-8 bg-muted rounded animate-pulse" />
-          </div>
-        );
-
-      case 'audit':
         return (
           <div className="flex gap-1">
             <div className="h-8 w-8 bg-muted rounded animate-pulse" />

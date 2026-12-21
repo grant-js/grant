@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
 import { FeatureModuleCard } from '@/components/common';
-import { FeatureDetailLayout } from '@/components/layout';
+import { FeatureDetailLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { Form } from '@/components/ui/form';
 import { useScopeFromParams } from '@/hooks/common';
 import { useProjectApps } from '@/hooks/project-apps';
@@ -167,7 +167,7 @@ export function ProjectAppTestViewer() {
   };
 
   if (loading && !projectApp) {
-    return <div>{t('loading')}</div>;
+    return <FeatureDetailSkeleton cards={[{ rows: 3 }, { showFooter: true, rows: 3 }]} />;
   }
 
   if (error || !projectApp) {

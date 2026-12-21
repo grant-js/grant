@@ -1,6 +1,7 @@
 export * from './use-data-table-column-state';
 export * from './use-debounce';
 export * from './use-direct-upload-message';
+export * from './use-entity-detail-href';
 export * from './use-infinite-scroll';
 export * from './use-mobile';
 export * from './use-page-card-fields';

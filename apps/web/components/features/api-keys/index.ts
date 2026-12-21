@@ -1,5 +1,4 @@
 export * from './api-key-actions';
-export * from './api-key-audit';
 export * from './api-key-card-skeleton';
 export * from './api-key-cards';
 export * from './api-key-create-action';
@@ -12,6 +11,7 @@ export * from './api-key-revoke-dialog';
 export * from './api-key-search';
 export * from './api-key-secret-dialog';
 export * from './api-key-sorter';
+export * from './api-key-status-label';
 export * from './api-key-toolbar';
 export * from './api-key-types';
 export * from './api-key-view-switcher';

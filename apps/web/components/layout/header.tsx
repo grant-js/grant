@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { BookOpen, FileJson, Globe, Menu, Moon, Network, Sun, X } from 'lucide-react';
+import { Bell, BookOpen, FileJson, Globe, LogIn, Menu, Moon, Network, Sun, X } from 'lucide-react';
 
 import {
   DemoModeDialogProvider,
@@ -10,7 +10,10 @@ import {
   LogoMark,
   LogoWordmark,
 } from '@/components/common';
-import { NotificationBell } from '@/components/features/notifications';
+import {
+  NotificationBell,
+  type NotificationBellTriggerState,
+} from '@/components/features/notifications';
 import { LanguageSwitcher, ThemeToggle } from '@/components/features/settings';
 import { useOAuthBrandingTheme } from '@/components/layout/oauth-branding-context';
 import { useRuntimeConfig } from '@/components/providers/runtime-config-provider';
@@ -21,9 +24,14 @@ import { getApiDocsUrl, getAppVersion, getDocsUrl, getGraphqlPlaygroundUrl } fro
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
 
+/** One look for every row of the mobile menu: icon, label, hover background, full width. */
+const MOBILE_ROW_CLASS =
+  'flex items-center gap-2 py-2 px-2 -mx-2 rounded-md hover:bg-accent text-left text-sm text-muted-foreground hover:text-foreground transition-colors';
+
 export function Header() {
   const t = useTranslations('common');
   const themeT = useTranslations('theme');
+  const bellT = useTranslations('notificationBell');
   const pathname = usePathname();
   const { isAuthenticated } = useAuthStore();
   const showNotificationBell = shouldShowNotificationBell(pathname, isAuthenticated());
@@ -36,13 +44,29 @@ export function Header() {
   const languageSwitcherRef = useRef<HTMLButtonElement>(null);
   const themeToggleRef = useRef<HTMLButtonElement>(null);
 
+  const renderMobileNotificationsTrigger = ({ badgeLabel }: NotificationBellTriggerState) => (
+    <button type="button" className={MOBILE_ROW_CLASS}>
+      <Bell className="h-[1rem] w-[1rem] shrink-0" />
+      <span>{t('navigation.notifications')}</span>
+      {badgeLabel ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="bg-primary text-primary-foreground flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none"
+          >
+            {badgeLabel}
+          </span>
+          <span className="sr-only">{bellT('unreadCount', { count: badgeLabel })}</span>
+        </>
+      ) : null}
+    </button>
+  );
+
   const mobileThemeTrigger = (
-    <div className="flex w-full items-center justify-between py-2 hover:bg-accent rounded-md px-2 -mx-2 cursor-pointer">
-      <div className="flex items-center gap-2">
-        <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-        <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-        <span className="text-sm text-muted-foreground">{themeT('toggle')}</span>
-      </div>
+    <div className={cn(MOBILE_ROW_CLASS, 'cursor-pointer')}>
+      <Sun className="h-[1rem] w-[1rem] shrink-0 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+      <Moon className="absolute h-[1rem] w-[1rem] shrink-0 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <span>{themeT('toggle')}</span>
     </div>
   );
 
@@ -55,11 +79,9 @@ export function Header() {
   );
 
   const mobileLanguageTrigger = (
-    <div className="flex w-full items-center justify-between py-2 hover:bg-accent rounded-md px-2 -mx-2 cursor-pointer">
-      <div className="flex items-center gap-2">
-        <Globe className="h-[1.2rem] w-[1.2rem]" />
-        <span className="text-sm text-muted-foreground">{t('language.label')}</span>
-      </div>
+    <div className={cn(MOBILE_ROW_CLASS, 'cursor-pointer')}>
+      <Globe className="h-[1rem] w-[1rem] shrink-0" />
+      <span>{t('language.label')}</span>
     </div>
   );
 
@@ -82,14 +104,23 @@ export function Header() {
             </Link>
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden p-2 rounded-md hover:bg-accent flex-shrink-0"
-            aria-label="Toggle menu"
-          >
-            {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
+          {/* Mobile: version and menu button */}
+          <div className="flex flex-shrink-0 items-center gap-2 md:hidden">
+            <span
+              className="text-muted-foreground text-xs leading-none"
+              title="App version"
+              data-testid="mobile-version"
+            >
+              v{getAppVersion()}
+            </span>
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-2 rounded-md hover:bg-accent flex-shrink-0"
+              aria-label="Toggle menu"
+            >
+              {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
+          </div>
 
           {/* Desktop Navigation and Controls */}
           <div className="hidden md:flex md:items-center md:space-x-3">
@@ -139,6 +170,7 @@ export function Header() {
 
           {/* Mobile Menu */}
           <div
+            data-testid="mobile-menu"
             className={cn(
               'absolute top-14 left-0 right-0 bg-background border-b md:hidden transition-all duration-200 ease-in-out',
               isMobileMenuOpen
@@ -147,21 +179,13 @@ export function Header() {
             )}
           >
             <div className="flex flex-col space-y-4 p-4">
-              <nav className="flex flex-col space-y-2">
-                {/* Dashboard link removed - breadcrumb provides better navigation */}
-              </nav>
               <div className="flex flex-col space-y-2">
-                <div className="py-2 -mx-2 text-muted-foreground text-xs" title="App version">
-                  v{getAppVersion()}
-                </div>
-                <div className="py-2 -mx-2">
-                  <DemoModeDialogTrigger />
-                </div>
+                <DemoModeDialogTrigger variant="menu-item" />
                 <a
                   href={docsHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 py-2 px-2 -mx-2 rounded-md hover:bg-accent text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className={MOBILE_ROW_CLASS}
                 >
                   <BookOpen className="h-[1rem] w-[1rem] shrink-0" />
                   {t('navigation.docs')}
@@ -171,7 +195,7 @@ export function Header() {
                     href={getApiDocsUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 py-2 px-2 -mx-2 rounded-md hover:bg-accent text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    className={MOBILE_ROW_CLASS}
                   >
                     <FileJson className="h-[1rem] w-[1rem] shrink-0" />
                     {t('navigation.apiDocs')}
@@ -182,16 +206,14 @@ export function Header() {
                     href={getGraphqlPlaygroundUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 py-2 px-2 -mx-2 rounded-md hover:bg-accent text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    className={MOBILE_ROW_CLASS}
                   >
                     <Network className="h-[1rem] w-[1rem] shrink-0" />
                     {t('navigation.graphqlPlayground')}
                   </a>
                 ) : null}
                 {showNotificationBell ? (
-                  <div className="py-2 -mx-2">
-                    <NotificationBell />
-                  </div>
+                  <NotificationBell trigger={renderMobileNotificationsTrigger} />
                 ) : null}
               </div>
               <div className="h-px bg-border" />
@@ -201,14 +223,17 @@ export function Header() {
                 )}
                 <LanguageSwitcher ref={languageSwitcherRef} trigger={mobileLanguageTrigger} />
               </div>
-              <div className="h-px bg-border" />
-              <div className="flex flex-col space-y-2">
-                {!isAuthenticated() ? (
-                  <div className="block py-2">
-                    <Link href="/auth/login">{t('auth.login')}</Link>
+              {!isAuthenticated() ? (
+                <>
+                  <div className="h-px bg-border" />
+                  <div className="flex flex-col space-y-2">
+                    <Link href="/auth/login" className={MOBILE_ROW_CLASS}>
+                      <LogIn className="h-[1rem] w-[1rem] shrink-0" />
+                      {t('auth.login')}
+                    </Link>
                   </div>
-                ) : null}
-              </div>
+                </>
+              ) : null}
             </div>
           </div>
         </div>

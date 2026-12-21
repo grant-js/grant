@@ -8,11 +8,6 @@ import { Avatar } from '@/components/common/avatar';
 import { DataTable, type DataTableColumnConfig } from '@/components/common/data-table';
 import { DataTableColumnToggle } from '@/components/common/data-table-column-toggle';
 import {
-  DETAIL_ENTITY_LINK_SKELETON,
-  detailEntityLinkColumn,
-  type DetailLinkedEntity,
-} from '@/components/common/detail-entity-link-column';
-import {
   DETAIL_ICON_ONLY_COLUMN,
   DETAIL_ICON_ONLY_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_ICON_ONLY_SKELETON,
@@ -25,21 +20,23 @@ import { RefreshButton } from '@/components/common/refresh-button';
 import { Search } from '@/components/common/search';
 import { Toolbar, toolbarGrow } from '@/components/common/toolbar';
 import { useDataTableColumnState } from '@/hooks/common/use-data-table-column-state';
+import { useEntityDetailHref } from '@/hooks/common/use-entity-detail-href';
 import {
   type RelationPageSort,
   type RelationPageTarget,
   useRelationPage,
 } from '@/hooks/common/use-relation-preview';
+import type { EntitySegment } from '@/lib/entity-detail-url';
 import { translateNameKey } from '@/lib/translate-or-raw';
 import { getUserEmail } from '@/lib/user-email';
 
 /** Rows per page of a relationship card. */
 const RELATION_LIST_PAGE_SIZE = 10;
 
-const LINKED_ENTITY: Record<RelationPageTarget['relation'], DetailLinkedEntity> = {
-  groups: 'group',
-  users: 'user',
-  roles: 'role',
+const LINKED_SEGMENT: Record<RelationPageTarget['relation'], EntitySegment> = {
+  groups: 'groups',
+  users: 'users',
+  roles: 'roles',
 };
 
 /** The list page of the related entities, whose search placeholder and headers the card uses. */
@@ -108,7 +105,8 @@ export function RelationListCard({
     sort,
   });
   const totalPages = Math.ceil(totalCount / RELATION_LIST_PAGE_SIZE);
-  const linkedEntity = LINKED_ENTITY[relation];
+  const linkedSegment = LINKED_SEGMENT[relation];
+  const entityHref = useEntityDetailHref();
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -172,11 +170,6 @@ export function RelationListCard({
       ),
     },
     detailColumn,
-    detailEntityLinkColumn<RelatedItem>(
-      linkedEntity,
-      (item) => item.id,
-      (item) => item.name
-    ),
   ];
 
   const tableId = `${entity}.${relation}`;
@@ -245,12 +238,12 @@ export function RelationListCard({
           columns={visibleColumns}
           loading={loading}
           emptyState={{ icon, title: t('empty'), description: t('emptyDescription') }}
+          getRowHref={(item) => entityHref(linkedSegment, item.id)}
           skeletonConfig={{
             columns: filterSkeletonColumns([
               DETAIL_ICON_ONLY_SKELETON,
               { key: 'name', type: 'text', ...DETAIL_TEXT_COLUMN },
               { key: detailColumn.key, type: 'text', ...DETAIL_TEXT_COLUMN },
-              DETAIL_ENTITY_LINK_SKELETON,
             ]),
             rowCount: 3,
           }}

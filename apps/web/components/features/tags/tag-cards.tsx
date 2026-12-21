@@ -5,16 +5,18 @@ import { TagColor } from '@grantjs/constants';
 import { Tag } from '@grantjs/schema';
 import { Tag as TagIcon } from 'lucide-react';
 
-import { CardGrid, CardHeader } from '@/components/common';
+import { CardBody, CardGrid, CardHeader, useAuditCardFields } from '@/components/common';
+import { usePageCardFields } from '@/hooks/common';
 import { useTagsStore } from '@/stores/tags.store';
 
 import { TagActions } from './tag-actions';
-import { TagAudit } from './tag-audit';
 import { TagCardSkeleton } from './tag-card-skeleton';
 import { TagCreateDialog } from './tag-create-dialog';
 
 export function TagCards() {
   const t = useTranslations('tags');
+  const audit = useAuditCardFields<Tag>();
+  const { arrange } = usePageCardFields(audit.fields, { listId: 'tags.list' });
   const { tags, loading, limit, search } = useTagsStore();
 
   return (
@@ -43,12 +45,7 @@ export function TagCards() {
           actions={<TagActions tag={tag} />}
         />
       )}
-      renderBody={() => null}
-      renderFooter={(tag: Tag) => (
-        <div className="flex items-center justify-between w-full">
-          <TagAudit tag={tag} />
-        </div>
-      )}
+      renderBody={(tag: Tag) => <CardBody items={arrange(audit.items(tag))} />}
     />
   );
 }

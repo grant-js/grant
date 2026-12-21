@@ -11,29 +11,31 @@ import {
   CardGrid,
   CardHeader,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
+  useAuditCardFields,
 } from '@/components/common';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import { getEntityTagCount, getPrimaryTagFromEntity } from '@/lib/entity-list';
 import { useResourcesStore } from '@/stores/resources.store';
 
 import { ResourceActions } from './resource-actions';
 import { ResourceActiveStatusLabel } from './resource-active-status-label';
-import { ResourceAudit } from './resource-audit';
 import { ResourceCardSkeleton } from './resource-card-skeleton';
 
 export function ResourceCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('resources');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<Resource>();
   const cardFields = useMemo(
     () => [
       { key: 'isActive', label: t('table.isActive') },
       { key: 'actions', label: t('form.actions') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'resources.list' });
 
@@ -116,20 +118,12 @@ export function ResourceCards() {
                 </LoadedCountChip>
               ),
             },
+            ...audit.items(resource),
           ])}
         />
       )}
-      renderFooter={(resource: Resource) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <ResourceAudit resource={resource} />
-          <EntityNavigationButton
-            entitySegment="resources"
-            entityId={resource.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(resource) => entityHref('resources', resource.id)}
+      getLabel={(resource) => resource.name}
     />
   );
 }

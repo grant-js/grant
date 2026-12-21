@@ -12,31 +12,33 @@ import {
   CardHeader,
   CopyToClipboard,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
-  ScrollBadges,
+  useAuditCardFields,
 } from '@/components/common';
-import { usePageCardFields, useScopeFromParams } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectAppsStore } from '@/stores/project-apps.store';
 
 import { ProjectAppActions } from './project-app-actions';
-import { ProjectAppAudit } from './project-app-audit';
 import { ProjectAppCardSkeleton } from './project-app-card-skeleton';
+import { ProjectAppProvidersChip } from './project-app-providers-chip';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
 
 export function ProjectAppCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectApps');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<ProjectApp>();
   const cardFields = useMemo(
     () => [
       { key: 'clientId', label: t('table.clientId') },
       { key: 'signUp', label: t('table.signUp') },
       { key: 'enabledProviders', label: t('table.enabledProviders') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'projectApps.list' });
   const scope = useScopeFromParams();
@@ -96,13 +98,14 @@ export function ProjectAppCards() {
                 icon: <Fingerprint className="h-3 w-3" />,
                 text: t('table.clientId'),
               },
+              // The ID is too long for a card: the button copies it.
               value: (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground font-mono truncate">
-                    {app.clientId}
-                  </span>
-                  <CopyToClipboard text={app.clientId} size="sm" variant="ghost" />
-                </div>
+                <CopyToClipboard
+                  text={app.clientId}
+                  label={tCommon('copyClientId')}
+                  size="sm"
+                  variant="ghost"
+                />
               ),
             },
             {
@@ -119,17 +122,7 @@ export function ProjectAppCards() {
                 icon: <LogIn className="h-3 w-3" />,
                 text: t('table.enabledProviders'),
               },
-              value: (
-                <ScrollBadges
-                  items={
-                    app.enabledProviders?.map((provider) => ({
-                      id: provider,
-                      label: t(`providers.${provider}` as 'providers.email' | 'providers.github'),
-                    })) ?? []
-                  }
-                  height={60}
-                />
-              ),
+              value: <ProjectAppProvidersChip app={app} />,
             },
             {
               key: 'tags',
@@ -143,20 +136,12 @@ export function ProjectAppCards() {
                 </LoadedCountChip>
               ),
             },
+            ...audit.items(app),
           ])}
         />
       )}
-      renderFooter={(app: ProjectApp) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <ProjectAppAudit projectApp={app} />
-          <EntityNavigationButton
-            entitySegment="apps"
-            entityId={app.id}
-            ariaLabel={t('actions.view')}
-            size="lg"
-          />
-        </div>
-      )}
+      getHref={(app) => entityHref('apps', app.id)}
+      getLabel={(app) => app.name || app.clientId}
     />
   );
 }

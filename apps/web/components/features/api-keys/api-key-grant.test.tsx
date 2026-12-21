@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import de from '@/i18n/locales/de.json';
 import en from '@/i18n/locales/en.json';
 
-import { ApiKeyGrant } from './api-key-grant';
+import { ApiKeyGrant, ApiKeyPermissions, ApiKeyRole } from './api-key-grant';
 
 const messages = { en, de } as const;
 let locale: keyof typeof messages = 'en';
@@ -121,5 +121,54 @@ describe('ApiKeyGrant permissions preview', () => {
       '/dashboard/organizations/org-1/projects/project-1/permissions/p-invoice'
     );
     expect(link?.getAttribute('target')).toBeNull();
+  });
+});
+
+describe('ApiKeyRole', () => {
+  it('names the role', () => {
+    render(<ApiKeyRole apiKey={{ role: { name: 'Operator' } } as never} />);
+    expect(screen.getByText('Operator')).toBeDefined();
+  });
+
+  it('says None when no role is attached', () => {
+    render(<ApiKeyRole apiKey={apiKey} />);
+    expect(screen.getByText('None')).toBeDefined();
+  });
+
+  it('says None in German too', () => {
+    locale = 'de';
+    render(<ApiKeyRole apiKey={apiKey} />);
+    expect(screen.getByText('Keine')).toBeDefined();
+  });
+});
+
+describe('ApiKeyPermissions', () => {
+  it('shows the count chip, which lists the permissions on focus', () => {
+    render(<ApiKeyPermissions apiKey={apiKey} />);
+    const chip = screen.getByRole('button');
+    expect(chip.textContent).toContain('Permissions ({count}) 3');
+    fireEvent.focus(chip);
+    expect(within(screen.getByTestId('relation-items')).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('says None for a key with a role and no permissions of its own', () => {
+    render(<ApiKeyPermissions apiKey={{ permissions: null } as never} />);
+    expect(screen.getByText('None')).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says None for an empty list', () => {
+    render(<ApiKeyPermissions apiKey={{ permissions: [] } as never} />);
+    expect(screen.getByText('None')).toBeDefined();
+  });
+});
+
+describe('ApiKeyGrant (detail page)', () => {
+  it('keeps showing the role of a key that has one, and the chip for one that has permissions', () => {
+    const { unmount } = render(<ApiKeyGrant apiKey={{ role: { name: 'Operator' } } as never} />);
+    expect(screen.getByText('Operator')).toBeDefined();
+    unmount();
+    render(<ApiKeyGrant apiKey={apiKey} />);
+    expect(screen.getByRole('button').textContent).toContain('Permissions ({count}) 3');
   });
 });

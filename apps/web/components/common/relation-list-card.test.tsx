@@ -101,9 +101,9 @@ describe('RelationListCard', () => {
     renderCard();
 
     expect(screen.getByText('User 1')).toBeDefined();
-    expect(
-      screen.getByLabelText('common.openEntity.user User 2').closest('a')?.getAttribute('href')
-    ).toBe(`${BASE}/users/u-2`);
+    expect(screen.getByRole('link', { name: 'User 2' }).getAttribute('href')).toBe(
+      `${BASE}/users/u-2`
+    );
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -168,12 +168,9 @@ describe('RelationListCard', () => {
       'g-1',
       { page: 1, limit: 10, search: '', sort: { field: 'name', order: SortOrder.Asc } },
     ]);
-    expect(
-      screen
-        .getByLabelText('common.openEntity.role Finance lead')
-        .closest('a')
-        ?.getAttribute('href')
-    ).toBe(`${BASE}/roles/r-1`);
+    expect(screen.getByRole('link', { name: 'Finance lead' }).getAttribute('href')).toBe(
+      `${BASE}/roles/r-1`
+    );
     expect(screen.getByPlaceholderText('roles.search.placeholder')).toBeDefined();
   });
 

@@ -9,12 +9,13 @@ import { format } from 'date-fns';
 import { KeyRound } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
-  EntityNavigationButton,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { DETAIL_ICON_ONLY_PRIMARY_CONTENT_COLUMN_CLASS } from '@/components/common/detail-table-layout';
 import {
@@ -24,21 +25,22 @@ import {
   UserDetailTableIconCell,
 } from '@/components/features/user/user-detail-table-layout';
 import { useApiKeys } from '@/hooks/api-keys';
-import { usePageTableColumnVisibility, useScopeFromParams } from '@/hooks/common';
+import {
+  useEntityDetailHref,
+  usePageTableColumnVisibility,
+  useScopeFromParams,
+} from '@/hooks/common';
 import { isProjectApiKeyScope } from '@/lib/api-key-grants';
 import { API_KEY_DEFAULT_HIDDEN_COLUMN_KEYS } from '@/lib/detail-table-column-visibility';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import { type ApiKeyView, useApiKeysStore } from '@/stores/api-keys.store';
 
 import { ApiKeyActions } from './api-key-actions';
-import { ApiKeyAudit } from './api-key-audit';
 import { ApiKeyCards } from './api-key-cards';
 import { ApiKeyCreateAction } from './api-key-create-action';
-import { ApiKeyGrant } from './api-key-grant';
+import { ApiKeyPermissions, ApiKeyRole } from './api-key-grant';
 import { ApiKeySecretDialog } from './api-key-secret-dialog';
+import { ApiKeyStatusLabel } from './api-key-status-label';
 
 const TABLE_ID = 'apiKeys.list';
 
@@ -57,6 +59,7 @@ export function ApiKeyViewer({
   embedded = false,
 }: ApiKeyViewerProps) {
   const scopeFromParams = useScopeFromParams();
+  const entityHref = useEntityDetailHref();
   const scope = scopeProp ?? scopeFromParams;
 
   const t = useTranslations('user.apiKeys');
@@ -111,6 +114,7 @@ export function ApiKeyViewer({
   });
 
   const showRoleColumn = isProjectApiKeyScope(scope);
+  const auditColumns = useAuditColumns<ApiKey>();
 
   const formatDate = useCallback(
     (date: string | Date | null | undefined): string => {
@@ -167,6 +171,7 @@ export function ApiKeyViewer({
       {
         key: 'clientId',
         header: t('table.clientId'),
+        rowLink: false,
         width: '300px',
         ...USER_DETAIL_TEXT_COLUMN,
         render: (apiKey: ApiKey) => (
@@ -190,12 +195,21 @@ export function ApiKeyViewer({
       ...(showRoleColumn
         ? [
             {
-              key: 'role',
-              header: t('table.role'),
+              key: 'roleName',
+              header: t('table.roleName'),
               width: '150px',
               ...USER_DETAIL_TEXT_COLUMN,
               render: (apiKey: ApiKey) => (
-                <ApiKeyGrant apiKey={apiKey} className="text-sm text-muted-foreground" />
+                <ApiKeyRole apiKey={apiKey} className="text-sm text-muted-foreground" />
+              ),
+            },
+            {
+              key: 'permissions',
+              header: t('table.permissions'),
+              width: '150px',
+              ...USER_DETAIL_TEXT_COLUMN,
+              render: (apiKey: ApiKey) => (
+                <ApiKeyPermissions apiKey={apiKey} className="text-sm text-muted-foreground" />
               ),
             },
           ]
@@ -204,23 +218,7 @@ export function ApiKeyViewer({
         key: 'status',
         header: t('table.status'),
         width: '120px',
-        render: (apiKey: ApiKey) => (
-          <span
-            className={`text-sm ${
-              apiKey.isRevoked
-                ? 'text-destructive'
-                : apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()
-                  ? 'text-orange-500'
-                  : 'text-green-600'
-            }`}
-          >
-            {apiKey.isRevoked
-              ? t('status.revoked')
-              : apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()
-                ? t('status.expired')
-                : t('status.active')}
-          </span>
-        ),
+        render: (apiKey: ApiKey) => <ApiKeyStatusLabel apiKey={apiKey} />,
       },
       {
         key: 'expiresAt',
@@ -238,31 +236,9 @@ export function ApiKeyViewer({
           <span className="text-sm text-muted-foreground">{formatDate(apiKey.lastUsedAt)}</span>
         ),
       },
-      {
-        key: 'audit',
-        header: t('table.audit'),
-        width: '200px',
-        render: (apiKey: ApiKey) => <ApiKeyAudit apiKey={apiKey} />,
-      },
-      ...(showRoleColumn
-        ? [
-            {
-              key: 'navigation',
-              header: '',
-              width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-              render: (apiKey: ApiKey) => (
-                <EntityNavigationButton
-                  entitySegment="api-keys"
-                  entityId={apiKey.id}
-                  ariaLabel={t('actions.view')}
-                  size="sm"
-                />
-              ),
-            },
-          ]
-        : []),
+      ...auditColumns,
     ],
-    [embedded, formatDate, showRoleColumn, t]
+    [embedded, formatDate, showRoleColumn, t, auditColumns]
   );
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -279,13 +255,15 @@ export function ApiKeyViewer({
         { key: 'clientId', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
         { key: 'description', type: 'text', ...USER_DETAIL_TEXT_COLUMN },
         ...(showRoleColumn
-          ? [{ key: 'role' as const, type: 'text' as const, ...USER_DETAIL_TEXT_COLUMN }]
+          ? [
+              { key: 'roleName' as const, type: 'text' as const, ...USER_DETAIL_TEXT_COLUMN },
+              { key: 'permissions' as const, type: 'text' as const, ...USER_DETAIL_TEXT_COLUMN },
+            ]
           : []),
         { key: 'status', type: 'text' },
         { key: 'expiresAt', type: 'text' },
         { key: 'lastUsedAt', type: 'text' },
-        { key: 'audit', type: 'audit' },
-        ...(showRoleColumn ? [{ key: 'navigation' as const, type: 'icon' as const }] : []),
+        ...AUDIT_SKELETON_COLUMNS,
       ]),
       rowCount: 5,
     }),
@@ -344,6 +322,8 @@ export function ApiKeyViewer({
           render: (apiKey: ApiKey) => <ApiKeyActions apiKey={apiKey} scope={scope!} />,
         }}
         skeletonConfig={skeletonConfig}
+        // Only project keys have a detail page.
+        getRowHref={showRoleColumn ? (apiKey) => entityHref('api-keys', apiKey.id) : undefined}
       />
       {createdApiKey && (
         <ApiKeySecretDialog

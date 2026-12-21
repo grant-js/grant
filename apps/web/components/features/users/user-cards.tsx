@@ -20,10 +20,10 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
-  ScrollBadges,
+  useAuditCardFields,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -34,11 +34,11 @@ import { getInitials } from '@/lib/utils';
 import { useUsersStore } from '@/stores/users.store';
 
 import { UserActions } from './user-actions';
-import { UserAudit } from './user-audit';
+import { UserAuthMethodsChip } from './user-auth-methods-chip';
 import { UserCardSkeleton } from './user-card-skeleton';
-import { UserNavigationButton } from './user-navigation-button';
 
 export function UserCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('users');
   const tCommon = useTranslations('common');
 
@@ -48,8 +48,7 @@ export function UserCards() {
   const loading = useUsersStore((state) => state.loading);
   const hideSynthetic = useUsersStore((state) => state.hideSyntheticEntities);
 
-  const tProjectApps = useTranslations('projectApps');
-
+  const audit = useAuditCardFields<User>();
   const cardFields = useMemo(
     () => [
       { key: 'roles', label: t('form.roles') },
@@ -58,17 +57,11 @@ export function UserCards() {
       { key: 'apiKeys', label: t('form.apiKeys') },
       { key: 'authMethods', label: t('form.authMethods') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'users.list' });
-  const transformAuthMethodsToBadges = (user: User) =>
-    (user.authenticationMethods ?? []).map((m) => ({
-      id: `${m.provider}:${m.providerId}`,
-      label: tProjectApps(`providers.${m.provider}` as 'providers.email' | 'providers.github'),
-      title: m.providerId,
-    }));
-
   const visibleUsers = hideSynthetic
     ? users.filter((user) => !isSyntheticCdmEntity(user.metadata as Record<string, unknown>))
     : users;
@@ -183,7 +176,7 @@ export function UserCards() {
                 icon: <LogIn className="h-3 w-3" />,
                 text: t('form.authMethods'),
               },
-              value: <ScrollBadges items={transformAuthMethodsToBadges(user)} height={60} />,
+              value: <UserAuthMethodsChip user={user} />,
             },
             {
               key: 'tags',
@@ -202,15 +195,12 @@ export function UserCards() {
                 </RelationCountChip>
               ),
             },
+            ...audit.items(user),
           ])}
         />
       )}
-      renderFooter={(user: User) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <UserAudit user={user} />
-          <UserNavigationButton user={user} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(user) => entityHref('users', user.id)}
+      getLabel={(user) => user.name}
     />
   );
 }

@@ -61,7 +61,8 @@
       "toggleMenu": "Navigationstabelle umschalten",
       "docs": "Docs",
       "apiDocs": "API-Referenz",
-      "graphqlPlayground": "GQL Sandbox"
+      "graphqlPlayground": "GQL Sandbox",
+      "notifications": "Benachrichtigungen"
     },
     "theme": {
       "label": "Design"
@@ -186,7 +187,11 @@
       "notAvailable": "Nicht verfügbar",
       "none": "Keine",
       "viewAll": "Alle anzeigen ({count})"
-    }
+    },
+    "copyId": "ID kopieren",
+    "idCopied": "ID kopiert",
+    "copyClientId": "Client-ID kopieren",
+    "none": "Keine"
   },
   "demo": {
     "bannerTitle": "Demo-Umgebung",
@@ -910,7 +915,6 @@
       "setEmail": "E-Mail festlegen",
       "setPassword": "Passwort festlegen",
       "delete": "Löschen",
-      "view": "Ansehen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert...",
       "label": "Aktionen anzeigen/ausblenden"
@@ -926,6 +930,7 @@
     "groupCount": "{count, plural, =0 {Keine Gruppen} one {# Gruppe} other {# Gruppen}}",
     "permissionCount": "{count, plural, =0 {Keine Berechtigungen} one {# Berechtigung} other {# Berechtigungen}}",
     "apiKeyCount": "{count, plural, =0 {Keine API-Schlüssel} one {# API-Schlüssel} other {# API-Schlüssel}}",
+    "authMethodCount": "{count, plural, =0 {Keine Methoden} one {# Methode} other {# Methoden}}",
     "search": {
       "placeholder": "Benutzer suchen..."
     },
@@ -1188,7 +1193,9 @@
         "status": "Status",
         "expiresAt": "Läuft ab am",
         "lastUsedAt": "Zuletzt verwendet",
-        "audit": "Audit"
+        "audit": "Audit",
+        "roleName": "Rolle",
+        "permissions": "Berechtigungen"
       },
       "status": {
         "active": "Aktiv",
@@ -1222,8 +1229,7 @@
       "actions": {
         "rotate": "Rotieren",
         "revoke": "Widerrufen",
-        "delete": "Löschen",
-        "view": "Anzeigen"
+        "delete": "Löschen"
       },
       "revokeDialog": {
         "title": "API-Schlüssel widerrufen",
@@ -1647,7 +1653,6 @@
     },
     "test": {
       "title": "App testen",
-      "loading": "App wird geladen...",
       "error": "Fehler beim Laden der App",
       "summary": {
         "title": "App",
@@ -1744,6 +1749,7 @@
       "google": "Google",
       "password": "Passwort"
     },
+    "providerCount": "{count, plural, =0 {Keine Anbieter} one {# Anbieter} other {# Anbieter}}",
     "createDialog": {
       "title": "App erstellen",
       "description": "Registrieren Sie eine OAuth-App für dieses Projekt. Sie erhalten eine Client-ID und optional ein Client-Geheimnis.",
@@ -2691,7 +2697,6 @@
       "create": "Organisation erstellen",
       "edit": "Bearbeiten",
       "settings": "Einstellungen",
-      "view": "Organisation anzeigen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert...",
       "label": "Aktionen anzeigen/ausblenden"
@@ -2897,7 +2902,6 @@
       "create": "Projekt erstellen",
       "edit": "Bearbeiten",
       "delete": "Löschen",
-      "view": "Projekt anzeigen",
       "cancel": "Abbrechen",
       "updating": "Wird aktualisiert..."
     },
@@ -3692,7 +3696,6 @@
           "title": "MFA-Geräte",
           "description": "Verwalten Sie Ihre registrierten Authenticator-Geräte.",
           "addDevice": "Authenticator einrichten",
-          "loading": "Geräte werden geladen...",
           "empty": "Keine MFA-Geräte registriert.",
           "verified": "Verifiziert",
           "pendingVerification": "Bestätigung ausstehend",
@@ -3745,7 +3748,6 @@
           "copyAll": "Alle Codes kopieren",
           "copied": "Wiederherstellungscodes kopiert",
           "empty": "Noch keine aktiven Wiederherstellungscodes. Generieren und sicher aufbewahren.",
-          "statusLoading": "Wiederherstellungsstatus wird geladen…",
           "oneTimeTitle": "Codes jetzt speichern",
           "oneTimeDescription": "Dies ist das einzige Mal, dass wir die vollständige Liste anzeigen. Kopieren und sicher aufbewahren, bevor Sie diese Seite verlassen.",
           "metadataActive": "Sie haben {count} aktive Wiederherstellungscodes. Zuletzt generiert: {date}.",
@@ -3923,7 +3925,6 @@
         "description": "Sie gehören noch keinem Projekt als Projektbenutzer an."
       },
       "detail": {
-        "loading": "Mitgliedschaft wird geladen…",
         "notFound": "Diese Projektmitgliedschaft wurde nicht gefunden.",
         "overview": {
           "title": "Projekt",
@@ -4073,9 +4074,7 @@
       "status": "Status",
       "audit": "Audit"
     },
-    "actions": {
-      "view": "Abonnement anzeigen"
-    },
+    "actions": {},
     "status": {
       "active": "Aktiv",
       "inactive": "Inaktiv"
@@ -4307,7 +4306,8 @@
     "ariaLabel": "Benachrichtigungen",
     "title": "Benachrichtigungen",
     "empty": "Noch keine Benachrichtigungen.",
-    "viewAll": "Alle Benachrichtigungen anzeigen"
+    "viewAll": "Alle Benachrichtigungen anzeigen",
+    "unreadCount": "{count} ungelesen"
   },
   "notificationPreferences": {
     "title": "Benachrichtigungseinstellungen",
@@ -4387,7 +4387,6 @@
     "title": "Import/Export",
     "detail": {
       "title": "Sync-Job",
-      "loading": "Job-Details werden geladen…",
       "error": "Dieser Sync-Job konnte nicht geladen werden.",
       "polling": "Aktualisiere…",
       "tableField": "Feld",
@@ -4533,7 +4532,6 @@
       "description": "Filter zurücksetzen oder nach einem anderen Jobnamen suchen."
     },
     "actions": {
-      "view": "Job-Details anzeigen",
       "downloadPayload": "Payload herunterladen",
       "downloadExport": "Export herunterladen",
       "cancel": "Job abbrechen"
@@ -4674,7 +4672,6 @@
         "projectUserApiKeysSkippedNoSecret": "Benutzer-API-Schlüssel übersprungen (kein Geheimnis)"
       },
       "payload": {
-        "loading": "Lade Payload…",
         "notAvailable": "Payload konnte nicht geladen werden.",
         "reload": "Neu laden",
         "download": "Payload herunterladen",
@@ -4685,7 +4682,6 @@
         "exportTakenAt": "Generiert am {time}, als der Export abgeschlossen wurde.",
         "summary": "Dieser Snapshot wurde automatisch vor dem Sync in derselben Transaktion wie der Import erstellt. Er kann als CDM-Payload erneut abgespielt werden, um das Projekt auf den Stand vor diesem Job zurückzusetzen.",
         "takenAt": "Aufgenommen am {time}, kurz bevor dieser Sync ausgeführt wurde.",
-        "loading": "Lade Snapshot…",
         "notAvailable": "Für diesen Job ist kein Rollback-Snapshot verfügbar.",
         "reload": "Neu laden",
         "download": "Herunterladen"

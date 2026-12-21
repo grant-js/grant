@@ -5,6 +5,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { DataTableColumnConfig } from '@/components/common/data-table';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useDataTableColumnState } from '@/hooks/common/use-data-table-column-state';
 import { usePageTableColumnVisibility } from '@/hooks/common/use-page-table-column-visibility';
 import { useDataTableColumnsStore } from '@/stores/data-table-columns.store';
@@ -51,7 +52,7 @@ if (typeof window.PointerEvent === 'undefined') {
 function Provider({ children }: { children: React.ReactNode }) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      {children}
+      <TooltipProvider>{children}</TooltipProvider>
     </NextIntlClientProvider>
   );
 }
@@ -273,3 +274,66 @@ describe('drag with the grip', () => {
     expect(order()).toBe('icon,name,email,role,actions');
   });
 });
+
+describe('toolbar button responsiveness', () => {
+  const getTrigger = (name: string) => screen.getByRole('button', { name });
+
+  it('is full width with its label below sm, icon-only from sm, labelled again from 1600px', () => {
+    render(
+      <Provider>
+        <DataTableColumnToggle
+          columns={[{ key: 'a', label: 'A', visible: true, movable: false }]}
+          onToggle={() => {}}
+          iconOnly={false}
+        />
+      </Provider>
+    );
+
+    const trigger = getTrigger('Columns');
+    expect(trigger.className).toContain('w-full');
+    expect(trigger.className).toContain('sm:w-auto');
+    expect(trigger.className).toContain('sm:max-[1599px]:size-9');
+    expect(trigger.className).toContain('min-[1600px]:px-4');
+    const label = within(trigger).getByText('Columns');
+    expect(label.className).toContain('hidden');
+    expect(label.className).toContain('max-sm:inline');
+    expect(label.className).toContain('min-[1600px]:inline');
+  });
+
+  it('keeps the icon alone, with no label, when iconOnly is set', () => {
+    render(
+      <Provider>
+        <DataTableColumnToggle
+          columns={[{ key: 'a', label: 'A', visible: true, movable: false }]}
+          onToggle={() => {}}
+          iconOnly
+        />
+      </Provider>
+    );
+
+    const trigger = getTrigger('Columns');
+    expect(trigger.className).toContain('size-9');
+    expect(trigger.className).not.toContain('w-full');
+    expect(within(trigger).queryByText('Columns')).toBeNull();
+  });
+
+  it('the list-page picker defaults to the responsive button', () => {
+    render(
+      <Provider>
+        <PageToolbarDefault />
+      </Provider>
+    );
+
+    expect(getTrigger('Columns').className).toContain('w-full');
+  });
+});
+
+function PageToolbarDefault() {
+  const { visibleColumns } = usePageTableColumnVisibility(columns, { tableId: 'page.default' });
+  return (
+    <>
+      <output>{visibleColumns.length}</output>
+      <PageTableColumnToggle />
+    </>
+  );
+}

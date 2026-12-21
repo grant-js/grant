@@ -5,10 +5,13 @@ import { OrganizationInvitationStatus } from '@grantjs/schema';
 import { UserCheck } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
+  AuditDate,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { usePageTableColumnVisibility } from '@/hooks/common';
@@ -17,7 +20,6 @@ import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width'
 import { useMembersStore } from '@/stores/members.store';
 
 import { MemberActions } from './member-actions';
-import { MemberAudit } from './member-audit';
 
 const TABLE_ID = 'members.list';
 
@@ -74,6 +76,7 @@ export function MemberTable() {
     return <span className={`text-sm ${color} flex items-center gap-1`}>{label}</span>;
   };
 
+  const auditColumns = useAuditColumns<MemberWithInvitation>();
   const columns: DataTableColumnConfig<MemberWithInvitation>[] = [
     {
       key: 'avatar',
@@ -123,11 +126,27 @@ export function MemberTable() {
         ),
     },
     {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (member: MemberWithInvitation) => <MemberAudit member={member} />,
+      key: 'invitedBy',
+      header: t('audit.invitedBy'),
+      width: '160px',
+      render: (member: MemberWithInvitation) => (
+        <span className="text-sm text-muted-foreground">{member.inviter?.name || '-'}</span>
+      ),
     },
+    {
+      key: 'expiresAt',
+      header: t('audit.expires'),
+      width: '140px',
+      render: (member: MemberWithInvitation) =>
+        member.type === 'invitation' &&
+        member.status === OrganizationInvitationStatus.Pending &&
+        member.expiresAt ? (
+          <AuditDate value={member.expiresAt} />
+        ) : (
+          <span className="text-sm text-muted-foreground">-</span>
+        ),
+    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -141,7 +160,9 @@ export function MemberTable() {
       { key: 'email', type: 'text' },
       { key: 'role', type: 'badge' },
       { key: 'status', type: 'badge' },
-      { key: 'audit', type: 'text' },
+      { key: 'invitedBy', type: 'text' },
+      { key: 'expiresAt', type: 'text' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };

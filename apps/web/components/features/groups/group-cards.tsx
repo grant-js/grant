@@ -12,8 +12,9 @@ import {
   CardHeader,
   EntityCreateNavigateButton,
   RelationCountChip,
+  useAuditCardFields,
 } from '@/components/common';
-import { usePageCardFields } from '@/hooks/common';
+import { useEntityDetailHref, usePageCardFields } from '@/hooks/common';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -22,22 +23,23 @@ import {
 import { useGroupsStore } from '@/stores/groups.store';
 
 import { GroupActions } from './group-actions';
-import { GroupAudit } from './group-audit';
 import { GroupCardSkeleton } from './group-card-skeleton';
-import { GroupNavigationButton } from './group-navigation-button';
 
 export function GroupCards() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('groups');
   const tCommon = useTranslations('common');
 
+  const audit = useAuditCardFields<Group>();
   const cardFields = useMemo(
     () => [
       { key: 'permissions', label: t('form.permissions') },
       { key: 'users', label: t('table.users') },
       { key: 'roles', label: t('table.roles') },
       { key: 'tags', label: t('table.tags') },
+      ...audit.fields,
     ],
-    [t]
+    [t, audit.fields]
   );
   const { arrange } = usePageCardFields(cardFields, { listId: 'groups.list' });
 
@@ -158,15 +160,12 @@ export function GroupCards() {
                 </RelationCountChip>
               ),
             },
+            ...audit.items(group),
           ])}
         />
       )}
-      renderFooter={(group: Group) => (
-        <div className="flex items-center justify-between w-full gap-2">
-          <GroupAudit group={group} />
-          <GroupNavigationButton group={group} size="lg" round={true} />
-        </div>
-      )}
+      getHref={(group) => entityHref('groups', group.id)}
+      getLabel={(group) => group.name}
     />
   );
 }

@@ -19,6 +19,8 @@ interface FeatureDetailSkeletonCard {
 
 interface FeatureDetailSkeletonProps {
   cards: FeatureDetailSkeletonCard[];
+  /** Same override the loaded page passes to `FeatureDetailLayout`, so the width does not jump. */
+  className?: string;
 }
 
 function SkeletonField({ className }: { className?: string }) {
@@ -102,9 +104,9 @@ function FeatureDetailSkeletonModule({ card }: { card: FeatureDetailSkeletonCard
   );
 }
 
-export function FeatureDetailSkeleton({ cards }: FeatureDetailSkeletonProps) {
+export function FeatureDetailSkeleton({ cards, className }: FeatureDetailSkeletonProps) {
   return (
-    <FeatureDetailLayout>
+    <FeatureDetailLayout className={className}>
       {cards.map((card, index) => (
         <FeatureDetailSkeletonModule key={index} card={card} />
       ))}

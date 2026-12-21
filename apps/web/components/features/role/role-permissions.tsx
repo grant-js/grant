@@ -15,13 +15,11 @@ import {
   DETAIL_CHECKBOX_COLUMN,
   DETAIL_CHECKBOX_SKELETON,
   DETAIL_CONTENT_COLUMN_CLASS,
-  DETAIL_ENTITY_LINK_SKELETON,
   DETAIL_ICON_COLUMN,
   DETAIL_ICON_SKELETON,
   DETAIL_PRIMARY_CONTENT_COLUMN_CLASS,
   DETAIL_TEXT_COLUMN,
   DetailAttachmentFilterToggle,
-  detailEntityLinkColumn,
   DetailTableCheckboxCell,
   DetailTableIconCell,
   FeatureModuleCard,
@@ -41,7 +39,7 @@ import { PermissionSorter } from '@/components/features/permissions/permission-s
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useDataTableColumnState, useDebounce } from '@/hooks/common';
+import { useDataTableColumnState, useDebounce, useEntityDetailHref } from '@/hooks/common';
 import { useScopeFromParams } from '@/hooks/common';
 import { useGroups } from '@/hooks/groups';
 import { usePermissions } from '@/hooks/permissions';
@@ -50,7 +48,6 @@ import {
   collectRoleAttachedPermissionIds,
   resolveDetailQueryIds,
 } from '@/lib/detail-attachment-filter';
-import { permissionLabelText, withTranslatedResource } from '@/lib/permission-label';
 import {
   buildRolePermissionInheritanceMap,
   computeRolePermissionRowState,
@@ -68,6 +65,7 @@ interface RolePermissionsProps {
 }
 
 export function RolePermissions({ role }: RolePermissionsProps) {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('role.permissions');
   const translateName = useNameTranslator();
   const permissionName = usePermissionName();
@@ -344,11 +342,6 @@ export function RolePermissions({ role }: RolePermissionsProps) {
         );
       },
     },
-    detailEntityLinkColumn<Permission>(
-      'permission',
-      (permission) => permission.id,
-      (permission) => permissionLabelText(withTranslatedResource(permission, translateName))
-    ),
   ];
 
   const {
@@ -370,7 +363,6 @@ export function RolePermissions({ role }: RolePermissionsProps) {
       { key: 'condition', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'tags', type: 'text', ...DETAIL_TEXT_COLUMN },
       { key: 'source', type: 'text', ...DETAIL_TEXT_COLUMN },
-      DETAIL_ENTITY_LINK_SKELETON,
     ]),
     rowCount: 5,
   };
@@ -445,6 +437,7 @@ export function RolePermissions({ role }: RolePermissionsProps) {
           description: t('emptyDescription'),
         }}
         skeletonConfig={skeletonConfig}
+        getRowHref={(permission) => entityHref('permissions', permission.id)}
       />
     </FeatureModuleCard>
   );

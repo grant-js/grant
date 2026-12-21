@@ -1,15 +1,26 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Actions } from './actions';
+import { RowActionsMenuScope } from './row-actions-menu';
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace?: string) => (key: string) =>
     namespace ? `${namespace}.${key}` : key,
 }));
 
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
 const entity = { id: 'entity-1' };
+const writeText = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  writeText.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+});
 
 function open() {
   const trigger = screen.getByRole('button', { name: 'common.accessibility.openMenu' });
@@ -31,16 +42,52 @@ describe('Actions', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(true);
     expect(screen.getByTestId('actions-loading').textContent).toContain('common.loading');
-    expect(screen.queryByTestId('actions-empty')).toBeNull();
+    // Copy ID needs no permission: it is there while the rest is still loading.
+    expect(screen.getByTestId('actions-copy-id')).toBeDefined();
   });
 
-  it('says no actions are available when there are none, instead of an empty menu', () => {
+  it('offers Copy ID alone when no other action is available', () => {
     render(<Actions entity={entity} actions={[]} />);
     open();
 
-    const empty = screen.getByTestId('actions-empty');
-    expect(empty.textContent).toContain('common.noActionsAvailable');
-    expect(empty.getAttribute('data-disabled')).not.toBeNull();
+    expect(screen.getByTestId('actions-copy-id').textContent).toContain('common.copyId');
+    expect(screen.queryByTestId('actions-loading')).toBeNull();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  });
+
+  it('copies the entity id and says so', async () => {
+    render(<Actions entity={entity} actions={[]} />);
+    open();
+    fireEvent.click(screen.getByTestId('actions-copy-id'));
+
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('entity-1'));
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('common.idCopied'));
+  });
+
+  it('reports a failed copy', async () => {
+    writeText.mockRejectedValue(new Error('denied'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<Actions entity={entity} actions={[]} />);
+    open();
+    fireEvent.click(screen.getByTestId('actions-copy-id'));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('common.copy.error'));
+  });
+
+  it('opens the same Copy ID item from a right-click on its row', async () => {
+    render(
+      <RowActionsMenuScope>
+        {(handlers) => (
+          <div data-testid="row" {...handlers}>
+            <Actions entity={entity} actions={[]} />
+          </div>
+        )}
+      </RowActionsMenuScope>
+    );
+    fireEvent.contextMenu(screen.getByTestId('row'));
+
+    fireEvent.click(await screen.findByTestId('actions-copy-id'));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('entity-1'));
   });
 
   it('lists the actions and runs one with the entity', () => {
@@ -53,7 +100,6 @@ describe('Actions', () => {
     );
     open();
 
-    expect(screen.queryByTestId('actions-empty')).toBeNull();
     fireEvent.click(screen.getByText('Edit'));
     expect(onEdit).toHaveBeenCalledWith(entity);
   });

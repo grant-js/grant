@@ -1,5 +1,4 @@
 export * from './resource-actions';
-export * from './resource-audit';
 export * from './resource-card-skeleton';
 export * from './resource-cards';
 export * from './resource-create-viewer';

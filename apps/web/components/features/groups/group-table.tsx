@@ -6,18 +6,17 @@ import { Group } from '@grantjs/schema';
 import { Group as GroupIcon, Shield } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   Avatar,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
   RelationCountChip,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
-import { usePageTableColumnVisibility } from '@/hooks/common';
-import {
-  DATA_TABLE_AVATAR_COLUMN_WIDTH,
-  DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-} from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, usePageTableColumnVisibility } from '@/hooks/common';
+import { DATA_TABLE_AVATAR_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
 import {
   getEntityTagCount,
   getPrimaryTagFromEntity,
@@ -27,12 +26,11 @@ import { cn } from '@/lib/utils';
 import { useGroupsStore } from '@/stores/groups.store';
 
 import { GroupActions } from './group-actions';
-import { GroupAudit } from './group-audit';
-import { GroupNavigationButton } from './group-navigation-button';
 
 const TABLE_ID = 'groups.list';
 
 export function GroupTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('groups');
   const tCommon = useTranslations('common');
 
@@ -46,6 +44,7 @@ export function GroupTable() {
     ? groups.filter((group) => !isSyntheticCdmEntity(group.metadata as Record<string, unknown>))
     : groups;
 
+  const auditColumns = useAuditColumns<Group>();
   const columns: DataTableColumnConfig<Group>[] = [
     {
       key: 'avatar',
@@ -143,18 +142,7 @@ export function GroupTable() {
         </RelationCountChip>
       ),
     },
-    {
-      key: 'audit',
-      header: t('table.audit'),
-      width: '200px',
-      render: (group: Group) => <GroupAudit group={group} />,
-    },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (group: Group) => <GroupNavigationButton group={group} size="sm" round={false} />,
-    },
+    ...auditColumns,
   ];
 
   const { visibleColumns, filterSkeletonColumns } = usePageTableColumnVisibility(columns, {
@@ -170,8 +158,7 @@ export function GroupTable() {
       { key: 'users', type: 'text' },
       { key: 'roles', type: 'text' },
       { key: 'tags', type: 'text' },
-      { key: 'audit', type: 'audit' },
-      { key: 'navigation', type: 'icon' },
+      ...AUDIT_SKELETON_COLUMNS,
     ]),
     rowCount: limit,
   };
@@ -199,6 +186,7 @@ export function GroupTable() {
         render: (group) => <GroupActions group={group} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(group) => entityHref('groups', group.id)}
     />
   );
 }

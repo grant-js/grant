@@ -19,8 +19,6 @@ export const API_KEY_DEFAULT_HIDDEN_COLUMN_KEYS = new Set([
   ...DETAIL_TABLE_DEFAULT_HIDDEN_COLUMN_KEYS,
   'clientId',
   'lastUsedAt',
-  'audit',
-  'role',
 ]);
 
 export function isToggleableColumn(key: string, header: string, enableHiding?: boolean): boolean {

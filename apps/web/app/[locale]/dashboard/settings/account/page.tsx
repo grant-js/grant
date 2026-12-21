@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AccountType } from '@grantjs/schema';
 
 import { SettingAccountDetailsCard } from '@/components/features/settings';
-import { DashboardLayout } from '@/components/layout';
+import { DashboardLayout, FeatureDetailSkeleton } from '@/components/layout';
 import { SettingsSidebar } from '@/components/navigation';
 import { usePageTitle } from '@/hooks';
 import { useAuthStore } from '@/stores/auth.store';
@@ -32,7 +32,7 @@ export default function AccountSettingsPage() {
   if (!currentAccount) {
     return (
       <DashboardLayout title={t('title')} variant="simple" sidebar={<SettingsSidebar />}>
-        <div className="text-center text-muted-foreground">Loading account data...</div>
+        <FeatureDetailSkeleton cards={[{ rows: 3 }]} />
       </DashboardLayout>
     );
   }

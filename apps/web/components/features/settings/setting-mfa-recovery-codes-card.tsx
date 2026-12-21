@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMfaRecoveryCodeStatus, useRecoveryCodes } from '@/hooks/mfa';
 
 import { SettingCard } from './setting-card';
@@ -60,7 +61,7 @@ export function SettingMfaRecoveryCodesCard({ factorId }: SettingMfaRecoveryCode
       }
     >
       {statusPending && !codes.length ? (
-        <p className="text-sm text-muted-foreground">{t('recovery.statusLoading')}</p>
+        <Skeleton className="h-5 w-64 max-w-full" aria-hidden="true" />
       ) : codes.length ? (
         <div className="space-y-3">
           <Alert variant="warning">

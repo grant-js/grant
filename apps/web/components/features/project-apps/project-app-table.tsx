@@ -5,27 +5,28 @@ import type { ProjectApp } from '@grantjs/schema';
 import { LayoutGrid } from 'lucide-react';
 
 import {
+  AUDIT_SKELETON_COLUMNS,
   CopyToClipboard,
   DataTable,
   type DataTableColumnConfig,
   EntityCreateNavigateButton,
-  EntityNavigationButton,
   LoadedCountChip,
-  ScrollBadges,
   type TableSkeletonColumnConfig,
+  useAuditColumns,
 } from '@/components/common';
-import { useScopeFromParams } from '@/hooks/common';
-import { DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH } from '@/lib/detail-table-column-width';
+import { useEntityDetailHref, useScopeFromParams } from '@/hooks/common';
 import { getEntityTagCount } from '@/lib/entity-list';
 import { useProjectAppsStore } from '@/stores/project-apps.store';
 
 import { ProjectAppActions } from './project-app-actions';
 import { ProjectAppAvatar } from './project-app-avatar';
+import { ProjectAppProvidersChip } from './project-app-providers-chip';
 import { ProjectAppSignUpStatusLabel } from './project-app-sign-up-status-label';
 
 const TABLE_ID = 'projectApps.list';
 
 export function ProjectAppTable() {
+  const entityHref = useEntityDetailHref();
   const t = useTranslations('projectApps');
   const tCommon = useTranslations('common');
   const scope = useScopeFromParams();
@@ -33,6 +34,7 @@ export function ProjectAppTable() {
   const loading = useProjectAppsStore((state) => state.loading);
   const search = useProjectAppsStore((state) => state.search);
   const limit = useProjectAppsStore((state) => state.limit);
+  const auditColumns = useAuditColumns<ProjectApp>();
 
   const hasActiveFilters = search.trim() !== '';
 
@@ -62,17 +64,7 @@ export function ProjectAppTable() {
       key: 'enabledProviders',
       header: t('table.enabledProviders'),
       width: '180px',
-      render: (app: ProjectApp) => (
-        <ScrollBadges
-          items={
-            app.enabledProviders?.map((provider) => ({
-              id: provider,
-              label: t(`providers.${provider}` as 'providers.email' | 'providers.github'),
-            })) ?? []
-          }
-          height={60}
-        />
-      ),
+      render: (app: ProjectApp) => <ProjectAppProvidersChip app={app} />,
     },
     {
       key: 'tags',
@@ -84,19 +76,7 @@ export function ProjectAppTable() {
         </LoadedCountChip>
       ),
     },
-    {
-      key: 'navigation',
-      header: '',
-      width: DATA_TABLE_OPEN_BUTTON_COLUMN_WIDTH,
-      render: (app: ProjectApp) => (
-        <EntityNavigationButton
-          entitySegment="apps"
-          entityId={app.id}
-          ariaLabel={t('actions.view')}
-          size="sm"
-        />
-      ),
-    },
+    ...auditColumns,
   ];
 
   const skeletonConfig: { columns: TableSkeletonColumnConfig[]; rowCount?: number } = {
@@ -105,7 +85,7 @@ export function ProjectAppTable() {
       { key: 'signUp', type: 'text' },
       { key: 'enabledProviders', type: 'list' },
       { key: 'tags', type: 'text' },
-      { key: 'navigation', type: 'icon' },
+      ...AUDIT_SKELETON_COLUMNS,
     ],
     rowCount: limit,
   };
@@ -133,6 +113,7 @@ export function ProjectAppTable() {
         render: (app: ProjectApp) => <ProjectAppActions projectApp={app} scope={scope} />,
       }}
       skeletonConfig={skeletonConfig}
+      getRowHref={(app) => entityHref('apps', app.id)}
     />
   );
 }
