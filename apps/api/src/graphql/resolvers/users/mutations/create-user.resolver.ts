@@ -9,7 +9,10 @@ export const createUserResolver: MutationResolvers<GraphqlContext>['createUser']
   context
 ) => {
   const actorUserId = context.user?.userId;
-  if (input.email !== undefined && input.email !== null && !actorUserId) {
+  const setsSignIn =
+    (input.email !== undefined && input.email !== null) ||
+    (input.password !== undefined && input.password !== null);
+  if (setsSignIn && !actorUserId) {
     throw new AuthenticationError('Authentication required');
   }
   const createdUser = await context.handlers.users.createUser({ input, actorUserId });

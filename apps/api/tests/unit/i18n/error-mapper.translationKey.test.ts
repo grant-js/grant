@@ -76,6 +76,11 @@ describe('mapDomainToHttp translationKey', () => {
         409,
         'errors.ownershipTransfer.targetUnverified',
       ],
+      [
+        new ConflictError('no', 'User', 'email', undefined, 'EMAIL_HELD_BY_PROJECT_MEMBER'),
+        409,
+        'errors.projectUser.emailHeldByMember',
+      ],
     ])('maps %o to its own key and returns the reason to the client', (error, status, key) => {
       const http = mapDomainToHttp(error);
       expect(http.statusCode).toBe(status);

@@ -92,6 +92,19 @@ describe('Operator set-password', () => {
   let memberId: string;
   let memberEmail: string;
   let uniqueStamp: string;
+  /** The seeded Dev group is shared by every organization: the grant below is undone after the file. */
+  let devGroupRestore: { groupId: string; scopeId: string; permissionIds: string[] } | undefined;
+
+  afterAll(async () => {
+    if (!devGroupRestore) return;
+    const { groupId, scopeId, permissionIds } = devGroupRestore;
+    const res = await apiClient()
+      .patch(`/api/groups/${groupId}`)
+      .query({ scopeId, tenant: Tenant.Organization })
+      .set('Authorization', owner.authHeader)
+      .send({ permissionIds });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
 
   const projectScope = () => ({ tenant: Tenant.OrganizationProject, id: `${org.id}:${projectId}` });
 
@@ -383,6 +396,11 @@ describe('Operator set-password', () => {
     const permissionIds = [
       ...new Set([...current.map((row) => row.permission_id), setPasswordPermissionId!]),
     ];
+    devGroupRestore = {
+      groupId: groupId!,
+      scopeId: org.id,
+      permissionIds: current.map((row) => row.permission_id),
+    };
 
     const patch = await apiClient()
       .patch(`/api/groups/${groupId}`)

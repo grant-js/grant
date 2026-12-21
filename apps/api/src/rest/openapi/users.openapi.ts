@@ -153,6 +153,9 @@ You can optionally assign tags to the user:
 
 ### Email
 Optional \`email\` creates an unverified Email authentication method. Project-scope only. Requires \`ProjectUser:SetEmail\` in addition to \`User:Create\`.
+
+### Password
+Optional \`password\` sets the new member's project password in the same transaction as the create (source \`admin-set\`), so a failed password write creates nothing. Project-scope only. Must meet the password policy. Never returned, logged or echoed in an error. Requires \`ProjectUser:SetPassword\` in addition to \`User:Create\`.
     `.trim(),
     request: {
       body: {
@@ -189,7 +192,8 @@ Optional \`email\` creates an unverified Email authentication method. Project-sc
         },
       },
       403: {
-        description: 'Forbidden - User:Create, and ProjectUser:SetEmail when email is set',
+        description:
+          'Forbidden - User:Create, ProjectUser:SetEmail when email is set, and ProjectUser:SetPassword when password is set',
         content: {
           'application/json': {
             schema: authenticationErrorResponseSchema,
@@ -197,7 +201,8 @@ Optional \`email\` creates an unverified Email authentication method. Project-sc
         },
       },
       409: {
-        description: 'This authentication method is already connected to another account',
+        description:
+          "This authentication method is already connected to another account. When the address is held by a member of this project the body's `extensions.reason` is `EMAIL_HELD_BY_PROJECT_MEMBER` (nothing is written and no link is possible).",
         content: {
           'application/json': {
             schema: errorResponseSchema,
@@ -281,7 +286,8 @@ Requires \`ProjectUser:SetEmail\`. The address is stored unverified. Same normal
         },
       },
       409: {
-        description: 'This authentication method is already connected to another account',
+        description:
+          "This authentication method is already connected to another account. When the address is held by a member of this project the body's `extensions.reason` is `EMAIL_HELD_BY_PROJECT_MEMBER` (nothing is written and no link is possible).",
         content: {
           'application/json': {
             schema: errorResponseSchema,
